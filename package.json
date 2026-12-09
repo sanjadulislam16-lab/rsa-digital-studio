@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "NODE_ENV=production tsx server.ts",
-    "build": "vite build",
+    "dev": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true tsx server.ts",
+    "start": "NODE_ENV=production VITE_CONFIG_NATIVE_IGNORE_WARNING=true tsx server.ts",
+    "build": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
