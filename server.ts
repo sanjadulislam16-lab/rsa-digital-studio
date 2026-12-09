@@ -7,10 +7,10 @@ import { z } from 'zod';
 import { createServer as createViteServer } from 'vite';
 import {
   DEFAULT_WEBSITE_SETTINGS,
+  db,
   getDefaultDistributionShares,
   initializeDatabase,
   recalculateOrderDistribution,
-  sqlite,
   writeAuditLog,
 } from './server/db.ts';
 import {
@@ -25,7 +25,6 @@ import {
 } from './server/auth.ts';
 import {
   calculateCompanyFinancials,
-  calculateProjectDistribution,
   getExpensesForOrder,
   getPaidIncomeForOrder,
   validateDistributionPercentages,
@@ -36,8 +35,6 @@ import type {
   UserRole,
   WebsiteSettings,
 } from './src/types/studio.ts';
-
-initializeDatabase();
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));
@@ -56,10 +53,10 @@ function checkRateLimit(key: string, maxRequests: number, windowMs: number): boo
   return true;
 }
 
-function getSafeSiteSettings(): WebsiteSettings {
-  const row = sqlite
-    .prepare("SELECT value_json FROM website_settings WHERE key = 'site'")
-    .get() as { value_json: string } | undefined;
+async function getSafeSiteSettings(): Promise<WebsiteSettings> {
+  const row = await db.get<{ value_json: string }>(
+    "SELECT value_json FROM website_settings WHERE key = 'site'"
+  );
   if (!row) return DEFAULT_WEBSITE_SETTINGS;
   try {
     return { ...DEFAULT_WEBSITE_SETTINGS, ...JSON.parse(row.value_json) };
@@ -94,72 +91,72 @@ function sanitizeSafeUrl(url: string | undefined): string {
 // ============================================================================
 // PUBLIC ROUTES (Strict isolation: NEVER return internal orders, finances, etc.)
 // ============================================================================
-app.get('/api/public/site', (_req, res) => {
+app.get('/api/public/site', async (_req, res) => {
   try {
-    const settings = getSafeSiteSettings();
-    const services = sqlite
-      .prepare('SELECT id, slug, title, tagline, description, features_json, accent_color, image_url, display_order FROM services ORDER BY display_order ASC')
-      .all()
-      .map((r: any) => ({
-        id: r.id,
-        slug: r.slug,
-        title: r.title,
-        tagline: r.tagline,
-        description: r.description,
-        features: JSON.parse(r.features_json || '[]'),
-        accentColor: r.accent_color,
-        imageUrl: r.image_url,
-        displayOrder: r.display_order,
-      }));
+    const settings = await getSafeSiteSettings();
+    const serviceRows = await db.all<any>(
+      'SELECT id, slug, title, tagline, description, features_json, accent_color, image_url, display_order FROM services ORDER BY display_order ASC'
+    );
+    const services = serviceRows.map((r) => ({
+      id: Number(r.id),
+      slug: r.slug,
+      title: r.title,
+      tagline: r.tagline,
+      description: r.description,
+      features: JSON.parse(r.features_json || '[]'),
+      accentColor: r.accent_color,
+      imageUrl: r.image_url,
+      displayOrder: Number(r.display_order),
+    }));
 
-    const portfolio = sqlite
-      .prepare('SELECT id, title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured, created_at FROM portfolio_projects WHERE is_published = 1 ORDER BY is_featured DESC, id DESC')
-      .all()
-      .map((r: any) => ({
-        id: r.id,
-        title: r.title,
-        category: r.category,
-        thumbnail: r.thumbnail,
-        media: JSON.parse(r.media_json || '[]'),
-        videoUrl: r.video_url,
-        description: r.description,
-        completionDate: r.completion_date,
-        tools: JSON.parse(r.tools_json || '[]'),
-        liveUrl: r.live_url,
-        isPublished: Boolean(r.is_published),
-        isFeatured: Boolean(r.is_featured),
-        createdAt: r.created_at,
-      }));
+    const portfolioRows = await db.all<any>(
+      'SELECT id, title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured, created_at FROM portfolio_projects WHERE is_published = 1 ORDER BY is_featured DESC, id DESC'
+    );
+    const portfolio = portfolioRows.map((r) => ({
+      id: Number(r.id),
+      title: r.title,
+      category: r.category,
+      thumbnail: r.thumbnail,
+      media: JSON.parse(r.media_json || '[]'),
+      videoUrl: r.video_url,
+      description: r.description,
+      completionDate: r.completion_date,
+      tools: JSON.parse(r.tools_json || '[]'),
+      liveUrl: r.live_url,
+      isPublished: Boolean(r.is_published),
+      isFeatured: Boolean(r.is_featured),
+      createdAt: r.created_at,
+    }));
 
-    const team = sqlite
-      .prepare('SELECT id, name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active FROM team_members WHERE is_active = 1 ORDER BY display_order ASC')
-      .all()
-      .map((r: any) => ({
-        id: r.id,
-        name: r.name,
-        designation: r.designation,
-        bio: r.bio,
-        profileImage: r.profile_image,
-        skills: JSON.parse(r.skills_json || '[]'),
-        socialLinks: JSON.parse(r.social_links_json || '{}'),
-        displayOrder: r.display_order,
-        isActive: Boolean(r.is_active),
-      }));
+    const teamRows = await db.all<any>(
+      'SELECT id, name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active FROM team_members WHERE is_active = 1 ORDER BY display_order ASC'
+    );
+    const team = teamRows.map((r) => ({
+      id: Number(r.id),
+      name: r.name,
+      designation: r.designation,
+      bio: r.bio,
+      profileImage: r.profile_image,
+      skills: JSON.parse(r.skills_json || '[]'),
+      socialLinks: JSON.parse(r.social_links_json || '{}'),
+      displayOrder: Number(r.display_order),
+      isActive: Boolean(r.is_active),
+    }));
 
-    const testimonials = sqlite
-      .prepare('SELECT id, client_name, company, role, feedback, project_category, profile_image, is_approved, created_at FROM testimonials WHERE is_approved = 1 ORDER BY id DESC')
-      .all()
-      .map((r: any) => ({
-        id: r.id,
-        clientName: r.client_name,
-        company: r.company,
-        role: r.role,
-        feedback: r.feedback,
-        projectCategory: r.project_category,
-        profileImage: r.profile_image,
-        isApproved: Boolean(r.is_approved),
-        createdAt: r.created_at,
-      }));
+    const testimonialRows = await db.all<any>(
+      'SELECT id, client_name, company, role, feedback, project_category, profile_image, is_approved, created_at FROM testimonials WHERE is_approved = 1 ORDER BY id DESC'
+    );
+    const testimonials = testimonialRows.map((r) => ({
+      id: Number(r.id),
+      clientName: r.client_name,
+      company: r.company,
+      role: r.role,
+      feedback: r.feedback,
+      projectCategory: r.project_category,
+      profileImage: r.profile_image,
+      isApproved: Boolean(r.is_approved),
+      createdAt: r.created_at,
+    }));
 
     res.json({ settings, services, portfolio, team, testimonials });
   } catch (err) {
@@ -181,7 +178,7 @@ const inquirySchema = z.object({
   additionalNotes: z.string().trim().max(1500).optional().default(''),
 });
 
-app.post('/api/public/inquiries', (req, res) => {
+app.post('/api/public/inquiries', async (req, res) => {
   const ip = req.ip || 'unknown';
   if (!checkRateLimit(`inq:${ip}`, 20, 60_000)) {
     res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
@@ -198,50 +195,46 @@ app.post('/api/public/inquiries', (req, res) => {
   const inquiryCode = generateCode('INQ');
 
   try {
-    sqlite.exec('BEGIN');
-    const inqResult = sqlite
-      .prepare(`
-        INSERT INTO client_inquiries (
+    await db.transaction(async (tx) => {
+      const inquiryId = await tx.insert(
+        `INSERT INTO client_inquiries (
           inquiry_code, full_name, email, whatsapp, company_name,
           required_service, project_description, preferred_date, preferred_time,
           contact_method, additional_notes, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New')
-      `)
-      .run(
-        inquiryCode,
-        data.fullName,
-        data.email,
-        data.whatsapp,
-        data.companyName,
-        data.requiredService,
-        data.projectDescription,
-        data.preferredDate,
-        data.preferredTime,
-        data.contactMethod,
-        data.additionalNotes
-      );
-
-    const inquiryId = Number(inqResult.lastInsertRowid);
-
-    // A meeting request does NOT automatically become a confirmed meeting.
-    if (data.preferredDate || data.contactMethod === 'Google Meet') {
-      sqlite
-        .prepare(`
-          INSERT INTO meetings (
-            inquiry_id, client_name, client_email, requested_date, requested_time, status, notes
-          ) VALUES (?, ?, ?, ?, ?, 'Requested', ?)
-        `)
-        .run(
-          inquiryId,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New')`,
+        [
+          inquiryCode,
           data.fullName,
           data.email,
+          data.whatsapp,
+          data.companyName,
+          data.requiredService,
+          data.projectDescription,
           data.preferredDate,
           data.preferredTime,
-          `Requested via ${data.contactMethod}. Pending admin review.`
-        );
-    }
+          data.contactMethod,
+          data.additionalNotes,
+        ]
+      );
 
-    sqlite.exec('COMMIT');
+      // A meeting request does NOT automatically become a confirmed meeting.
+      if (data.preferredDate || data.contactMethod === 'Google Meet') {
+        await tx.insert(
+          `INSERT INTO meetings (
+            inquiry_id, client_name, client_email, requested_date, requested_time, status, notes
+          ) VALUES (?, ?, ?, ?, ?, 'Requested', ?)`,
+          [
+            inquiryId,
+            data.fullName,
+            data.email,
+            data.preferredDate,
+            data.preferredTime,
+            `Requested via ${data.contactMethod}. Pending admin review.`,
+          ]
+        );
+      }
+    });
+
     res.status(201).json({
       success: true,
       inquiryCode,
@@ -249,7 +242,6 @@ app.post('/api/public/inquiries', (req, res) => {
         'আপনার প্রজেক্ট ইনকোয়ারি এবং মিটিং অনুরোধ সফলভাবে গৃহীত হয়েছে। আমাদের টিম পর্যালোচনা করে শীঘ্রই নিশ্চিত করবে।',
     });
   } catch (err) {
-    sqlite.exec('ROLLBACK');
     console.error('Failed to submit inquiry:', err);
     res.status(500).json({ error: 'এই মুহূর্তে অনুরোধ পাঠানো সম্ভব হচ্ছে না। পরে আবার চেষ্টা করুন।' });
   }
@@ -263,7 +255,7 @@ const publicTestimonialSchema = z.object({
   projectCategory: z.string().trim().min(2).max(80),
 });
 
-app.post('/api/public/testimonials', (req, res) => {
+app.post('/api/public/testimonials', async (req, res) => {
   const ip = req.ip || 'unknown';
   if (!checkRateLimit(`test:${ip}`, 10, 60_000)) {
     res.status(429).json({ error: 'অতিরিক্ত অনুরোধ পাঠানো হয়েছে। অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন।' });
@@ -275,28 +267,37 @@ app.post('/api/public/testimonials', (req, res) => {
     return;
   }
   const d = parsed.data;
-  sqlite
-    .prepare(`
-      INSERT INTO testimonials (client_name, company, role, feedback, project_category, profile_image, is_approved)
-      VALUES (?, ?, ?, ?, ?, '', 0)
-    `)
-    .run(d.clientName, d.company, d.role, d.feedback, d.projectCategory);
+  try {
+    await db.insert(
+      `INSERT INTO testimonials (client_name, company, role, feedback, project_category, profile_image, is_approved)
+       VALUES (?, ?, ?, ?, ?, '', 0)`,
+      [d.clientName, d.company, d.role, d.feedback, d.projectCategory]
+    );
 
-  res.status(201).json({
-    success: true,
-    message: 'ধন্যবাদ! আপনার মতামতটি অ্যাডমিন অনুমোদনের জন্য জমা দেওয়া হয়েছে।',
-  });
+    res.status(201).json({
+      success: true,
+      message: 'ধন্যবাদ! আপনার মতামতটি অ্যাডমিন অনুমোদনের জন্য জমা দেওয়া হয়েছে।',
+    });
+  } catch (err) {
+    console.error('Failed to submit testimonial:', err);
+    res.status(500).json({ error: 'মতামত সংরক্ষণ করতে সমস্যা হয়েছে। পরে আবার চেষ্টা করুন।' });
+  }
 });
 
 // ============================================================================
 // AUTHENTICATION ROUTES
 // ============================================================================
-app.get('/api/auth/status', (_req, res) => {
-  const userCount = getAdminUserCount();
-  res.json({
-    setupRequired: userCount === 0 && !hasEnvAdminPasscode(),
-    hasEnvPasscode: hasEnvAdminPasscode(),
-  });
+app.get('/api/auth/status', async (_req, res) => {
+  try {
+    const userCount = await getAdminUserCount();
+    res.json({
+      setupRequired: userCount === 0 && !hasEnvAdminPasscode(),
+      hasEnvPasscode: hasEnvAdminPasscode(),
+    });
+  } catch (err) {
+    console.error('Auth status check failed:', err);
+    res.status(500).json({ error: 'Unable to check authentication status.' });
+  }
 });
 
 const setupAdminSchema = z.object({
@@ -305,30 +306,28 @@ const setupAdminSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
-app.post('/api/auth/setup-admin', (req, res) => {
-  if (getAdminUserCount() > 0 || hasEnvAdminPasscode()) {
-    res.status(403).json({ error: 'Admin workspace has already been claimed.' });
-    return;
-  }
-
-  const parsed = setupAdminSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Provide a valid name, email, and password (at least 8 characters).' });
-    return;
-  }
-
-  const { name, email, password } = parsed.data;
-  const passwordHash = hashPassword(password);
-
+app.post('/api/auth/setup-admin', async (req, res) => {
   try {
-    const result = sqlite
-      .prepare(`
-        INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
-        VALUES (?, ?, ?, 'Super Admin', 1, 1)
-      `)
-      .run(name, email.toLowerCase(), passwordHash);
+    if ((await getAdminUserCount()) > 0 || hasEnvAdminPasscode()) {
+      res.status(403).json({ error: 'Admin workspace has already been claimed.' });
+      return;
+    }
 
-    const userId = Number(result.lastInsertRowid);
+    const parsed = setupAdminSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Provide a valid name, email, and password (at least 8 characters).' });
+      return;
+    }
+
+    const { name, email, password } = parsed.data;
+    const passwordHash = hashPassword(password);
+
+    const userId = await db.insert(
+      `INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
+       VALUES (?, ?, ?, 'Super Admin', 1, 1)`,
+      [name, email.toLowerCase(), passwordHash]
+    );
+
     const user = {
       id: userId,
       name,
@@ -338,7 +337,7 @@ app.post('/api/auth/setup-admin', (req, res) => {
       isActive: true,
       createdAt: new Date().toISOString(),
     };
-    writeAuditLog({
+    await writeAuditLog({
       actorUserId: userId,
       actorEmail: user.email,
       actorRole: user.role,
@@ -359,7 +358,7 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const ip = req.ip || 'unknown';
   if (!checkRateLimit(`login:${ip}`, 30, 60_000)) {
     res.status(429).json({ error: 'Too many login attempts. Please wait a minute.' });
@@ -375,79 +374,87 @@ app.post('/api/auth/login', (req, res) => {
   const email = parsed.data.email.toLowerCase();
   const password = parsed.data.password;
 
-  // Check ADMIN_PASSCODE env override if set
-  const envPass = process.env.ADMIN_PASSCODE?.trim();
-  if (envPass && envPass.length > 0 && password === envPass) {
-    let existing = sqlite
-      .prepare('SELECT id, name, email, role, team_member_id as teamMemberId, is_active as isActive, created_at as createdAt FROM users WHERE email = ?')
-      .get(email) as any;
+  try {
+    // Check ADMIN_PASSCODE env override if set
+    const envPass = process.env.ADMIN_PASSCODE?.trim();
+    if (envPass && envPass.length > 0 && password === envPass) {
+      let existing = await db.get<any>(
+        'SELECT id, name, email, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE email = ?',
+        [email]
+      );
 
-    if (!existing && getAdminUserCount() === 0) {
-      const inserted = sqlite
-        .prepare("INSERT INTO users (name, email, password_hash, role, team_member_id, is_active) VALUES (?, ?, ?, 'Super Admin', 1, 1)")
-        .run('Studio Administrator', email, hashPassword(envPass));
-      existing = {
-        id: Number(inserted.lastInsertRowid),
-        name: 'Studio Administrator',
-        email,
-        role: 'Super Admin',
-        teamMemberId: 1,
-        isActive: 1,
-        createdAt: new Date().toISOString(),
-      };
+      if (!existing && (await getAdminUserCount()) === 0) {
+        const insertedId = await db.insert(
+          "INSERT INTO users (name, email, password_hash, role, team_member_id, is_active) VALUES (?, ?, ?, 'Super Admin', 1, 1)",
+          ['Studio Administrator', email, hashPassword(envPass)]
+        );
+        existing = {
+          id: insertedId,
+          name: 'Studio Administrator',
+          email,
+          role: 'Super Admin',
+          teamMemberId: 1,
+          isActive: 1,
+          createdAt: new Date().toISOString(),
+        };
+      }
+      if (existing && existing.isActive && existing.role === 'Super Admin') {
+        const user = {
+          id: Number(existing.id),
+          name: existing.name,
+          email: existing.email,
+          role: existing.role as UserRole,
+          teamMemberId: existing.teamMemberId === null ? null : Number(existing.teamMemberId),
+          isActive: true,
+          createdAt: existing.createdAt,
+        };
+        await writeAuditLog({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: 'LOGIN',
+          entityType: 'session',
+          entityId: user.id,
+        });
+        res.json({ token: createSessionToken(user), user });
+        return;
+      }
     }
-    if (existing && existing.isActive && existing.role === 'Super Admin') {
-      const user = {
-        id: existing.id,
-        name: existing.name,
-        email: existing.email,
-        role: existing.role as UserRole,
-        teamMemberId: existing.teamMemberId,
-        isActive: true,
-        createdAt: existing.createdAt,
-      };
-      writeAuditLog({
-        actorUserId: user.id,
-        actorEmail: user.email,
-        actorRole: user.role,
-        action: 'LOGIN',
-        entityType: 'session',
-        entityId: user.id,
-      });
-      res.json({ token: createSessionToken(user), user });
+
+    const row = await db.get<any>(
+      'SELECT id, name, email, password_hash, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE email = ?',
+      [email]
+    );
+
+    if (!row || !row.isActive || !verifyPassword(password, row.password_hash)) {
+      res.status(401).json({ error: 'Invalid credentials or inactive account.' });
       return;
     }
+
+    const user = {
+      id: Number(row.id),
+      name: row.name,
+      email: row.email,
+      role: row.role as UserRole,
+      teamMemberId: row.teamMemberId === null ? null : Number(row.teamMemberId),
+      isActive: Boolean(row.isActive),
+      createdAt: row.createdAt,
+    };
+
+    await writeAuditLog({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: 'LOGIN',
+      entityType: 'session',
+      entityId: user.id,
+    });
+
+    res.json({ token: createSessionToken(user), user });
+  } catch (err) {
+    console.error('Login failed:', err);
+    res.status(500).json({ error: 'Authentication service failed.' });
   }
-
-  const row = sqlite
-    .prepare('SELECT id, name, email, password_hash, role, team_member_id as teamMemberId, is_active as isActive, created_at as createdAt FROM users WHERE email = ?')
-    .get(email) as any;
-
-  if (!row || !row.isActive || !verifyPassword(password, row.password_hash)) {
-    res.status(401).json({ error: 'Invalid credentials or inactive account.' });
-    return;
-  }
-
-  const user = {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: row.role as UserRole,
-    teamMemberId: row.teamMemberId,
-    isActive: Boolean(row.isActive),
-    createdAt: row.createdAt,
-  };
-
-  writeAuditLog({
-    actorUserId: user.id,
-    actorEmail: user.email,
-    actorRole: user.role,
-    action: 'LOGIN',
-    entityType: 'session',
-    entityId: user.id,
-  });
-
-  res.json({ token: createSessionToken(user), user });
 });
 
 app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -457,7 +464,7 @@ app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
 // ============================================================================
 // PROTECTED ADMIN BOOTSTRAP & ROLE-SCOPED WORKSPACE DATA
 // ============================================================================
-app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) => {
+app.get('/api/admin/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) => {
   const user = req.authUser!;
   const isSuperAdmin = user.role === 'Super Admin';
   const canViewFinance = user.role === 'Super Admin' || user.role === 'Finance Manager';
@@ -465,64 +472,60 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
     user.role === 'Super Admin' || user.role === 'Admin / Manager';
 
   try {
-    const settings = getSafeSiteSettings();
-    const teamMembers = sqlite
-      .prepare('SELECT id, name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active FROM team_members ORDER BY display_order ASC')
-      .all()
-      .map((r: any) => ({
-        id: r.id,
-        name: r.name,
-        designation: r.designation,
-        bio: r.bio,
-        profileImage: r.profile_image,
-        skills: JSON.parse(r.skills_json || '[]'),
-        socialLinks: JSON.parse(r.social_links_json || '{}'),
-        displayOrder: r.display_order,
-        isActive: Boolean(r.is_active),
-      }));
+    const settings = await getSafeSiteSettings();
+    const teamMembers = (
+      await db.all<any>(
+        'SELECT id, name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active FROM team_members ORDER BY display_order ASC'
+      )
+    ).map((r) => ({
+      id: Number(r.id),
+      name: r.name,
+      designation: r.designation,
+      bio: r.bio,
+      profileImage: r.profile_image,
+      skills: JSON.parse(r.skills_json || '[]'),
+      socialLinks: JSON.parse(r.social_links_json || '{}'),
+      displayOrder: Number(r.display_order),
+      isActive: Boolean(r.is_active),
+    }));
 
-    const services = sqlite
-      .prepare('SELECT id, slug, title, tagline, description, features_json, accent_color, image_url, display_order FROM services ORDER BY display_order ASC')
-      .all()
-      .map((r: any) => ({
-        id: r.id,
-        slug: r.slug,
-        title: r.title,
-        tagline: r.tagline,
-        description: r.description,
-        features: JSON.parse(r.features_json || '[]'),
-        accentColor: r.accent_color,
-        imageUrl: r.image_url,
-        displayOrder: r.display_order,
-      }));
+    const services = (
+      await db.all<any>(
+        'SELECT id, slug, title, tagline, description, features_json, accent_color, image_url, display_order FROM services ORDER BY display_order ASC'
+      )
+    ).map((r) => ({
+      id: Number(r.id),
+      slug: r.slug,
+      title: r.title,
+      tagline: r.tagline,
+      description: r.description,
+      features: JSON.parse(r.features_json || '[]'),
+      accentColor: r.accent_color,
+      imageUrl: r.image_url,
+      displayOrder: Number(r.display_order),
+    }));
 
-    const rawOrders = sqlite
-      .prepare(`
-        SELECT o.*, c.name as clientName, c.email as clientEmail, c.company_name as clientCompany
-        FROM orders o
-        JOIN clients c ON c.id = o.client_id
-        ORDER BY o.id DESC
-      `)
-      .all() as any[];
+    const rawOrders = await db.all<any>(`
+      SELECT o.*, c.name as "clientName", c.email as "clientEmail", c.company_name as "clientCompany"
+      FROM orders o
+      JOIN clients c ON c.id = o.client_id
+      ORDER BY o.id DESC
+    `);
 
-    const allIncome = sqlite
-      .prepare(`
-        SELECT i.*, o.order_number as orderNumber, c.name as clientName
-        FROM income_transactions i
-        JOIN orders o ON o.id = i.order_id
-        JOIN clients c ON c.id = i.client_id
-        ORDER BY i.transaction_date DESC, i.id DESC
-      `)
-      .all() as any[];
+    const allIncome = await db.all<any>(`
+      SELECT i.*, o.order_number as "orderNumber", c.name as "clientName"
+      FROM income_transactions i
+      JOIN orders o ON o.id = i.order_id
+      JOIN clients c ON c.id = i.client_id
+      ORDER BY i.transaction_date DESC, i.id DESC
+    `);
 
-    const allExpenses = sqlite
-      .prepare(`
-        SELECT e.*, o.order_number as orderNumber
-        FROM expenses e
-        LEFT JOIN orders o ON o.id = e.order_id
-        ORDER BY e.expense_date DESC, e.id DESC
-      `)
-      .all() as any[];
+    const allExpenses = await db.all<any>(`
+      SELECT e.*, o.order_number as "orderNumber"
+      FROM expenses e
+      LEFT JOIN orders o ON o.id = e.order_id
+      ORDER BY e.expense_date DESC, e.id DESC
+    `);
 
     const mappedOrders: OrderRecord[] = rawOrders
       .filter((o) => {
@@ -533,26 +536,30 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
         return true;
       })
       .map((o) => {
+        const orderIdNum = Number(o.id);
         const received = getPaidIncomeForOrder(
-          o.id,
+          orderIdNum,
           allIncome.map((tx) => ({
-            orderId: tx.order_id,
-            amount: tx.amount,
+            orderId: Number(tx.order_id),
+            amount: Number(tx.amount),
             paymentStatus: tx.payment_status,
           }))
         );
         const exp = getExpensesForOrder(
-          o.id,
-          allExpenses.map((e) => ({ orderId: e.order_id, amount: e.amount }))
+          orderIdNum,
+          allExpenses.map((e) => ({
+            orderId: e.order_id === null ? null : Number(e.order_id),
+            amount: Number(e.amount),
+          }))
         );
         return {
-          id: o.id,
+          id: orderIdNum,
           orderNumber: o.order_number,
-          clientId: o.client_id,
+          clientId: Number(o.client_id),
           clientName: o.clientName,
           clientEmail: o.clientEmail,
           clientCompany: o.clientCompany,
-          inquiryId: o.inquiry_id,
+          inquiryId: o.inquiry_id === null ? null : Number(o.inquiry_id),
           serviceCategory: o.service_category,
           projectName: o.project_name,
           projectDescription: o.project_description,
@@ -573,28 +580,28 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
         };
       });
 
-    const tasks = sqlite
-      .prepare(`
-        SELECT t.*, o.order_number as orderNumber, o.project_name as projectName, m.name as assignedMemberName
+    const tasks = (
+      await db.all<any>(`
+        SELECT t.*, o.order_number as "orderNumber", o.project_name as "projectName", m.name as "assignedMemberName"
         FROM tasks t
         JOIN orders o ON o.id = t.order_id
         LEFT JOIN team_members m ON m.id = t.assigned_member_id
         ORDER BY t.id DESC
       `)
-      .all()
-      .filter((t: any) =>
+    )
+      .filter((t) =>
         user.role === 'Team Member' && user.teamMemberId
-          ? t.assigned_member_id === user.teamMemberId
+          ? Number(t.assigned_member_id) === user.teamMemberId
           : true
       )
-      .map((t: any) => ({
-        id: t.id,
-        orderId: t.order_id,
+      .map((t) => ({
+        id: Number(t.id),
+        orderId: Number(t.order_id),
         orderNumber: t.orderNumber,
         projectName: t.projectName,
         title: t.title,
         description: t.description,
-        assignedMemberId: t.assigned_member_id,
+        assignedMemberId: t.assigned_member_id === null ? null : Number(t.assigned_member_id),
         assignedMemberName: t.assignedMemberName || 'Unassigned',
         deadline: t.deadline,
         priority: t.priority,
@@ -606,121 +613,114 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
 
     const clients =
       canViewOperations || canViewFinance
-        ? sqlite
-            .prepare('SELECT * FROM clients ORDER BY id DESC')
-            .all()
-            .map((c: any) => {
-              const clientOrders = rawOrders.filter((o) => o.client_id === c.id && o.status !== 'Cancelled');
-              const totalProjectValue = clientOrders.reduce((s, o) => s + Number(o.agreed_amount || 0), 0);
-              const totalReceivedPayments = allIncome
-                .filter((tx) => tx.client_id === c.id && tx.payment_status === 'Paid')
-                .reduce((s, tx) => s + Number(tx.amount || 0), 0);
-              return {
-                id: c.id,
-                name: c.name,
-                email: c.email,
-                phone: c.phone,
-                whatsapp: c.whatsapp,
-                companyName: c.company_name,
-                notes: c.notes,
-                createdAt: c.created_at,
-                orderCount: clientOrders.length,
-                totalProjectValue,
-                totalReceivedPayments,
-                outstandingBalance: Math.max(0, totalProjectValue - totalReceivedPayments),
-              };
-            })
+        ? (await db.all<any>('SELECT * FROM clients ORDER BY id DESC')).map((c) => {
+            const clientIdNum = Number(c.id);
+            const clientOrders = rawOrders.filter(
+              (o) => Number(o.client_id) === clientIdNum && o.status !== 'Cancelled'
+            );
+            const totalProjectValue = clientOrders.reduce(
+              (s, o) => s + Number(o.agreed_amount || 0),
+              0
+            );
+            const totalReceivedPayments = allIncome
+              .filter(
+                (tx) => Number(tx.client_id) === clientIdNum && tx.payment_status === 'Paid'
+              )
+              .reduce((s, tx) => s + Number(tx.amount || 0), 0);
+            return {
+              id: clientIdNum,
+              name: c.name,
+              email: c.email,
+              phone: c.phone,
+              whatsapp: c.whatsapp,
+              companyName: c.company_name,
+              notes: c.notes,
+              createdAt: c.created_at,
+              orderCount: clientOrders.length,
+              totalProjectValue,
+              totalReceivedPayments,
+              outstandingBalance: Math.max(0, totalProjectValue - totalReceivedPayments),
+            };
+          })
         : [];
 
     const inquiries = canViewOperations
-      ? sqlite
-          .prepare('SELECT * FROM client_inquiries ORDER BY id DESC')
-          .all()
-          .map((r: any) => ({
-            id: r.id,
-            inquiryCode: r.inquiry_code,
-            fullName: r.full_name,
-            email: r.email,
-            whatsapp: r.whatsapp,
-            companyName: r.company_name,
-            requiredService: r.required_service,
-            projectDescription: r.project_description,
-            preferredDate: r.preferred_date,
-            preferredTime: r.preferred_time,
-            contactMethod: r.contact_method,
-            additionalNotes: r.additional_notes,
-            status: r.status,
-            createdAt: r.created_at,
-          }))
+      ? (await db.all<any>('SELECT * FROM client_inquiries ORDER BY id DESC')).map((r) => ({
+          id: Number(r.id),
+          inquiryCode: r.inquiry_code,
+          fullName: r.full_name,
+          email: r.email,
+          whatsapp: r.whatsapp,
+          companyName: r.company_name,
+          requiredService: r.required_service,
+          projectDescription: r.project_description,
+          preferredDate: r.preferred_date,
+          preferredTime: r.preferred_time,
+          contactMethod: r.contact_method,
+          additionalNotes: r.additional_notes,
+          status: r.status,
+          createdAt: r.created_at,
+        }))
       : [];
 
     const meetings = canViewOperations
-      ? sqlite
-          .prepare('SELECT * FROM meetings ORDER BY id DESC')
-          .all()
-          .map((m: any) => ({
-            id: m.id,
-            inquiryId: m.inquiry_id,
-            clientName: m.client_name,
-            clientEmail: m.client_email,
-            requestedDate: m.requested_date,
-            requestedTime: m.requested_time,
-            confirmedDate: m.confirmed_date,
-            confirmedTime: m.confirmed_time,
-            suggestedDate: m.suggested_date,
-            suggestedTime: m.suggested_time,
-            meetLink: m.meet_link,
-            status: m.status,
-            notes: m.notes,
-            createdAt: m.created_at,
-          }))
+      ? (await db.all<any>('SELECT * FROM meetings ORDER BY id DESC')).map((m) => ({
+          id: Number(m.id),
+          inquiryId: m.inquiry_id === null ? null : Number(m.inquiry_id),
+          clientName: m.client_name,
+          clientEmail: m.client_email,
+          requestedDate: m.requested_date,
+          requestedTime: m.requested_time,
+          confirmedDate: m.confirmed_date,
+          confirmedTime: m.confirmed_time,
+          suggestedDate: m.suggested_date,
+          suggestedTime: m.suggested_time,
+          meetLink: m.meet_link,
+          status: m.status,
+          notes: m.notes,
+          createdAt: m.created_at,
+        }))
       : [];
 
     const portfolio = canViewOperations
-      ? sqlite
-          .prepare('SELECT * FROM portfolio_projects ORDER BY id DESC')
-          .all()
-          .map((r: any) => ({
-            id: r.id,
-            title: r.title,
-            category: r.category,
-            thumbnail: r.thumbnail,
-            media: JSON.parse(r.media_json || '[]'),
-            videoUrl: r.video_url,
-            description: r.description,
-            completionDate: r.completion_date,
-            tools: JSON.parse(r.tools_json || '[]'),
-            liveUrl: r.live_url,
-            isPublished: Boolean(r.is_published),
-            isFeatured: Boolean(r.is_featured),
-            createdAt: r.created_at,
-          }))
+      ? (await db.all<any>('SELECT * FROM portfolio_projects ORDER BY id DESC')).map((r) => ({
+          id: Number(r.id),
+          title: r.title,
+          category: r.category,
+          thumbnail: r.thumbnail,
+          media: JSON.parse(r.media_json || '[]'),
+          videoUrl: r.video_url,
+          description: r.description,
+          completionDate: r.completion_date,
+          tools: JSON.parse(r.tools_json || '[]'),
+          liveUrl: r.live_url,
+          isPublished: Boolean(r.is_published),
+          isFeatured: Boolean(r.is_featured),
+          createdAt: r.created_at,
+        }))
       : [];
 
     const testimonials = canViewOperations
-      ? sqlite
-          .prepare('SELECT * FROM testimonials ORDER BY id DESC')
-          .all()
-          .map((r: any) => ({
-            id: r.id,
-            clientName: r.client_name,
-            company: r.company,
-            role: r.role,
-            feedback: r.feedback,
-            projectCategory: r.project_category,
-            profileImage: r.profile_image,
-            isApproved: Boolean(r.is_approved),
-            createdAt: r.created_at,
-          }))
+      ? (await db.all<any>('SELECT * FROM testimonials ORDER BY id DESC')).map((r) => ({
+          id: Number(r.id),
+          clientName: r.client_name,
+          company: r.company,
+          role: r.role,
+          feedback: r.feedback,
+          projectCategory: r.project_category,
+          profileImage: r.profile_image,
+          isApproved: Boolean(r.is_approved),
+          createdAt: r.created_at,
+        }))
       : [];
 
     const incomeTransactions = canViewFinance
       ? allIncome.map((i) => ({
-          id: i.id,
+          id: Number(i.id),
           transactionCode: i.transaction_code,
-          orderId: i.order_id,
+          orderId: Number(i.order_id),
           orderNumber: i.orderNumber,
-          clientId: i.client_id,
+          clientId: Number(i.client_id),
           clientName: i.clientName,
           amount: Number(i.amount),
           paymentMethod: i.payment_method,
@@ -733,14 +733,14 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
 
     const expenses = canViewFinance
       ? allExpenses.map((e) => ({
-          id: e.id,
+          id: Number(e.id),
           expenseCode: e.expense_code,
           title: e.title,
           category: e.category,
           amount: Number(e.amount),
           expenseDate: e.expense_date,
           paymentMethod: e.payment_method,
-          orderId: e.order_id,
+          orderId: e.order_id === null ? null : Number(e.order_id),
           orderNumber: e.orderNumber || '',
           description: e.description,
           receiptName: e.receipt_name,
@@ -749,45 +749,44 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
         }))
       : [];
 
-    const defaultDistribution = canViewFinance ? getDefaultDistributionShares() : [];
+    const defaultDistribution = canViewFinance ? await getDefaultDistributionShares() : [];
 
     const projectDistributions = canViewFinance
-      ? sqlite
-          .prepare('SELECT * FROM project_distribution_rules ORDER BY id DESC')
-          .all()
-          .map((r: any) => ({
-            id: r.id,
-            orderId: r.order_id,
+      ? (await db.all<any>('SELECT * FROM project_distribution_rules ORDER BY id DESC')).map(
+          (r) => ({
+            id: Number(r.id),
+            orderId: Number(r.order_id),
             mode: r.mode,
             shares: JSON.parse(r.shares_json || '[]'),
             needsReview: Boolean(r.needs_review),
             finalizedAt: r.finalized_at,
             updatedAt: r.updated_at,
-          }))
+          })
+        )
       : [];
 
-    const teamEarnings = sqlite
-      .prepare(`
-        SELECT te.*, o.order_number as orderNumber, o.project_name as projectName, m.name as memberName
+    const teamEarnings = (
+      await db.all<any>(`
+        SELECT te.*, o.order_number as "orderNumber", o.project_name as "projectName", m.name as "memberName"
         FROM team_earnings te
         JOIN orders o ON o.id = te.order_id
         JOIN team_members m ON m.id = te.member_id
         ORDER BY te.order_id DESC, m.display_order ASC
       `)
-      .all()
-      .filter((r: any) => {
+    )
+      .filter((r) => {
         if (canViewFinance) return true;
         if (user.role === 'Team Member' && user.teamMemberId) {
-          return r.member_id === user.teamMemberId;
+          return Number(r.member_id) === user.teamMemberId;
         }
         return false;
       })
-      .map((r: any) => ({
-        id: r.id,
-        orderId: r.order_id,
+      .map((r) => ({
+        id: Number(r.id),
+        orderId: Number(r.order_id),
         orderNumber: r.orderNumber,
         projectName: r.projectName,
-        memberId: r.member_id,
+        memberId: Number(r.member_id),
         memberName: r.memberName,
         percentage: Number(r.percentage),
         earnedAmount: Number(r.earned_amount),
@@ -796,28 +795,28 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
         calculatedAt: r.calculated_at,
       }));
 
-    const teamPayouts = sqlite
-      .prepare(`
-        SELECT tp.*, m.name as memberName, o.order_number as orderNumber
+    const teamPayouts = (
+      await db.all<any>(`
+        SELECT tp.*, m.name as "memberName", o.order_number as "orderNumber"
         FROM team_payouts tp
         JOIN team_members m ON m.id = tp.member_id
         LEFT JOIN orders o ON o.id = tp.order_id
         ORDER BY tp.payout_date DESC, tp.id DESC
       `)
-      .all()
-      .filter((r: any) => {
+    )
+      .filter((r) => {
         if (canViewFinance) return true;
         if (user.role === 'Team Member' && user.teamMemberId) {
-          return r.member_id === user.teamMemberId;
+          return Number(r.member_id) === user.teamMemberId;
         }
         return false;
       })
-      .map((r: any) => ({
-        id: r.id,
+      .map((r) => ({
+        id: Number(r.id),
         payoutCode: r.payout_code,
-        memberId: r.member_id,
+        memberId: Number(r.member_id),
         memberName: r.memberName,
-        orderId: r.order_id,
+        orderId: r.order_id === null ? null : Number(r.order_id),
         orderNumber: r.orderNumber || '',
         amount: Number(r.amount),
         paymentMethod: r.payment_method,
@@ -829,12 +828,12 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
     const financialSummary = canViewFinance
       ? calculateCompanyFinancials(
           rawOrders.map((o) => ({
-            id: o.id,
+            id: Number(o.id),
             agreedAmount: Number(o.agreed_amount),
             status: o.status,
           })),
           allIncome.map((tx) => ({
-            orderId: tx.order_id,
+            orderId: Number(tx.order_id),
             amount: Number(tx.amount),
             paymentStatus: tx.payment_status,
           })),
@@ -846,30 +845,30 @@ app.get('/api/admin/bootstrap', requireAuth, (req: AuthenticatedRequest, res) =>
       : null;
 
     const users = isSuperAdmin
-      ? sqlite
-          .prepare('SELECT id, name, email, role, team_member_id as teamMemberId, is_active as isActive, created_at as createdAt FROM users ORDER BY id ASC')
-          .all()
-          .map((u: any) => ({
-            ...u,
-            isActive: Boolean(u.isActive),
-          }))
+      ? (
+          await db.all<any>(
+            'SELECT id, name, email, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users ORDER BY id ASC'
+          )
+        ).map((u) => ({
+          ...u,
+          id: Number(u.id),
+          teamMemberId: u.teamMemberId === null ? null : Number(u.teamMemberId),
+          isActive: Boolean(u.isActive),
+        }))
       : [];
 
     const auditLogs = isSuperAdmin
-      ? sqlite
-          .prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 120')
-          .all()
-          .map((l: any) => ({
-            id: l.id,
-            actorUserId: l.actor_user_id,
-            actorEmail: l.actor_email,
-            actorRole: l.actor_role,
-            action: l.action,
-            entityType: l.entity_type,
-            entityId: l.entity_id,
-            details: JSON.parse(l.details_json || '{}'),
-            createdAt: l.created_at,
-          }))
+      ? (await db.all<any>('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 120')).map((l) => ({
+          id: Number(l.id),
+          actorUserId: l.actor_user_id === null ? null : Number(l.actor_user_id),
+          actorEmail: l.actor_email,
+          actorRole: l.actor_role,
+          action: l.action,
+          entityType: l.entity_type,
+          entityId: l.entity_id,
+          details: JSON.parse(l.details_json || '{}'),
+          createdAt: l.created_at,
+        }))
       : [];
 
     res.json({
@@ -921,7 +920,7 @@ app.post(
   '/api/admin/orders',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = orderSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid order details.', details: parsed.error.flatten() });
@@ -930,57 +929,57 @@ app.post(
     const d = parsed.data;
     const orderNumber = generateCode('RSA');
     try {
-      sqlite.exec('BEGIN');
-      const result = sqlite
-        .prepare(`
-          INSERT INTO orders (
+      const orderId = await db.transaction(async (tx) => {
+        const createdOrderId = await tx.insert(
+          `INSERT INTO orders (
             order_number, client_id, inquiry_id, service_category, project_name,
             project_description, order_date, delivery_date, agreed_amount,
             assigned_members_json, status, internal_notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .run(
-          orderNumber,
-          d.clientId,
-          d.inquiryId ?? null,
-          d.serviceCategory,
-          d.projectName,
-          d.projectDescription,
-          d.orderDate,
-          d.deliveryDate,
-          d.agreedAmount,
-          JSON.stringify(d.assignedMemberIds),
-          d.status,
-          d.internalNotes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            orderNumber,
+            d.clientId,
+            d.inquiryId ?? null,
+            d.serviceCategory,
+            d.projectName,
+            d.projectDescription,
+            d.orderDate,
+            d.deliveryDate,
+            d.agreedAmount,
+            JSON.stringify(d.assignedMemberIds),
+            d.status,
+            d.internalNotes,
+          ]
         );
-      const orderId = Number(result.lastInsertRowid);
 
-      // Snapshot current default percentages onto the new project so future default edits never alter it
-      const defaults = getDefaultDistributionShares().map((s) => ({
-        memberId: s.memberId,
-        percentage: s.percentage,
-      }));
-      sqlite
-        .prepare(`
-          INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
-          VALUES (?, 'default', ?, 0)
-        `)
-        .run(orderId, JSON.stringify(defaults));
+        // Snapshot current default percentages onto the new project so future default edits never alter it
+        const defaults = (await getDefaultDistributionShares(tx)).map((s) => ({
+          memberId: s.memberId,
+          percentage: s.percentage,
+        }));
+        await tx.run(
+          `INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
+           VALUES (?, 'default', ?, 0)`,
+          [createdOrderId, JSON.stringify(defaults)]
+        );
 
-      recalculateOrderDistribution(orderId, false);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'CREATE_ORDER',
-        entityType: 'order',
-        entityId: orderNumber,
-        details: { agreedAmount: d.agreedAmount, projectName: d.projectName },
+        await recalculateOrderDistribution(createdOrderId, false, tx);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'CREATE_ORDER',
+            entityType: 'order',
+            entityId: orderNumber,
+            details: { agreedAmount: d.agreedAmount, projectName: d.projectName },
+          },
+          tx
+        );
+        return createdOrderId;
       });
-      sqlite.exec('COMMIT');
       res.status(201).json({ id: orderId, orderNumber });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
       console.error('Create order failed:', err);
       res.status(500).json({ error: 'Failed to create order.' });
     }
@@ -991,7 +990,7 @@ app.patch(
   '/api/admin/orders/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const orderId = Number(req.params.id);
     const parsed = orderSchema.partial().safeParse(req.body);
     if (!parsed.success || !Number.isInteger(orderId)) {
@@ -999,59 +998,63 @@ app.patch(
       return;
     }
 
-    const existing = sqlite.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
-    }
-
-    const d = parsed.data;
     try {
-      sqlite.exec('BEGIN');
-      sqlite
-        .prepare(`
-          UPDATE orders SET
-            client_id = ?, service_category = ?, project_name = ?, project_description = ?,
-            order_date = ?, delivery_date = ?, agreed_amount = ?, assigned_members_json = ?,
-            status = ?, internal_notes = ?, updated_at = datetime('now')
-          WHERE id = ?
-        `)
-        .run(
-          d.clientId ?? existing.client_id,
-          d.serviceCategory ?? existing.service_category,
-          d.projectName ?? existing.project_name,
-          d.projectDescription ?? existing.project_description,
-          d.orderDate ?? existing.order_date,
-          d.deliveryDate ?? existing.delivery_date,
-          d.agreedAmount ?? existing.agreed_amount,
-          d.assignedMemberIds ? JSON.stringify(d.assignedMemberIds) : existing.assigned_members_json,
-          d.status ?? existing.status,
-          d.internalNotes ?? existing.internal_notes,
-          orderId
-        );
-
-      const amountChanged =
-        d.agreedAmount !== undefined && Number(d.agreedAmount) !== Number(existing.agreed_amount);
-      recalculateOrderDistribution(orderId, amountChanged);
-      if (amountChanged) {
-        sqlite
-          .prepare("UPDATE project_distribution_rules SET needs_review = 1, updated_at = datetime('now') WHERE order_id = ?")
-          .run(orderId);
+      const existing = await db.get<any>('SELECT * FROM orders WHERE id = ?', [orderId]);
+      if (!existing) {
+        res.status(404).json({ error: 'Order not found.' });
+        return;
       }
 
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'UPDATE_ORDER',
-        entityType: 'order',
-        entityId: existing.order_number,
-        details: d as Record<string, unknown>,
+      const d = parsed.data;
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run(
+          `UPDATE orders SET
+            client_id = ?, service_category = ?, project_name = ?, project_description = ?,
+            order_date = ?, delivery_date = ?, agreed_amount = ?, assigned_members_json = ?,
+            status = ?, internal_notes = ?, updated_at = ?
+          WHERE id = ?`,
+          [
+            d.clientId ?? existing.client_id,
+            d.serviceCategory ?? existing.service_category,
+            d.projectName ?? existing.project_name,
+            d.projectDescription ?? existing.project_description,
+            d.orderDate ?? existing.order_date,
+            d.deliveryDate ?? existing.delivery_date,
+            d.agreedAmount ?? existing.agreed_amount,
+            d.assignedMemberIds ? JSON.stringify(d.assignedMemberIds) : existing.assigned_members_json,
+            d.status ?? existing.status,
+            d.internalNotes ?? existing.internal_notes,
+            now,
+            orderId,
+          ]
+        );
+
+        const amountChanged =
+          d.agreedAmount !== undefined && Number(d.agreedAmount) !== Number(existing.agreed_amount);
+        await recalculateOrderDistribution(orderId, amountChanged, tx);
+        if (amountChanged) {
+          await tx.run(
+            'UPDATE project_distribution_rules SET needs_review = 1, updated_at = ? WHERE order_id = ?',
+            [now, orderId]
+          );
+        }
+
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'UPDATE_ORDER',
+            entityType: 'order',
+            entityId: existing.order_number,
+            details: d as Record<string, unknown>,
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
       console.error('Update order failed:', err);
       res.status(500).json({ error: 'Failed to update order.' });
     }
@@ -1062,23 +1065,28 @@ app.delete(
   '/api/admin/orders/:id',
   requireAuth,
   requireRoles('Super Admin'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const orderId = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT order_number FROM orders WHERE id = ?').get(orderId) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
+    try {
+      const existing = await db.get<any>('SELECT order_number FROM orders WHERE id = ?', [orderId]);
+      if (!existing) {
+        res.status(404).json({ error: 'Order not found.' });
+        return;
+      }
+      await db.run('DELETE FROM orders WHERE id = ?', [orderId]);
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'DELETE_ORDER',
+        entityType: 'order',
+        entityId: existing.order_number,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete order failed:', err);
+      res.status(500).json({ error: 'Failed to delete order.' });
     }
-    sqlite.prepare('DELETE FROM orders WHERE id = ?').run(orderId);
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'DELETE_ORDER',
-      entityType: 'order',
-      entityId: existing.order_number,
-    });
-    res.json({ success: true });
   }
 );
 
@@ -1101,95 +1109,108 @@ app.post(
   '/api/admin/tasks',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = taskSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid task payload.' });
       return;
     }
     const d = parsed.data;
-    const result = sqlite
-      .prepare(`
-        INSERT INTO tasks (order_id, title, description, assigned_member_id, deadline, priority, status, internal_notes, attachments_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        d.orderId,
-        d.title,
-        d.description,
-        d.assignedMemberId,
-        d.deadline,
-        d.priority,
-        d.status,
-        d.internalNotes,
-        JSON.stringify(d.attachments)
+    try {
+      const taskId = await db.insert(
+        `INSERT INTO tasks (order_id, title, description, assigned_member_id, deadline, priority, status, internal_notes, attachments_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          d.orderId,
+          d.title,
+          d.description,
+          d.assignedMemberId,
+          d.deadline,
+          d.priority,
+          d.status,
+          d.internalNotes,
+          JSON.stringify(d.attachments),
+        ]
       );
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'CREATE_TASK',
-      entityType: 'task',
-      entityId: Number(result.lastInsertRowid),
-      details: { title: d.title, orderId: d.orderId },
-    });
-    res.status(201).json({ id: Number(result.lastInsertRowid) });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'CREATE_TASK',
+        entityType: 'task',
+        entityId: taskId,
+        details: { title: d.title, orderId: d.orderId },
+      });
+      res.status(201).json({ id: taskId });
+    } catch (err) {
+      console.error('Create task failed:', err);
+      res.status(500).json({ error: 'Failed to create task.' });
+    }
   }
 );
 
-app.patch('/api/admin/tasks/:id', requireAuth, (req: AuthenticatedRequest, res) => {
+app.patch('/api/admin/tasks/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
   const taskId = Number(req.params.id);
-  const existing = sqlite.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as any;
-  if (!existing) {
-    res.status(404).json({ error: 'Task not found.' });
-    return;
-  }
-
-  // Team members may only update status/notes on tasks assigned to them
-  if (req.authUser!.role === 'Team Member') {
-    if (existing.assigned_member_id !== req.authUser!.teamMemberId) {
-      res.status(403).json({ error: 'You can only update tasks assigned to you.' });
+  try {
+    const existing = await db.get<any>('SELECT * FROM tasks WHERE id = ?', [taskId]);
+    if (!existing) {
+      res.status(404).json({ error: 'Task not found.' });
       return;
     }
-  } else if (req.authUser!.role === 'Finance Manager') {
-    res.status(403).json({ error: 'Finance role cannot modify project tasks.' });
-    return;
-  }
 
-  const parsed = taskSchema.partial().safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid task update.' });
-    return;
-  }
-  const d = parsed.data;
-  sqlite
-    .prepare(`
-      UPDATE tasks SET
+    // Team members may only update status/notes on tasks assigned to them
+    if (req.authUser!.role === 'Team Member') {
+      if (Number(existing.assigned_member_id) !== req.authUser!.teamMemberId) {
+        res.status(403).json({ error: 'You can only update tasks assigned to you.' });
+        return;
+      }
+    } else if (req.authUser!.role === 'Finance Manager') {
+      res.status(403).json({ error: 'Finance role cannot modify project tasks.' });
+      return;
+    }
+
+    const parsed = taskSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid task update.' });
+      return;
+    }
+    const d = parsed.data;
+    await db.run(
+      `UPDATE tasks SET
         title = ?, description = ?, assigned_member_id = ?, deadline = ?,
         priority = ?, status = ?, internal_notes = ?, attachments_json = ?
-      WHERE id = ?
-    `)
-    .run(
-      d.title ?? existing.title,
-      d.description ?? existing.description,
-      d.assignedMemberId !== undefined ? d.assignedMemberId : existing.assigned_member_id,
-      d.deadline ?? existing.deadline,
-      d.priority ?? existing.priority,
-      d.status ?? existing.status,
-      d.internalNotes ?? existing.internal_notes,
-      d.attachments ? JSON.stringify(d.attachments) : existing.attachments_json,
-      taskId
+       WHERE id = ?`,
+      [
+        d.title ?? existing.title,
+        d.description ?? existing.description,
+        d.assignedMemberId !== undefined ? d.assignedMemberId : existing.assigned_member_id,
+        d.deadline ?? existing.deadline,
+        d.priority ?? existing.priority,
+        d.status ?? existing.status,
+        d.internalNotes ?? existing.internal_notes,
+        d.attachments ? JSON.stringify(d.attachments) : existing.attachments_json,
+        taskId,
+      ]
     );
-  res.json({ success: true });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Update task failed:', err);
+    res.status(500).json({ error: 'Failed to update task.' });
+  }
 });
 
 app.delete(
   '/api/admin/tasks/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req, res) => {
-    sqlite.prepare('DELETE FROM tasks WHERE id = ?').run(Number(req.params.id));
-    res.json({ success: true });
+  async (req, res) => {
+    try {
+      await db.run('DELETE FROM tasks WHERE id = ?', [Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete task failed:', err);
+      res.status(500).json({ error: 'Failed to delete task.' });
+    }
   }
 );
 
@@ -1209,26 +1230,32 @@ app.post(
   '/api/admin/clients',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = clientSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid client fields.' });
       return;
     }
     const d = parsed.data;
-    const result = sqlite
-      .prepare('INSERT INTO clients (name, email, phone, whatsapp, company_name, notes) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(d.name, d.email, d.phone, d.whatsapp, d.companyName, d.notes);
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'CREATE_CLIENT',
-      entityType: 'client',
-      entityId: Number(result.lastInsertRowid),
-      details: { name: d.name },
-    });
-    res.status(201).json({ id: Number(result.lastInsertRowid) });
+    try {
+      const clientId = await db.insert(
+        'INSERT INTO clients (name, email, phone, whatsapp, company_name, notes) VALUES (?, ?, ?, ?, ?, ?)',
+        [d.name, d.email, d.phone, d.whatsapp, d.companyName, d.notes]
+      );
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'CREATE_CLIENT',
+        entityType: 'client',
+        entityId: clientId,
+        details: { name: d.name },
+      });
+      res.status(201).json({ id: clientId });
+    } catch (err) {
+      console.error('Create client failed:', err);
+      res.status(500).json({ error: 'Failed to create client.' });
+    }
   }
 );
 
@@ -1236,31 +1263,37 @@ app.patch(
   '/api/admin/clients/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM clients WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Client not found.' });
-      return;
-    }
-    const parsed = clientSchema.partial().safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid client update.' });
-      return;
-    }
-    const d = parsed.data;
-    sqlite
-      .prepare('UPDATE clients SET name = ?, email = ?, phone = ?, whatsapp = ?, company_name = ?, notes = ? WHERE id = ?')
-      .run(
-        d.name ?? existing.name,
-        d.email ?? existing.email,
-        d.phone ?? existing.phone,
-        d.whatsapp ?? existing.whatsapp,
-        d.companyName ?? existing.company_name,
-        d.notes ?? existing.notes,
-        id
+    try {
+      const existing = await db.get<any>('SELECT * FROM clients WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Client not found.' });
+        return;
+      }
+      const parsed = clientSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid client update.' });
+        return;
+      }
+      const d = parsed.data;
+      await db.run(
+        'UPDATE clients SET name = ?, email = ?, phone = ?, whatsapp = ?, company_name = ?, notes = ? WHERE id = ?',
+        [
+          d.name ?? existing.name,
+          d.email ?? existing.email,
+          d.phone ?? existing.phone,
+          d.whatsapp ?? existing.whatsapp,
+          d.companyName ?? existing.company_name,
+          d.notes ?? existing.notes,
+          id,
+        ]
       );
-    res.json({ success: true });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update client failed:', err);
+      res.status(500).json({ error: 'Failed to update client.' });
+    }
   }
 );
 
@@ -1280,43 +1313,57 @@ app.post(
   '/api/admin/income',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = incomeSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid income transaction fields.' });
       return;
     }
     const d = parsed.data;
-    const order = sqlite.prepare('SELECT id, client_id, order_number FROM orders WHERE id = ?').get(d.orderId) as any;
-    if (!order) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
-    }
-
-    const txCode = generateCode('TXN');
     try {
-      sqlite.exec('BEGIN');
-      const result = sqlite
-        .prepare(`
-          INSERT INTO income_transactions (transaction_code, order_id, client_id, amount, payment_method, transaction_date, payment_status, notes)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .run(txCode, d.orderId, order.client_id, d.amount, d.paymentMethod, d.transactionDate, d.paymentStatus, d.notes);
+      const order = await db.get<any>(
+        'SELECT id, client_id, order_number FROM orders WHERE id = ?',
+        [d.orderId]
+      );
+      if (!order) {
+        res.status(404).json({ error: 'Order not found.' });
+        return;
+      }
 
-      recalculateOrderDistribution(d.orderId, true);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'RECORD_INCOME',
-        entityType: 'income_transaction',
-        entityId: txCode,
-        details: { orderNumber: order.order_number, amount: d.amount, status: d.paymentStatus },
+      const txCode = generateCode('TXN');
+      const incomeId = await db.transaction(async (tx) => {
+        const insertedId = await tx.insert(
+          `INSERT INTO income_transactions (transaction_code, order_id, client_id, amount, payment_method, transaction_date, payment_status, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            txCode,
+            d.orderId,
+            order.client_id,
+            d.amount,
+            d.paymentMethod,
+            d.transactionDate,
+            d.paymentStatus,
+            d.notes,
+          ]
+        );
+
+        await recalculateOrderDistribution(d.orderId, true, tx);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'RECORD_INCOME',
+            entityType: 'income_transaction',
+            entityId: txCode,
+            details: { orderNumber: order.order_number, amount: d.amount, status: d.paymentStatus },
+          },
+          tx
+        );
+        return insertedId;
       });
-      sqlite.exec('COMMIT');
-      res.status(201).json({ id: Number(result.lastInsertRowid), transactionCode: txCode });
+      res.status(201).json({ id: incomeId, transactionCode: txCode });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
       console.error('Record income failed:', err);
       res.status(500).json({ error: 'Failed to record income transaction.' });
     }
@@ -1327,48 +1374,50 @@ app.patch(
   '/api/admin/income/:id',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM income_transactions WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Transaction not found.' });
-      return;
-    }
-    const parsed = incomeSchema.partial().safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid transaction update.' });
-      return;
-    }
-    const d = parsed.data;
     try {
-      sqlite.exec('BEGIN');
-      sqlite
-        .prepare(`
-          UPDATE income_transactions SET amount = ?, payment_method = ?, transaction_date = ?, payment_status = ?, notes = ?
-          WHERE id = ?
-        `)
-        .run(
-          d.amount ?? existing.amount,
-          d.paymentMethod ?? existing.payment_method,
-          d.transactionDate ?? existing.transaction_date,
-          d.paymentStatus ?? existing.payment_status,
-          d.notes ?? existing.notes,
-          id
+      const existing = await db.get<any>('SELECT * FROM income_transactions WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Transaction not found.' });
+        return;
+      }
+      const parsed = incomeSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid transaction update.' });
+        return;
+      }
+      const d = parsed.data;
+      await db.transaction(async (tx) => {
+        await tx.run(
+          `UPDATE income_transactions SET amount = ?, payment_method = ?, transaction_date = ?, payment_status = ?, notes = ?
+           WHERE id = ?`,
+          [
+            d.amount ?? existing.amount,
+            d.paymentMethod ?? existing.payment_method,
+            d.transactionDate ?? existing.transaction_date,
+            d.paymentStatus ?? existing.payment_status,
+            d.notes ?? existing.notes,
+            id,
+          ]
         );
-      recalculateOrderDistribution(existing.order_id, true);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'UPDATE_INCOME',
-        entityType: 'income_transaction',
-        entityId: existing.transaction_code,
-        details: d as Record<string, unknown>,
+        await recalculateOrderDistribution(Number(existing.order_id), true, tx);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'UPDATE_INCOME',
+            entityType: 'income_transaction',
+            entityId: existing.transaction_code,
+            details: d as Record<string, unknown>,
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
+      console.error('Update income failed:', err);
       res.status(500).json({ error: 'Failed to update transaction.' });
     }
   }
@@ -1378,29 +1427,32 @@ app.delete(
   '/api/admin/income/:id',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM income_transactions WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Transaction not found.' });
-      return;
-    }
     try {
-      sqlite.exec('BEGIN');
-      sqlite.prepare('DELETE FROM income_transactions WHERE id = ?').run(id);
-      recalculateOrderDistribution(existing.order_id, true);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'DELETE_INCOME',
-        entityType: 'income_transaction',
-        entityId: existing.transaction_code,
+      const existing = await db.get<any>('SELECT * FROM income_transactions WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Transaction not found.' });
+        return;
+      }
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM income_transactions WHERE id = ?', [id]);
+        await recalculateOrderDistribution(Number(existing.order_id), true, tx);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'DELETE_INCOME',
+            entityType: 'income_transaction',
+            entityId: existing.transaction_code,
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
+      console.error('Delete income failed:', err);
       res.status(500).json({ error: 'Failed to delete transaction.' });
     }
   }
@@ -1433,7 +1485,7 @@ app.post(
   '/api/admin/expenses',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = expenseSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid expense payload.' });
@@ -1442,40 +1494,42 @@ app.post(
     const d = parsed.data;
     const expCode = generateCode('EXP');
     try {
-      sqlite.exec('BEGIN');
-      const result = sqlite
-        .prepare(`
-          INSERT INTO expenses (expense_code, title, category, amount, expense_date, payment_method, order_id, description, receipt_name, receipt_data_url)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .run(
-          expCode,
-          d.title,
-          d.category,
-          d.amount,
-          d.expenseDate,
-          d.paymentMethod,
-          d.orderId,
-          d.description,
-          d.receiptName,
-          d.receiptDataUrl
+      const expenseId = await db.transaction(async (tx) => {
+        const insertedId = await tx.insert(
+          `INSERT INTO expenses (expense_code, title, category, amount, expense_date, payment_method, order_id, description, receipt_name, receipt_data_url)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            expCode,
+            d.title,
+            d.category,
+            d.amount,
+            d.expenseDate,
+            d.paymentMethod,
+            d.orderId,
+            d.description,
+            d.receiptName,
+            d.receiptDataUrl,
+          ]
         );
-      if (d.orderId) {
-        recalculateOrderDistribution(d.orderId, true);
-      }
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'CREATE_EXPENSE',
-        entityType: 'expense',
-        entityId: expCode,
-        details: { title: d.title, category: d.category, amount: d.amount, orderId: d.orderId },
+        if (d.orderId) {
+          await recalculateOrderDistribution(d.orderId, true, tx);
+        }
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'CREATE_EXPENSE',
+            entityType: 'expense',
+            entityId: expCode,
+            details: { title: d.title, category: d.category, amount: d.amount, orderId: d.orderId },
+          },
+          tx
+        );
+        return insertedId;
       });
-      sqlite.exec('COMMIT');
-      res.status(201).json({ id: Number(result.lastInsertRowid), expenseCode: expCode });
+      res.status(201).json({ id: expenseId, expenseCode: expCode });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
       console.error('Create expense failed:', err);
       res.status(500).json({ error: 'Failed to record expense.' });
     }
@@ -1486,54 +1540,60 @@ app.patch(
   '/api/admin/expenses/:id',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM expenses WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Expense not found.' });
-      return;
-    }
-    const parsed = expenseSchema.partial().safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid expense update.' });
-      return;
-    }
-    const d = parsed.data;
-    const nextOrderId = d.orderId !== undefined ? d.orderId : existing.order_id;
     try {
-      sqlite.exec('BEGIN');
-      sqlite
-        .prepare(`
-          UPDATE expenses SET title = ?, category = ?, amount = ?, expense_date = ?, payment_method = ?, order_id = ?, description = ?, receipt_name = ?, receipt_data_url = ?
-          WHERE id = ?
-        `)
-        .run(
-          d.title ?? existing.title,
-          d.category ?? existing.category,
-          d.amount ?? existing.amount,
-          d.expenseDate ?? existing.expense_date,
-          d.paymentMethod ?? existing.payment_method,
-          nextOrderId,
-          d.description ?? existing.description,
-          d.receiptName ?? existing.receipt_name,
-          d.receiptDataUrl ?? existing.receipt_data_url,
-          id
+      const existing = await db.get<any>('SELECT * FROM expenses WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Expense not found.' });
+        return;
+      }
+      const parsed = expenseSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid expense update.' });
+        return;
+      }
+      const d = parsed.data;
+      const nextOrderId = d.orderId !== undefined ? d.orderId : existing.order_id;
+      await db.transaction(async (tx) => {
+        await tx.run(
+          `UPDATE expenses SET title = ?, category = ?, amount = ?, expense_date = ?, payment_method = ?, order_id = ?, description = ?, receipt_name = ?, receipt_data_url = ?
+           WHERE id = ?`,
+          [
+            d.title ?? existing.title,
+            d.category ?? existing.category,
+            d.amount ?? existing.amount,
+            d.expenseDate ?? existing.expense_date,
+            d.paymentMethod ?? existing.payment_method,
+            nextOrderId,
+            d.description ?? existing.description,
+            d.receiptName ?? existing.receipt_name,
+            d.receiptDataUrl ?? existing.receipt_data_url,
+            id,
+          ]
         );
-      if (existing.order_id) recalculateOrderDistribution(existing.order_id, true);
-      if (nextOrderId && nextOrderId !== existing.order_id) recalculateOrderDistribution(nextOrderId, true);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'UPDATE_EXPENSE',
-        entityType: 'expense',
-        entityId: existing.expense_code,
-        details: d as Record<string, unknown>,
+        if (existing.order_id) {
+          await recalculateOrderDistribution(Number(existing.order_id), true, tx);
+        }
+        if (nextOrderId && Number(nextOrderId) !== Number(existing.order_id)) {
+          await recalculateOrderDistribution(Number(nextOrderId), true, tx);
+        }
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'UPDATE_EXPENSE',
+            entityType: 'expense',
+            entityId: existing.expense_code,
+            details: d as Record<string, unknown>,
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
+      console.error('Update expense failed:', err);
       res.status(500).json({ error: 'Failed to update expense.' });
     }
   }
@@ -1543,31 +1603,34 @@ app.delete(
   '/api/admin/expenses/:id',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM expenses WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Expense not found.' });
-      return;
-    }
     try {
-      sqlite.exec('BEGIN');
-      sqlite.prepare('DELETE FROM expenses WHERE id = ?').run(id);
-      if (existing.order_id) {
-        recalculateOrderDistribution(existing.order_id, true);
+      const existing = await db.get<any>('SELECT * FROM expenses WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Expense not found.' });
+        return;
       }
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'DELETE_EXPENSE',
-        entityType: 'expense',
-        entityId: existing.expense_code,
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM expenses WHERE id = ?', [id]);
+        if (existing.order_id) {
+          await recalculateOrderDistribution(Number(existing.order_id), true, tx);
+        }
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'DELETE_EXPENSE',
+            entityType: 'expense',
+            entityId: existing.expense_code,
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
+      console.error('Delete expense failed:', err);
       res.status(500).json({ error: 'Failed to delete expense.' });
     }
   }
@@ -1589,7 +1652,7 @@ app.put(
   '/api/admin/distribution/defaults',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = distributionSharesSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid default percentage format.' });
@@ -1603,28 +1666,32 @@ app.put(
 
     // Changing default percentages MUST NOT modify historical project distributions!
     try {
-      sqlite.exec('BEGIN');
-      const stmt = sqlite.prepare(`
-        INSERT INTO default_distribution_rules (member_id, percentage, updated_at)
-        VALUES (?, ?, datetime('now'))
-        ON CONFLICT(member_id) DO UPDATE SET percentage = excluded.percentage, updated_at = datetime('now')
-      `);
-      for (const s of parsed.data.shares) {
-        stmt.run(s.memberId, s.percentage);
-      }
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'UPDATE_DEFAULT_DISTRIBUTION',
-        entityType: 'default_distribution_rules',
-        entityId: 'global',
-        details: { shares: parsed.data.shares },
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        const upsertSql = `
+          INSERT INTO default_distribution_rules (member_id, percentage, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(member_id) DO UPDATE SET percentage = excluded.percentage, updated_at = excluded.updated_at
+        `;
+        for (const s of parsed.data.shares) {
+          await tx.run(upsertSql, [s.memberId, s.percentage, now]);
+        }
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'UPDATE_DEFAULT_DISTRIBUTION',
+            entityType: 'default_distribution_rules',
+            entityId: 'global',
+            details: { shares: parsed.data.shares },
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true, validation });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
+      console.error('Failed to save default distribution rules:', err);
       res.status(500).json({ error: 'Failed to save default distribution rules.' });
     }
   }
@@ -1646,7 +1713,7 @@ app.put(
   '/api/admin/distribution/order/:orderId',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const orderId = Number(req.params.orderId);
     const parsed = projectDistSchema.safeParse(req.body);
     if (!parsed.success || !Number.isInteger(orderId)) {
@@ -1654,54 +1721,60 @@ app.put(
       return;
     }
 
-    const order = sqlite.prepare('SELECT id, order_number, agreed_amount FROM orders WHERE id = ?').get(orderId) as any;
-    if (!order) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
-    }
-
-    const shares: DistributionShare[] =
-      parsed.data.mode === 'default'
-        ? getDefaultDistributionShares().map((s) => ({
-            memberId: s.memberId,
-            percentage: s.percentage,
-          }))
-        : parsed.data.shares || [];
-
-    const validation = validateDistributionPercentages(shares);
-    if (!validation.valid) {
-      res.status(400).json({ error: validation.error });
-      return;
-    }
-
     try {
-      sqlite.exec('BEGIN');
-      sqlite
-        .prepare(`
-          INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review, updated_at)
-          VALUES (?, ?, ?, 0, datetime('now'))
-          ON CONFLICT(order_id) DO UPDATE SET
-            mode = excluded.mode,
-            shares_json = excluded.shares_json,
-            needs_review = 0,
-            updated_at = datetime('now')
-        `)
-        .run(orderId, parsed.data.mode, JSON.stringify(shares));
+      const order = await db.get<any>(
+        'SELECT id, order_number, agreed_amount FROM orders WHERE id = ?',
+        [orderId]
+      );
+      if (!order) {
+        res.status(404).json({ error: 'Order not found.' });
+        return;
+      }
 
-      recalculateOrderDistribution(orderId, false);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'UPDATE_PROJECT_DISTRIBUTION',
-        entityType: 'order_distribution',
-        entityId: order.order_number,
-        details: { mode: parsed.data.mode, shares },
+      const shares: DistributionShare[] =
+        parsed.data.mode === 'default'
+          ? (await getDefaultDistributionShares()).map((s) => ({
+              memberId: s.memberId,
+              percentage: s.percentage,
+            }))
+          : parsed.data.shares || [];
+
+      const validation = validateDistributionPercentages(shares);
+      if (!validation.valid) {
+        res.status(400).json({ error: validation.error });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run(
+          `INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review, updated_at)
+           VALUES (?, ?, ?, 0, ?)
+           ON CONFLICT(order_id) DO UPDATE SET
+             mode = excluded.mode,
+             shares_json = excluded.shares_json,
+             needs_review = 0,
+             updated_at = excluded.updated_at`,
+          [orderId, parsed.data.mode, JSON.stringify(shares), now]
+        );
+
+        await recalculateOrderDistribution(orderId, false, tx);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'UPDATE_PROJECT_DISTRIBUTION',
+            entityType: 'order_distribution',
+            entityId: order.order_number,
+            details: { mode: parsed.data.mode, shares },
+          },
+          tx
+        );
       });
-      sqlite.exec('COMMIT');
       res.json({ success: true });
     } catch (err) {
-      sqlite.exec('ROLLBACK');
+      console.error('Update project distribution failed:', err);
       res.status(500).json({ error: 'Failed to update project distribution.' });
     }
   }
@@ -1711,25 +1784,31 @@ app.post(
   '/api/admin/distribution/order/:orderId/approve-review',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const orderId = Number(req.params.orderId);
-    const order = sqlite.prepare('SELECT order_number FROM orders WHERE id = ?').get(orderId) as any;
-    if (!order) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
+    try {
+      const order = await db.get<any>('SELECT order_number FROM orders WHERE id = ?', [orderId]);
+      if (!order) {
+        res.status(404).json({ error: 'Order not found.' });
+        return;
+      }
+      await db.run(
+        'UPDATE project_distribution_rules SET needs_review = 0, updated_at = ? WHERE order_id = ?',
+        [new Date().toISOString(), orderId]
+      );
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'APPROVE_DISTRIBUTION_REVIEW',
+        entityType: 'order_distribution',
+        entityId: order.order_number,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Approve review failed:', err);
+      res.status(500).json({ error: 'Failed to approve distribution review.' });
     }
-    sqlite
-      .prepare("UPDATE project_distribution_rules SET needs_review = 0, updated_at = datetime('now') WHERE order_id = ?")
-      .run(orderId);
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'APPROVE_DISTRIBUTION_REVIEW',
-      entityType: 'order_distribution',
-      entityId: order.order_number,
-    });
-    res.json({ success: true });
   }
 );
 
@@ -1746,7 +1825,7 @@ app.post(
   '/api/admin/payouts',
   requireAuth,
   requireRoles('Super Admin', 'Finance Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = payoutSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid payout fields.' });
@@ -1754,23 +1833,27 @@ app.post(
     }
     const d = parsed.data;
     const payoutCode = generateCode('PAY');
-    const result = sqlite
-      .prepare(`
-        INSERT INTO team_payouts (payout_code, member_id, order_id, amount, payment_method, payout_date, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(payoutCode, d.memberId, d.orderId, d.amount, d.paymentMethod, d.payoutDate, d.notes);
+    try {
+      const payoutId = await db.insert(
+        `INSERT INTO team_payouts (payout_code, member_id, order_id, amount, payment_method, payout_date, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [payoutCode, d.memberId, d.orderId, d.amount, d.paymentMethod, d.payoutDate, d.notes]
+      );
 
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'RECORD_MEMBER_PAYOUT',
-      entityType: 'team_payout',
-      entityId: payoutCode,
-      details: { memberId: d.memberId, orderId: d.orderId, amount: d.amount },
-    });
-    res.status(201).json({ id: Number(result.lastInsertRowid), payoutCode });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'RECORD_MEMBER_PAYOUT',
+        entityType: 'team_payout',
+        entityId: payoutCode,
+        details: { memberId: d.memberId, orderId: d.orderId, amount: d.amount },
+      });
+      res.status(201).json({ id: payoutId, payoutCode });
+    } catch (err) {
+      console.error('Record payout failed:', err);
+      res.status(500).json({ error: 'Failed to record payout.' });
+    }
   }
 );
 
@@ -1781,25 +1864,30 @@ app.patch(
   '/api/admin/inquiries/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM client_inquiries WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Inquiry not found.' });
-      return;
+    try {
+      const existing = await db.get<any>('SELECT * FROM client_inquiries WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Inquiry not found.' });
+        return;
+      }
+      const status = String(req.body.status || existing.status);
+      await db.run('UPDATE client_inquiries SET status = ? WHERE id = ?', [status, id]);
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPDATE_INQUIRY_STATUS',
+        entityType: 'client_inquiry',
+        entityId: existing.inquiry_code,
+        details: { status },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update inquiry failed:', err);
+      res.status(500).json({ error: 'Failed to update inquiry.' });
     }
-    const status = String(req.body.status || existing.status);
-    sqlite.prepare('UPDATE client_inquiries SET status = ? WHERE id = ?').run(status, id);
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPDATE_INQUIRY_STATUS',
-      entityType: 'client_inquiry',
-      entityId: existing.inquiry_code,
-      details: { status },
-    });
-    res.json({ success: true });
   }
 );
 
@@ -1807,75 +1895,89 @@ app.post(
   '/api/admin/inquiries/:id/convert',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const inq = sqlite.prepare('SELECT * FROM client_inquiries WHERE id = ?').get(id) as any;
-    if (!inq) {
-      res.status(404).json({ error: 'Inquiry not found.' });
-      return;
-    }
-    const agreedAmount = Number(req.body.agreedAmount || 0);
-    const deliveryDate = String(req.body.deliveryDate || '');
-    const projectName = String(req.body.projectName || `${inq.required_service} — ${inq.full_name}`);
-
     try {
-      sqlite.exec('BEGIN');
-      // Find or create client by email
-      let client = sqlite.prepare('SELECT id FROM clients WHERE email = ?').get(inq.email) as { id: number } | undefined;
-      if (!client) {
-        const clientRes = sqlite
-          .prepare('INSERT INTO clients (name, email, phone, whatsapp, company_name, notes) VALUES (?, ?, ?, ?, ?, ?)')
-          .run(inq.full_name, inq.email, inq.whatsapp, inq.whatsapp, inq.company_name, `Converted from ${inq.inquiry_code}`);
-        client = { id: Number(clientRes.lastInsertRowid) };
+      const inq = await db.get<any>('SELECT * FROM client_inquiries WHERE id = ?', [id]);
+      if (!inq) {
+        res.status(404).json({ error: 'Inquiry not found.' });
+        return;
       }
+      const agreedAmount = Number(req.body.agreedAmount || 0);
+      const deliveryDate = String(req.body.deliveryDate || '');
+      const projectName = String(
+        req.body.projectName || `${inq.required_service} — ${inq.full_name}`
+      );
 
-      const orderNumber = generateCode('RSA');
-      const today = new Date().toISOString().slice(0, 10);
-      const orderRes = sqlite
-        .prepare(`
-          INSERT INTO orders (
+      const converted = await db.transaction(async (tx) => {
+        // Find or create client by email
+        let client = await tx.get<{ id: number }>('SELECT id FROM clients WHERE email = ?', [
+          inq.email,
+        ]);
+        if (!client) {
+          const clientId = await tx.insert(
+            'INSERT INTO clients (name, email, phone, whatsapp, company_name, notes) VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              inq.full_name,
+              inq.email,
+              inq.whatsapp,
+              inq.whatsapp,
+              inq.company_name,
+              `Converted from ${inq.inquiry_code}`,
+            ]
+          );
+          client = { id: clientId };
+        }
+
+        const orderNumber = generateCode('RSA');
+        const today = new Date().toISOString().slice(0, 10);
+        const orderId = await tx.insert(
+          `INSERT INTO orders (
             order_number, client_id, inquiry_id, service_category, project_name,
             project_description, order_date, delivery_date, agreed_amount,
             assigned_members_json, status, internal_notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'New', ?)
-        `)
-        .run(
-          orderNumber,
-          client.id,
-          id,
-          inq.required_service,
-          projectName,
-          inq.project_description,
-          today,
-          deliveryDate,
-          Math.max(0, agreedAmount),
-          `Converted from inquiry ${inq.inquiry_code}`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'New', ?)`,
+          [
+            orderNumber,
+            client.id,
+            id,
+            inq.required_service,
+            projectName,
+            inq.project_description,
+            today,
+            deliveryDate,
+            Math.max(0, agreedAmount),
+            `Converted from inquiry ${inq.inquiry_code}`,
+          ]
         );
-      const orderId = Number(orderRes.lastInsertRowid);
 
-      const defaults = getDefaultDistributionShares().map((s) => ({
-        memberId: s.memberId,
-        percentage: s.percentage,
-      }));
-      sqlite
-        .prepare("INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review) VALUES (?, 'default', ?, 0)")
-        .run(orderId, JSON.stringify(defaults));
-      recalculateOrderDistribution(orderId, false);
+        const defaults = (await getDefaultDistributionShares(tx)).map((s) => ({
+          memberId: s.memberId,
+          percentage: s.percentage,
+        }));
+        await tx.run(
+          "INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review) VALUES (?, 'default', ?, 0)",
+          [orderId, JSON.stringify(defaults)]
+        );
+        await recalculateOrderDistribution(orderId, false, tx);
 
-      sqlite.prepare("UPDATE client_inquiries SET status = 'Converted to Order' WHERE id = ?").run(id);
-      writeAuditLog({
-        actorUserId: req.authUser!.id,
-        actorEmail: req.authUser!.email,
-        actorRole: req.authUser!.role,
-        action: 'CONVERT_INQUIRY_TO_ORDER',
-        entityType: 'order',
-        entityId: orderNumber,
-        details: { inquiryCode: inq.inquiry_code, agreedAmount },
+        await tx.run("UPDATE client_inquiries SET status = 'Converted to Order' WHERE id = ?", [id]);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'CONVERT_INQUIRY_TO_ORDER',
+            entityType: 'order',
+            entityId: orderNumber,
+            details: { inquiryCode: inq.inquiry_code, agreedAmount },
+          },
+          tx
+        );
+        return { orderId, orderNumber, clientId: Number(client.id) };
       });
-      sqlite.exec('COMMIT');
-      res.status(201).json({ orderId, orderNumber, clientId: client.id });
+      res.status(201).json(converted);
     } catch (err) {
-      sqlite.exec('ROLLBACK');
       console.error('Convert inquiry failed:', err);
       res.status(500).json({ error: 'Failed to convert inquiry to order.' });
     }
@@ -1896,54 +1998,58 @@ app.patch(
   '/api/admin/meetings/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM meetings WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Meeting request not found.' });
-      return;
-    }
-    const parsed = meetingUpdateSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid meeting update.' });
-      return;
-    }
-    const d = parsed.data;
-    const safeMeetLink = d.meetLink ? sanitizeSafeUrl(d.meetLink) : existing.meet_link;
-    sqlite
-      .prepare(`
-        UPDATE meetings SET
+    try {
+      const existing = await db.get<any>('SELECT * FROM meetings WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Meeting request not found.' });
+        return;
+      }
+      const parsed = meetingUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid meeting update.' });
+        return;
+      }
+      const d = parsed.data;
+      const safeMeetLink = d.meetLink ? sanitizeSafeUrl(d.meetLink) : existing.meet_link;
+      await db.run(
+        `UPDATE meetings SET
           status = ?, confirmed_date = ?, confirmed_time = ?,
           suggested_date = ?, suggested_time = ?, meet_link = ?, notes = ?
-        WHERE id = ?
-      `)
-      .run(
-        d.status,
-        d.confirmedDate ?? existing.confirmed_date,
-        d.confirmedTime ?? existing.confirmed_time,
-        d.suggestedDate ?? existing.suggested_date,
-        d.suggestedTime ?? existing.suggested_time,
-        safeMeetLink,
-        d.notes ?? existing.notes,
-        id
+         WHERE id = ?`,
+        [
+          d.status,
+          d.confirmedDate ?? existing.confirmed_date,
+          d.confirmedTime ?? existing.confirmed_time,
+          d.suggestedDate ?? existing.suggested_date,
+          d.suggestedTime ?? existing.suggested_time,
+          safeMeetLink,
+          d.notes ?? existing.notes,
+          id,
+        ]
       );
 
-    if (existing.inquiry_id && d.status === 'Confirmed') {
-      sqlite
-        .prepare("UPDATE client_inquiries SET status = 'Meeting Scheduled' WHERE id = ?")
-        .run(existing.inquiry_id);
-    }
+      if (existing.inquiry_id && d.status === 'Confirmed') {
+        await db.run("UPDATE client_inquiries SET status = 'Meeting Scheduled' WHERE id = ?", [
+          existing.inquiry_id,
+        ]);
+      }
 
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPDATE_MEETING',
-      entityType: 'meeting',
-      entityId: id,
-      details: { status: d.status, confirmedDate: d.confirmedDate, meetLink: safeMeetLink },
-    });
-    res.json({ success: true });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPDATE_MEETING',
+        entityType: 'meeting',
+        entityId: id,
+        details: { status: d.status, confirmedDate: d.confirmedDate, meetLink: safeMeetLink },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update meeting failed:', err);
+      res.status(500).json({ error: 'Failed to update meeting.' });
+    }
   }
 );
 
@@ -1989,7 +2095,7 @@ app.post(
     type: Object.keys(ALLOWED_UPLOAD_MIME),
     limit: '80mb',
   }),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const contentType = String(req.headers['content-type'] || '')
       .split(';')[0]
       .trim()
@@ -2011,15 +2117,19 @@ app.post(
     fs.writeFileSync(destPath, req.body);
 
     const url = `/uploads/${fileName}`;
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPLOAD_PORTFOLIO_MEDIA',
-      entityType: 'media',
-      entityId: fileName,
-      details: { kind: spec.kind, bytes: req.body.length, url },
-    });
+    try {
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPLOAD_PORTFOLIO_MEDIA',
+        entityType: 'media',
+        entityId: fileName,
+        details: { kind: spec.kind, bytes: req.body.length, url },
+      });
+    } catch (err) {
+      console.error('Audit log write failed for upload:', err);
+    }
 
     res.status(201).json({ url, kind: spec.kind, size: req.body.length });
   }
@@ -2029,41 +2139,45 @@ app.post(
   '/api/admin/portfolio',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = portfolioSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid portfolio project payload.' });
       return;
     }
     const d = parsed.data;
-    const result = sqlite
-      .prepare(`
-        INSERT INTO portfolio_projects (title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        d.title,
-        d.category,
-        sanitizeSafeUrl(d.thumbnail),
-        JSON.stringify(d.media.map((m) => sanitizeSafeUrl(m)).filter(Boolean)),
-        sanitizeSafeUrl(d.videoUrl),
-        d.description,
-        d.completionDate,
-        JSON.stringify(d.tools),
-        sanitizeSafeUrl(d.liveUrl),
-        d.isPublished ? 1 : 0,
-        d.isFeatured ? 1 : 0
+    try {
+      const projId = await db.insert(
+        `INSERT INTO portfolio_projects (title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          d.title,
+          d.category,
+          sanitizeSafeUrl(d.thumbnail),
+          JSON.stringify(d.media.map((m) => sanitizeSafeUrl(m)).filter(Boolean)),
+          sanitizeSafeUrl(d.videoUrl),
+          d.description,
+          d.completionDate,
+          JSON.stringify(d.tools),
+          sanitizeSafeUrl(d.liveUrl),
+          d.isPublished ? 1 : 0,
+          d.isFeatured ? 1 : 0,
+        ]
       );
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'CREATE_PORTFOLIO_PROJECT',
-      entityType: 'portfolio_project',
-      entityId: Number(result.lastInsertRowid),
-      details: { title: d.title },
-    });
-    res.status(201).json({ id: Number(result.lastInsertRowid) });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'CREATE_PORTFOLIO_PROJECT',
+        entityType: 'portfolio_project',
+        entityId: projId,
+        details: { title: d.title },
+      });
+      res.status(201).json({ id: projId });
+    } catch (err) {
+      console.error('Create portfolio failed:', err);
+      res.status(500).json({ error: 'Failed to create portfolio project.' });
+    }
   }
 );
 
@@ -2071,50 +2185,54 @@ app.patch(
   '/api/admin/portfolio/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM portfolio_projects WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Portfolio project not found.' });
-      return;
-    }
-    const parsed = portfolioSchema.partial().safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid portfolio update.' });
-      return;
-    }
-    const d = parsed.data;
-    sqlite
-      .prepare(`
-        UPDATE portfolio_projects SET
+    try {
+      const existing = await db.get<any>('SELECT * FROM portfolio_projects WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Portfolio project not found.' });
+        return;
+      }
+      const parsed = portfolioSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid portfolio update.' });
+        return;
+      }
+      const d = parsed.data;
+      await db.run(
+        `UPDATE portfolio_projects SET
           title = ?, category = ?, thumbnail = ?, media_json = ?, video_url = ?,
           description = ?, completion_date = ?, tools_json = ?, live_url = ?,
           is_published = ?, is_featured = ?
-        WHERE id = ?
-      `)
-      .run(
-        d.title ?? existing.title,
-        d.category ?? existing.category,
-        d.thumbnail !== undefined ? sanitizeSafeUrl(d.thumbnail) : existing.thumbnail,
-        d.media ? JSON.stringify(d.media.map((m) => sanitizeSafeUrl(m)).filter(Boolean)) : existing.media_json,
-        d.videoUrl !== undefined ? sanitizeSafeUrl(d.videoUrl) : existing.video_url,
-        d.description ?? existing.description,
-        d.completionDate ?? existing.completion_date,
-        d.tools ? JSON.stringify(d.tools) : existing.tools_json,
-        d.liveUrl !== undefined ? sanitizeSafeUrl(d.liveUrl) : existing.live_url,
-        d.isPublished !== undefined ? (d.isPublished ? 1 : 0) : existing.is_published,
-        d.isFeatured !== undefined ? (d.isFeatured ? 1 : 0) : existing.is_featured,
-        id
+         WHERE id = ?`,
+        [
+          d.title ?? existing.title,
+          d.category ?? existing.category,
+          d.thumbnail !== undefined ? sanitizeSafeUrl(d.thumbnail) : existing.thumbnail,
+          d.media ? JSON.stringify(d.media.map((m) => sanitizeSafeUrl(m)).filter(Boolean)) : existing.media_json,
+          d.videoUrl !== undefined ? sanitizeSafeUrl(d.videoUrl) : existing.video_url,
+          d.description ?? existing.description,
+          d.completionDate ?? existing.completion_date,
+          d.tools ? JSON.stringify(d.tools) : existing.tools_json,
+          d.liveUrl !== undefined ? sanitizeSafeUrl(d.liveUrl) : existing.live_url,
+          d.isPublished !== undefined ? (d.isPublished ? 1 : 0) : existing.is_published,
+          d.isFeatured !== undefined ? (d.isFeatured ? 1 : 0) : existing.is_featured,
+          id,
+        ]
       );
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPDATE_PORTFOLIO_PROJECT',
-      entityType: 'portfolio_project',
-      entityId: id,
-    });
-    res.json({ success: true });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPDATE_PORTFOLIO_PROJECT',
+        entityType: 'portfolio_project',
+        entityId: id,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update portfolio failed:', err);
+      res.status(500).json({ error: 'Failed to update portfolio project.' });
+    }
   }
 );
 
@@ -2122,18 +2240,23 @@ app.delete(
   '/api/admin/portfolio/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    sqlite.prepare('DELETE FROM portfolio_projects WHERE id = ?').run(id);
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'DELETE_PORTFOLIO_PROJECT',
-      entityType: 'portfolio_project',
-      entityId: id,
-    });
-    res.json({ success: true });
+    try {
+      await db.run('DELETE FROM portfolio_projects WHERE id = ?', [id]);
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'DELETE_PORTFOLIO_PROJECT',
+        entityType: 'portfolio_project',
+        entityId: id,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete portfolio failed:', err);
+      res.status(500).json({ error: 'Failed to delete portfolio project.' });
+    }
   }
 );
 
@@ -2141,37 +2264,41 @@ app.put(
   '/api/admin/team/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM team_members WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Team member not found.' });
-      return;
-    }
-    const b = req.body;
-    sqlite
-      .prepare(`
-        UPDATE team_members SET name = ?, designation = ?, bio = ?, profile_image = ?, skills_json = ?, social_links_json = ?
-        WHERE id = ?
-      `)
-      .run(
-        String(b.name ?? existing.name),
-        String(b.designation ?? existing.designation),
-        String(b.bio ?? existing.bio),
-        b.profileImage !== undefined ? sanitizeSafeUrl(b.profileImage) : existing.profile_image,
-        Array.isArray(b.skills) ? JSON.stringify(b.skills) : existing.skills_json,
-        b.socialLinks ? JSON.stringify(b.socialLinks) : existing.social_links_json,
-        id
+    try {
+      const existing = await db.get<any>('SELECT * FROM team_members WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Team member not found.' });
+        return;
+      }
+      const b = req.body;
+      await db.run(
+        `UPDATE team_members SET name = ?, designation = ?, bio = ?, profile_image = ?, skills_json = ?, social_links_json = ?
+         WHERE id = ?`,
+        [
+          String(b.name ?? existing.name),
+          String(b.designation ?? existing.designation),
+          String(b.bio ?? existing.bio),
+          b.profileImage !== undefined ? sanitizeSafeUrl(b.profileImage) : existing.profile_image,
+          Array.isArray(b.skills) ? JSON.stringify(b.skills) : existing.skills_json,
+          b.socialLinks ? JSON.stringify(b.socialLinks) : existing.social_links_json,
+          id,
+        ]
       );
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPDATE_TEAM_MEMBER',
-      entityType: 'team_member',
-      entityId: id,
-    });
-    res.json({ success: true });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPDATE_TEAM_MEMBER',
+        entityType: 'team_member',
+        entityId: id,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update team member failed:', err);
+      res.status(500).json({ error: 'Failed to update team member.' });
+    }
   }
 );
 
@@ -2179,25 +2306,31 @@ app.put(
   '/api/admin/services/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM services WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'Service not found.' });
-      return;
-    }
-    const b = req.body;
-    sqlite
-      .prepare('UPDATE services SET title = ?, tagline = ?, description = ?, features_json = ?, image_url = ? WHERE id = ?')
-      .run(
-        String(b.title ?? existing.title),
-        String(b.tagline ?? existing.tagline),
-        String(b.description ?? existing.description),
-        Array.isArray(b.features) ? JSON.stringify(b.features) : existing.features_json,
-        b.imageUrl !== undefined ? sanitizeSafeUrl(b.imageUrl) : existing.image_url,
-        id
+    try {
+      const existing = await db.get<any>('SELECT * FROM services WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Service not found.' });
+        return;
+      }
+      const b = req.body;
+      await db.run(
+        'UPDATE services SET title = ?, tagline = ?, description = ?, features_json = ?, image_url = ? WHERE id = ?',
+        [
+          String(b.title ?? existing.title),
+          String(b.tagline ?? existing.tagline),
+          String(b.description ?? existing.description),
+          Array.isArray(b.features) ? JSON.stringify(b.features) : existing.features_json,
+          b.imageUrl !== undefined ? sanitizeSafeUrl(b.imageUrl) : existing.image_url,
+          id,
+        ]
       );
-    res.json({ success: true });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update service failed:', err);
+      res.status(500).json({ error: 'Failed to update service.' });
+    }
   }
 );
 
@@ -2205,37 +2338,42 @@ app.put(
   '/api/admin/settings',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
-    const current = getSafeSiteSettings();
-    const updated: WebsiteSettings = {
-      ...current,
-      ...req.body,
-      heroImageUrl:
-        req.body.heroImageUrl !== undefined
-          ? sanitizeSafeUrl(req.body.heroImageUrl) || current.heroImageUrl
-          : current.heroImageUrl,
-      aboutImageUrl:
-        req.body.aboutImageUrl !== undefined
-          ? sanitizeSafeUrl(req.body.aboutImageUrl) || current.aboutImageUrl
-          : current.aboutImageUrl,
-    };
-    sqlite
-      .prepare(`
-        INSERT INTO website_settings (key, value_json, updated_at)
-        VALUES ('site', ?, datetime('now'))
-        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = datetime('now')
-      `)
-      .run(JSON.stringify(updated));
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const current = await getSafeSiteSettings();
+      const updated: WebsiteSettings = {
+        ...current,
+        ...req.body,
+        heroImageUrl:
+          req.body.heroImageUrl !== undefined
+            ? sanitizeSafeUrl(req.body.heroImageUrl) || current.heroImageUrl
+            : current.heroImageUrl,
+        aboutImageUrl:
+          req.body.aboutImageUrl !== undefined
+            ? sanitizeSafeUrl(req.body.aboutImageUrl) || current.aboutImageUrl
+            : current.aboutImageUrl,
+      };
+      const now = new Date().toISOString();
+      await db.run(
+        `INSERT INTO website_settings (key, value_json, updated_at)
+         VALUES ('site', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+        [JSON.stringify(updated), now]
+      );
 
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPDATE_WEBSITE_SETTINGS',
-      entityType: 'website_settings',
-      entityId: 'site',
-    });
-    res.json({ success: true, settings: updated });
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPDATE_WEBSITE_SETTINGS',
+        entityType: 'website_settings',
+        entityId: 'site',
+      });
+      res.json({ success: true, settings: updated });
+    } catch (err) {
+      console.error('Update settings failed:', err);
+      res.status(500).json({ error: 'Failed to update website settings.' });
+    }
   }
 );
 
@@ -2243,19 +2381,24 @@ app.patch(
   '/api/admin/testimonials/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const isApproved = req.body.isApproved ? 1 : 0;
-    sqlite.prepare('UPDATE testimonials SET is_approved = ? WHERE id = ?').run(isApproved, id);
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: isApproved ? 'APPROVE_TESTIMONIAL' : 'UNAPPROVE_TESTIMONIAL',
-      entityType: 'testimonial',
-      entityId: id,
-    });
-    res.json({ success: true });
+    try {
+      await db.run('UPDATE testimonials SET is_approved = ? WHERE id = ?', [isApproved, id]);
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: isApproved ? 'APPROVE_TESTIMONIAL' : 'UNAPPROVE_TESTIMONIAL',
+        entityType: 'testimonial',
+        entityId: id,
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update testimonial failed:', err);
+      res.status(500).json({ error: 'Failed to update testimonial.' });
+    }
   }
 );
 
@@ -2263,9 +2406,14 @@ app.delete(
   '/api/admin/testimonials/:id',
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
-  (req, res) => {
-    sqlite.prepare('DELETE FROM testimonials WHERE id = ?').run(Number(req.params.id));
-    res.json({ success: true });
+  async (req, res) => {
+    try {
+      await db.run('DELETE FROM testimonials WHERE id = ?', [Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete testimonial failed:', err);
+      res.status(500).json({ error: 'Failed to delete testimonial.' });
+    }
   }
 );
 
@@ -2284,7 +2432,7 @@ app.post(
   '/api/admin/users',
   requireAuth,
   requireRoles('Super Admin'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = createUserSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid user details (password must be at least 8 characters).' });
@@ -2292,24 +2440,32 @@ app.post(
     }
     const d = parsed.data;
     try {
-      const result = sqlite
-        .prepare(`
-          INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
-          VALUES (?, ?, ?, ?, ?, 1)
-        `)
-        .run(d.name, d.email.toLowerCase(), hashPassword(d.password), d.role, d.teamMemberId);
-      writeAuditLog({
+      const userId = await db.insert(
+        `INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+        [d.name, d.email.toLowerCase(), hashPassword(d.password), d.role, d.teamMemberId]
+      );
+      await writeAuditLog({
         actorUserId: req.authUser!.id,
         actorEmail: req.authUser!.email,
         actorRole: req.authUser!.role,
         action: 'CREATE_USER',
         entityType: 'user',
-        entityId: Number(result.lastInsertRowid),
+        entityId: userId,
         details: { email: d.email, role: d.role },
       });
-      res.status(201).json({ id: Number(result.lastInsertRowid) });
-    } catch {
-      res.status(409).json({ error: 'A user with this email already exists.' });
+      res.status(201).json({ id: userId });
+    } catch (err: any) {
+      const isDuplicate =
+        err?.code === '23505' ||
+        err?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+        String(err?.message || '').toLowerCase().includes('unique');
+      if (isDuplicate) {
+        res.status(409).json({ error: 'A user with this email already exists.' });
+        return;
+      }
+      console.error('Create user failed:', err);
+      res.status(500).json({ error: 'Failed to create user.' });
     }
   }
 );
@@ -2318,32 +2474,40 @@ app.patch(
   '/api/admin/users/:id',
   requireAuth,
   requireRoles('Super Admin'),
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const existing = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as any;
-    if (!existing) {
-      res.status(404).json({ error: 'User not found.' });
-      return;
+    try {
+      const existing = await db.get<any>('SELECT * FROM users WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'User not found.' });
+        return;
+      }
+      const b = req.body;
+      const nextRole = b.role ?? existing.role;
+      const nextActive = b.isActive !== undefined ? (b.isActive ? 1 : 0) : existing.is_active;
+      const nextMember = b.teamMemberId !== undefined ? b.teamMemberId : existing.team_member_id;
+
+      await db.run('UPDATE users SET role = ?, is_active = ?, team_member_id = ? WHERE id = ?', [
+        nextRole,
+        nextActive,
+        nextMember,
+        id,
+      ]);
+
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'UPDATE_USER_ROLE',
+        entityType: 'user',
+        entityId: id,
+        details: { role: nextRole, isActive: Boolean(nextActive) },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update user failed:', err);
+      res.status(500).json({ error: 'Failed to update user.' });
     }
-    const b = req.body;
-    const nextRole = b.role ?? existing.role;
-    const nextActive = b.isActive !== undefined ? (b.isActive ? 1 : 0) : existing.is_active;
-    const nextMember = b.teamMemberId !== undefined ? b.teamMemberId : existing.team_member_id;
-
-    sqlite
-      .prepare('UPDATE users SET role = ?, is_active = ?, team_member_id = ? WHERE id = ?')
-      .run(nextRole, nextActive, nextMember, id);
-
-    writeAuditLog({
-      actorUserId: req.authUser!.id,
-      actorEmail: req.authUser!.email,
-      actorRole: req.authUser!.role,
-      action: 'UPDATE_USER_ROLE',
-      entityType: 'user',
-      entityId: id,
-      details: { role: nextRole, isActive: Boolean(nextActive) },
-    });
-    res.json({ success: true });
   }
 );
 
@@ -2351,6 +2515,8 @@ app.patch(
 // VITE DEV MIDDLEWARE / PRODUCTION STATIC HOSTING (PORT 3000)
 // ============================================================================
 async function startServer() {
+  await initializeDatabase();
+
   const PORT = 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
@@ -2373,4 +2539,7 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Failed to start RSA Digital Studio server:', err);
+  process.exit(1);
+});

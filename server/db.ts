@@ -1,261 +1,783 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import pg from 'pg';
+import {
+  MIGRATION_TABLE_ORDER,
+  SERIAL_ID_TABLES,
+  appendReturningIdIfNeeded,
+  convertQuestionMarksToDollarParams,
+  getSafePostgresErrorHint,
+  normalizePostgresUrl,
+} from './db-dialect.ts';
 import {
   calculateProjectDistribution,
   getExpensesForOrder,
   getPaidIncomeForOrder,
   hasOrderFinancialBasisChanged,
 } from '../src/lib/finance.ts';
-import type {
-  DistributionShare,
-  WebsiteSettings,
-} from '../src/types/studio.ts';
+import type { DistributionShare, WebsiteSettings } from '../src/types/studio.ts';
+
+const { Pool } = pg;
+
+export interface DbExecutor {
+  get<T = Record<string, any>>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  all<T = Record<string, any>>(sql: string, params?: unknown[]): Promise<T[]>;
+  run(sql: string, params?: unknown[]): Promise<{ changes: number }>;
+  insert(sql: string, params?: unknown[]): Promise<number>;
+}
+
+export interface DatabaseClient extends DbExecutor {
+  transaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T>;
+}
 
 const dataDir = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = path.join(dataDir, 'rsa_studio.db');
-export const sqlite = new DatabaseSync(dbPath);
+const sqliteDbPath = path.join(dataDir, 'rsa_studio.db');
+const normalizedPg = normalizePostgresUrl(process.env.SUPABASE_DB_URL);
 
-sqlite.exec('PRAGMA foreign_keys = ON;');
-sqlite.exec('PRAGMA journal_mode = WAL;');
+let pgPool: pg.Pool | null = null;
+let sqliteInstance: DatabaseSync | null = null;
 
-export function initializeDatabase(): void {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS team_members (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      designation TEXT NOT NULL,
-      bio TEXT NOT NULL,
-      profile_image TEXT NOT NULL DEFAULT '',
-      skills_json TEXT NOT NULL DEFAULT '[]',
-      social_links_json TEXT NOT NULL DEFAULT '{}',
-      display_order INTEGER NOT NULL DEFAULT 1,
-      is_active INTEGER NOT NULL DEFAULT 1
+function ensureSqliteInitialized(): DatabaseSync {
+  if (!sqliteInstance) {
+    sqliteInstance = new DatabaseSync(sqliteDbPath);
+    sqliteInstance.exec('PRAGMA foreign_keys = ON;');
+    sqliteInstance.exec('PRAGMA journal_mode = WAL;');
+  }
+  return sqliteInstance;
+}
+
+if (normalizedPg.url) {
+  pgPool = new Pool({
+    connectionString: normalizedPg.url,
+    ssl: { rejectUnauthorized: false },
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 15_000,
+  });
+  pgPool.on('error', (err) => {
+    console.error('Unexpected Supabase PostgreSQL pool error:', err.message);
+  });
+} else {
+  ensureSqliteInitialized();
+}
+
+export function isUsingSupabase(): boolean {
+  return pgPool !== null;
+}
+
+function normalizeSqlParams(params: unknown[] = []): SQLInputValue[] {
+  return params.map((p) => {
+    if (p === undefined || p === null) return null;
+    if (typeof p === 'boolean') return p ? 1 : 0;
+    if (typeof p === 'number' || typeof p === 'string' || typeof p === 'bigint') return p;
+    if (p instanceof Uint8Array) return p;
+    return String(p);
+  });
+}
+
+function createPgExecutor(queryable: pg.Pool | pg.PoolClient): DbExecutor {
+  return {
+    async get<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
+      const pgSql = convertQuestionMarksToDollarParams(sql);
+      const result = await queryable.query(pgSql, normalizeSqlParams(params));
+      return result.rows[0] as T | undefined;
+    },
+    async all<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T[]> {
+      const pgSql = convertQuestionMarksToDollarParams(sql);
+      const result = await queryable.query(pgSql, normalizeSqlParams(params));
+      return result.rows as T[];
+    },
+    async run(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
+      const pgSql = convertQuestionMarksToDollarParams(sql);
+      const result = await queryable.query(pgSql, normalizeSqlParams(params));
+      return { changes: result.rowCount ?? 0 };
+    },
+    async insert(sql: string, params: unknown[] = []): Promise<number> {
+      const pgSql = appendReturningIdIfNeeded(convertQuestionMarksToDollarParams(sql));
+      const result = await queryable.query(pgSql, normalizeSqlParams(params));
+      return Number(result.rows[0]?.id ?? 0);
+    },
+  };
+}
+
+function createSqliteExecutor(sqlite: DatabaseSync): DbExecutor {
+  return {
+    async get<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
+      return sqlite.prepare(sql).get(...normalizeSqlParams(params)) as T | undefined;
+    },
+    async all<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T[]> {
+      return sqlite.prepare(sql).all(...normalizeSqlParams(params)) as T[];
+    },
+    async run(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
+      const res = sqlite.prepare(sql).run(...normalizeSqlParams(params));
+      return { changes: Number(res.changes ?? 0) };
+    },
+    async insert(sql: string, params: unknown[] = []): Promise<number> {
+      const res = sqlite.prepare(sql).run(...normalizeSqlParams(params));
+      return Number(res.lastInsertRowid ?? 0);
+    },
+  };
+}
+
+// Serialize SQLite transactions across async await boundaries
+let sqliteTxChain: Promise<unknown> = Promise.resolve();
+
+export const db: DatabaseClient = {
+  async get<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
+    if (pgPool) return createPgExecutor(pgPool).get<T>(sql, params);
+    return createSqliteExecutor(sqliteInstance!).get<T>(sql, params);
+  },
+  async all<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T[]> {
+    if (pgPool) return createPgExecutor(pgPool).all<T>(sql, params);
+    return createSqliteExecutor(sqliteInstance!).all<T>(sql, params);
+  },
+  async run(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
+    if (pgPool) return createPgExecutor(pgPool).run(sql, params);
+    return createSqliteExecutor(sqliteInstance!).run(sql, params);
+  },
+  async insert(sql: string, params: unknown[] = []): Promise<number> {
+    if (pgPool) return createPgExecutor(pgPool).insert(sql, params);
+    return createSqliteExecutor(sqliteInstance!).insert(sql, params);
+  },
+  async transaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> {
+    if (pgPool) {
+      const client = await pgPool.connect();
+      const txExecutor = createPgExecutor(client);
+      try {
+        await client.query('BEGIN');
+        const res = await fn(txExecutor);
+        await client.query('COMMIT');
+        return res;
+      } catch (err) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          // Ignore rollback failure on dropped connection
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    const runInSqliteTx = async (): Promise<T> => {
+      const sqlite = sqliteInstance!;
+      const txExecutor = createSqliteExecutor(sqlite);
+      sqlite.exec('BEGIN');
+      try {
+        const res = await fn(txExecutor);
+        sqlite.exec('COMMIT');
+        return res;
+      } catch (err) {
+        try {
+          sqlite.exec('ROLLBACK');
+        } catch {
+          // Ignore rollback failure
+        }
+        throw err;
+      }
+    };
+
+    const next = sqliteTxChain.then(runInSqliteTx, runInSqliteTx);
+    sqliteTxChain = next.catch(() => undefined);
+    return next;
+  },
+};
+
+const POSTGRES_SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS team_members (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    designation TEXT NOT NULL,
+    bio TEXT NOT NULL,
+    profile_image TEXT NOT NULL DEFAULT '',
+    skills_json TEXT NOT NULL DEFAULT '[]',
+    social_links_json TEXT NOT NULL DEFAULT '{}',
+    display_order INTEGER NOT NULL DEFAULT 1,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS services (
+    id SERIAL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    tagline TEXT NOT NULL,
+    description TEXT NOT NULL,
+    features_json TEXT NOT NULL DEFAULT '[]',
+    accent_color TEXT NOT NULL DEFAULT '#386BFF',
+    image_url TEXT NOT NULL DEFAULT '',
+    display_order INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS portfolio_projects (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    thumbnail TEXT NOT NULL DEFAULT '',
+    media_json TEXT NOT NULL DEFAULT '[]',
+    video_url TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    completion_date TEXT NOT NULL DEFAULT '',
+    tools_json TEXT NOT NULL DEFAULT '[]',
+    live_url TEXT NOT NULL DEFAULT '',
+    is_published INTEGER NOT NULL DEFAULT 1,
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS testimonials (
+    id SERIAL PRIMARY KEY,
+    client_name TEXT NOT NULL,
+    company TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    feedback TEXT NOT NULL,
+    project_category TEXT NOT NULL DEFAULT '',
+    profile_image TEXT NOT NULL DEFAULT '',
+    is_approved INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS clients (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL DEFAULT '',
+    company_name TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS client_inquiries (
+    id SERIAL PRIMARY KEY,
+    inquiry_code TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    whatsapp TEXT NOT NULL,
+    company_name TEXT NOT NULL DEFAULT '',
+    required_service TEXT NOT NULL,
+    project_description TEXT NOT NULL,
+    preferred_date TEXT NOT NULL DEFAULT '',
+    preferred_time TEXT NOT NULL DEFAULT '',
+    contact_method TEXT NOT NULL,
+    additional_notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'New',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS meetings (
+    id SERIAL PRIMARY KEY,
+    inquiry_id INTEGER REFERENCES client_inquiries(id) ON DELETE SET NULL,
+    client_name TEXT NOT NULL,
+    client_email TEXT NOT NULL,
+    requested_date TEXT NOT NULL DEFAULT '',
+    requested_time TEXT NOT NULL DEFAULT '',
+    confirmed_date TEXT NOT NULL DEFAULT '',
+    confirmed_time TEXT NOT NULL DEFAULT '',
+    suggested_date TEXT NOT NULL DEFAULT '',
+    suggested_time TEXT NOT NULL DEFAULT '',
+    meet_link TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'Requested',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id SERIAL PRIMARY KEY,
+    order_number TEXT NOT NULL UNIQUE,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
+    inquiry_id INTEGER REFERENCES client_inquiries(id) ON DELETE SET NULL,
+    service_category TEXT NOT NULL,
+    project_name TEXT NOT NULL,
+    project_description TEXT NOT NULL DEFAULT '',
+    order_date TEXT NOT NULL,
+    delivery_date TEXT NOT NULL DEFAULT '',
+    agreed_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    assigned_members_json TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'New',
+    internal_notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS tasks (
+    id SERIAL PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    assigned_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+    deadline TEXT NOT NULL DEFAULT '',
+    priority TEXT NOT NULL DEFAULT 'Medium',
+    status TEXT NOT NULL DEFAULT 'To Do',
+    internal_notes TEXT NOT NULL DEFAULT '',
+    attachments_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS income_transactions (
+    id SERIAL PRIMARY KEY,
+    transaction_code TEXT NOT NULL UNIQUE,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
+    amount DOUBLE PRECISION NOT NULL,
+    payment_method TEXT NOT NULL,
+    transaction_date TEXT NOT NULL,
+    payment_status TEXT NOT NULL DEFAULT 'Paid',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id SERIAL PRIMARY KEY,
+    expense_code TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    expense_date TEXT NOT NULL,
+    payment_method TEXT NOT NULL,
+    order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    description TEXT NOT NULL DEFAULT '',
+    receipt_name TEXT NOT NULL DEFAULT '',
+    receipt_data_url TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS default_distribution_rules (
+    id SERIAL PRIMARY KEY,
+    member_id INTEGER NOT NULL UNIQUE REFERENCES team_members(id) ON DELETE CASCADE,
+    percentage DOUBLE PRECISION NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS project_distribution_rules (
+    id SERIAL PRIMARY KEY,
+    order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL DEFAULT 'default',
+    shares_json TEXT NOT NULL DEFAULT '[]',
+    needs_review INTEGER NOT NULL DEFAULT 0,
+    finalized_at TEXT,
+    updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS team_earnings (
+    id SERIAL PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+    percentage DOUBLE PRECISION NOT NULL,
+    earned_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    net_profit_basis DOUBLE PRECISION NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Provisional',
+    calculated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    UNIQUE(order_id, member_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_payouts (
+    id SERIAL PRIMARY KEY,
+    payout_code TEXT NOT NULL UNIQUE,
+    member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE RESTRICT,
+    order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    payment_method TEXT NOT NULL,
+    payout_date TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS website_settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id SERIAL PRIMARY KEY,
+    actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    actor_email TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    details_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+`;
+
+const SQLITE_SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS team_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    designation TEXT NOT NULL,
+    bio TEXT NOT NULL,
+    profile_image TEXT NOT NULL DEFAULT '',
+    skills_json TEXT NOT NULL DEFAULT '[]',
+    social_links_json TEXT NOT NULL DEFAULT '{}',
+    display_order INTEGER NOT NULL DEFAULT 1,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS services (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    tagline TEXT NOT NULL,
+    description TEXT NOT NULL,
+    features_json TEXT NOT NULL DEFAULT '[]',
+    accent_color TEXT NOT NULL DEFAULT '#386BFF',
+    image_url TEXT NOT NULL DEFAULT '',
+    display_order INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS portfolio_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    thumbnail TEXT NOT NULL DEFAULT '',
+    media_json TEXT NOT NULL DEFAULT '[]',
+    video_url TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    completion_date TEXT NOT NULL DEFAULT '',
+    tools_json TEXT NOT NULL DEFAULT '[]',
+    live_url TEXT NOT NULL DEFAULT '',
+    is_published INTEGER NOT NULL DEFAULT 1,
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS testimonials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_name TEXT NOT NULL,
+    company TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    feedback TEXT NOT NULL,
+    project_category TEXT NOT NULL DEFAULT '',
+    profile_image TEXT NOT NULL DEFAULT '',
+    is_approved INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL DEFAULT '',
+    company_name TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS client_inquiries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inquiry_code TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    whatsapp TEXT NOT NULL,
+    company_name TEXT NOT NULL DEFAULT '',
+    required_service TEXT NOT NULL,
+    project_description TEXT NOT NULL,
+    preferred_date TEXT NOT NULL DEFAULT '',
+    preferred_time TEXT NOT NULL DEFAULT '',
+    contact_method TEXT NOT NULL,
+    additional_notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'New',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS meetings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inquiry_id INTEGER REFERENCES client_inquiries(id) ON DELETE SET NULL,
+    client_name TEXT NOT NULL,
+    client_email TEXT NOT NULL,
+    requested_date TEXT NOT NULL DEFAULT '',
+    requested_time TEXT NOT NULL DEFAULT '',
+    confirmed_date TEXT NOT NULL DEFAULT '',
+    confirmed_time TEXT NOT NULL DEFAULT '',
+    suggested_date TEXT NOT NULL DEFAULT '',
+    suggested_time TEXT NOT NULL DEFAULT '',
+    meet_link TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'Requested',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_number TEXT NOT NULL UNIQUE,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
+    inquiry_id INTEGER REFERENCES client_inquiries(id) ON DELETE SET NULL,
+    service_category TEXT NOT NULL,
+    project_name TEXT NOT NULL,
+    project_description TEXT NOT NULL DEFAULT '',
+    order_date TEXT NOT NULL,
+    delivery_date TEXT NOT NULL DEFAULT '',
+    agreed_amount REAL NOT NULL DEFAULT 0,
+    assigned_members_json TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'New',
+    internal_notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    assigned_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+    deadline TEXT NOT NULL DEFAULT '',
+    priority TEXT NOT NULL DEFAULT 'Medium',
+    status TEXT NOT NULL DEFAULT 'To Do',
+    internal_notes TEXT NOT NULL DEFAULT '',
+    attachments_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS income_transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transaction_code TEXT NOT NULL UNIQUE,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
+    amount REAL NOT NULL,
+    payment_method TEXT NOT NULL,
+    transaction_date TEXT NOT NULL,
+    payment_status TEXT NOT NULL DEFAULT 'Paid',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    expense_code TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    amount REAL NOT NULL,
+    expense_date TEXT NOT NULL,
+    payment_method TEXT NOT NULL,
+    order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    description TEXT NOT NULL DEFAULT '',
+    receipt_name TEXT NOT NULL DEFAULT '',
+    receipt_data_url TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS default_distribution_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    member_id INTEGER NOT NULL UNIQUE REFERENCES team_members(id) ON DELETE CASCADE,
+    percentage REAL NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS project_distribution_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL DEFAULT 'default',
+    shares_json TEXT NOT NULL DEFAULT '[]',
+    needs_review INTEGER NOT NULL DEFAULT 0,
+    finalized_at TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS team_earnings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+    percentage REAL NOT NULL,
+    earned_amount REAL NOT NULL DEFAULT 0,
+    net_profit_basis DOUBLE PRECISION NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Provisional',
+    calculated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(order_id, member_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_payouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payout_code TEXT NOT NULL UNIQUE,
+    member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE RESTRICT,
+    order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    amount REAL NOT NULL,
+    payment_method TEXT NOT NULL,
+    payout_date TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS website_settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    actor_email TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    details_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`;
+
+export async function initializeDatabase(): Promise<void> {
+  if (pgPool) {
+    try {
+      const client = await pgPool.connect();
+      try {
+        await client.query(POSTGRES_SCHEMA_SQL);
+      } finally {
+        client.release();
+      }
+      await migrateSqliteToSupabaseIfNeeded();
+      console.log('Database initialized (Supabase PostgreSQL).');
+    } catch (err: any) {
+      const msg = String(err?.message || err || 'Unknown connection error');
+      const hint = getSafePostgresErrorHint(
+        { username: normalizedPg.username, hostname: normalizedPg.hostname },
+        msg
+      );
+      console.error(
+        `Supabase PostgreSQL connection failed (${hint}). Falling back to local SQLite so the server stays operational.`
+      );
+      try {
+        await pgPool.end();
+      } catch {
+        // Ignore pool close errors
+      }
+      pgPool = null;
+      const sqlite = ensureSqliteInitialized();
+      sqlite.exec(SQLITE_SCHEMA_SQL);
+    }
+  } else {
+    const sqlite = ensureSqliteInitialized();
+    sqlite.exec(SQLITE_SCHEMA_SQL);
+    if (normalizedPg.reason === 'placeholder_password') {
+      console.warn(
+        'SUPABASE_DB_URL contains a placeholder password (such as [YOUR-PASSWORD]). Using local SQLite fallback until updated.'
+      );
+    } else if (normalizedPg.reason === 'invalid_format') {
+      console.warn(
+        'SUPABASE_DB_URL is not a valid PostgreSQL connection string. Using local SQLite fallback.'
+      );
+    } else {
+      console.log(
+        'Database initialized (local SQLite fallback; configure SUPABASE_DB_URL to connect Supabase).'
+      );
+    }
+  }
+
+  await seedInitialData();
+  await migrateExistingToBengaliPurple();
+  await migrateDigitalServiceVisualsV2();
+}
+
+async function migrateSqliteToSupabaseIfNeeded(): Promise<void> {
+  if (!pgPool) return;
+
+  const migrationKey = 'migration_from_sqlite_v1';
+  const alreadyMigrated = await db.get<{ key: string }>(
+    'SELECT key FROM website_settings WHERE key = ?',
+    [migrationKey]
+  );
+  if (alreadyMigrated) return;
+
+  if (!fs.existsSync(sqliteDbPath)) {
+    return;
+  }
+
+  let localSqlite: DatabaseSync | null = null;
+  try {
+    localSqlite = new DatabaseSync(sqliteDbPath, { readOnly: true });
+    const existingTables = new Set(
+      (
+        localSqlite
+          .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+          .all() as Array<{ name: string }>
+      ).map((r) => r.name)
     );
 
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      role TEXT NOT NULL,
-      team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    if (!existingTables.has('services') && !existingTables.has('team_members')) {
+      return;
+    }
 
-    CREATE TABLE IF NOT EXISTS services (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT NOT NULL UNIQUE,
-      title TEXT NOT NULL,
-      tagline TEXT NOT NULL,
-      description TEXT NOT NULL,
-      features_json TEXT NOT NULL DEFAULT '[]',
-      accent_color TEXT NOT NULL DEFAULT '#386BFF',
-      image_url TEXT NOT NULL DEFAULT '',
-      display_order INTEGER NOT NULL DEFAULT 1
-    );
+    await db.transaction(async (tx) => {
+      let migratedRows = 0;
 
-    CREATE TABLE IF NOT EXISTS portfolio_projects (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      thumbnail TEXT NOT NULL DEFAULT '',
-      media_json TEXT NOT NULL DEFAULT '[]',
-      video_url TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL,
-      completion_date TEXT NOT NULL DEFAULT '',
-      tools_json TEXT NOT NULL DEFAULT '[]',
-      live_url TEXT NOT NULL DEFAULT '',
-      is_published INTEGER NOT NULL DEFAULT 1,
-      is_featured INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      for (const table of MIGRATION_TABLE_ORDER) {
+        if (!existingTables.has(table)) continue;
+        const rows = localSqlite!.prepare(`SELECT * FROM ${table}`).all() as Array<Record<string, unknown>>;
+        if (rows.length === 0) continue;
 
-    CREATE TABLE IF NOT EXISTS testimonials (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      client_name TEXT NOT NULL,
-      company TEXT NOT NULL DEFAULT '',
-      role TEXT NOT NULL DEFAULT '',
-      feedback TEXT NOT NULL,
-      project_category TEXT NOT NULL DEFAULT '',
-      profile_image TEXT NOT NULL DEFAULT '',
-      is_approved INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+        const columns = Object.keys(rows[0]);
+        const colList = columns.join(', ');
+        const placeholders = columns.map(() => '?').join(', ');
+        const insertSql = `INSERT INTO ${table} (${colList}) VALUES (${placeholders}) ON CONFLICT DO NOTHING`;
 
-    CREATE TABLE IF NOT EXISTS clients (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      phone TEXT NOT NULL DEFAULT '',
-      whatsapp TEXT NOT NULL DEFAULT '',
-      company_name TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+        for (const row of rows) {
+          const values = columns.map((col) => row[col]);
+          await tx.run(insertSql, values);
+          migratedRows += 1;
+        }
+      }
 
-    CREATE TABLE IF NOT EXISTS client_inquiries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      inquiry_code TEXT NOT NULL UNIQUE,
-      full_name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      whatsapp TEXT NOT NULL,
-      company_name TEXT NOT NULL DEFAULT '',
-      required_service TEXT NOT NULL,
-      project_description TEXT NOT NULL,
-      preferred_date TEXT NOT NULL DEFAULT '',
-      preferred_time TEXT NOT NULL DEFAULT '',
-      contact_method TEXT NOT NULL,
-      additional_notes TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'New',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      for (const table of SERIAL_ID_TABLES) {
+        await tx.get(
+          `SELECT setval(
+            pg_get_serial_sequence('${table}', 'id'),
+            COALESCE((SELECT MAX(id) FROM ${table}), 1),
+            (SELECT COUNT(*) > 0 FROM ${table})
+          )`
+        );
+      }
 
-    CREATE TABLE IF NOT EXISTS meetings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      inquiry_id INTEGER REFERENCES client_inquiries(id) ON DELETE SET NULL,
-      client_name TEXT NOT NULL,
-      client_email TEXT NOT NULL,
-      requested_date TEXT NOT NULL DEFAULT '',
-      requested_time TEXT NOT NULL DEFAULT '',
-      confirmed_date TEXT NOT NULL DEFAULT '',
-      confirmed_time TEXT NOT NULL DEFAULT '',
-      suggested_date TEXT NOT NULL DEFAULT '',
-      suggested_time TEXT NOT NULL DEFAULT '',
-      meet_link TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'Requested',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      await tx.run(
+        `INSERT INTO website_settings (key, value_json, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO NOTHING`,
+        [
+          migrationKey,
+          JSON.stringify({ migratedAt: new Date().toISOString(), migratedRows }),
+          new Date().toISOString(),
+        ]
+      );
 
-    CREATE TABLE IF NOT EXISTS orders (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_number TEXT NOT NULL UNIQUE,
-      client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
-      inquiry_id INTEGER REFERENCES client_inquiries(id) ON DELETE SET NULL,
-      service_category TEXT NOT NULL,
-      project_name TEXT NOT NULL,
-      project_description TEXT NOT NULL DEFAULT '',
-      order_date TEXT NOT NULL,
-      delivery_date TEXT NOT NULL DEFAULT '',
-      agreed_amount REAL NOT NULL DEFAULT 0,
-      assigned_members_json TEXT NOT NULL DEFAULT '[]',
-      status TEXT NOT NULL DEFAULT 'New',
-      internal_notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS tasks (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      assigned_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
-      deadline TEXT NOT NULL DEFAULT '',
-      priority TEXT NOT NULL DEFAULT 'Medium',
-      status TEXT NOT NULL DEFAULT 'To Do',
-      internal_notes TEXT NOT NULL DEFAULT '',
-      attachments_json TEXT NOT NULL DEFAULT '[]',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS income_transactions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      transaction_code TEXT NOT NULL UNIQUE,
-      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-      client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
-      amount REAL NOT NULL,
-      payment_method TEXT NOT NULL,
-      transaction_date TEXT NOT NULL,
-      payment_status TEXT NOT NULL DEFAULT 'Paid',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS expenses (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      expense_code TEXT NOT NULL UNIQUE,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      amount REAL NOT NULL,
-      expense_date TEXT NOT NULL,
-      payment_method TEXT NOT NULL,
-      order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
-      description TEXT NOT NULL DEFAULT '',
-      receipt_name TEXT NOT NULL DEFAULT '',
-      receipt_data_url TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS default_distribution_rules (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      member_id INTEGER NOT NULL UNIQUE REFERENCES team_members(id) ON DELETE CASCADE,
-      percentage REAL NOT NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS project_distribution_rules (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
-      mode TEXT NOT NULL DEFAULT 'default',
-      shares_json TEXT NOT NULL DEFAULT '[]',
-      needs_review INTEGER NOT NULL DEFAULT 0,
-      finalized_at TEXT,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS team_earnings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-      member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
-      percentage REAL NOT NULL,
-      earned_amount REAL NOT NULL DEFAULT 0,
-      net_profit_basis REAL NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'Provisional',
-      calculated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(order_id, member_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS team_payouts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      payout_code TEXT NOT NULL UNIQUE,
-      member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE RESTRICT,
-      order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
-      amount REAL NOT NULL,
-      payment_method TEXT NOT NULL,
-      payout_date TEXT NOT NULL,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS website_settings (
-      key TEXT PRIMARY KEY,
-      value_json TEXT NOT NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS audit_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      actor_email TEXT NOT NULL,
-      actor_role TEXT NOT NULL,
-      action TEXT NOT NULL,
-      entity_type TEXT NOT NULL,
-      entity_id TEXT NOT NULL,
-      details_json TEXT NOT NULL DEFAULT '{}',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-
-  seedInitialData();
-  migrateExistingToBengaliPurple();
-  migrateDigitalServiceVisualsV2();
+      if (migratedRows > 0) {
+        console.log(`Migrated ${migratedRows} existing rows from local SQLite into Supabase PostgreSQL.`);
+      }
+    });
+  } catch (err) {
+    console.error('SQLite-to-Supabase auto-migration skipped or failed:', err);
+  } finally {
+    localSqlite?.close();
+  }
 }
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
@@ -503,285 +1025,272 @@ const SEEDED_PORTFOLIO_BENGALI = [
   },
 ];
 
-function seedInitialData(): void {
-  const settingsCount = (
-    sqlite.prepare('SELECT COUNT(*) as cnt FROM website_settings').get() as { cnt: number }
-  ).cnt;
+async function seedInitialData(): Promise<void> {
+  const settingsCountRow = await db.get<{ cnt: number | string }>(
+    'SELECT COUNT(*) as cnt FROM website_settings'
+  );
+  const settingsCount = Number(settingsCountRow?.cnt ?? 0);
 
   if (settingsCount === 0) {
-    sqlite
-      .prepare('INSERT INTO website_settings (key, value_json) VALUES (?, ?)')
-      .run('site', JSON.stringify(DEFAULT_WEBSITE_SETTINGS));
+    await db.run('INSERT INTO website_settings (key, value_json) VALUES (?, ?)', [
+      'site',
+      JSON.stringify(DEFAULT_WEBSITE_SETTINGS),
+    ]);
   }
 
-  const teamCount = (
-    sqlite.prepare('SELECT COUNT(*) as cnt FROM team_members').get() as { cnt: number }
-  ).cnt;
+  const teamCountRow = await db.get<{ cnt: number | string }>(
+    'SELECT COUNT(*) as cnt FROM team_members'
+  );
+  const teamCount = Number(teamCountRow?.cnt ?? 0);
 
   if (teamCount === 0) {
-    const insertMember = sqlite.prepare(`
-      INSERT INTO team_members (name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-    `);
-
     for (const m of SEEDED_TEAM_BENGALI) {
-      insertMember.run(
-        m.name,
-        m.designation,
-        m.bio,
-        '',
-        JSON.stringify(m.skills),
-        JSON.stringify(m.socialLinks),
-        m.order
+      await db.insert(
+        `INSERT INTO team_members (name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          m.name,
+          m.designation,
+          m.bio,
+          '',
+          JSON.stringify(m.skills),
+          JSON.stringify(m.socialLinks),
+          m.order,
+        ]
       );
     }
 
-    // Seed default 4-member distribution: 40 / 30 / 20 / 10
-    const members = sqlite
-      .prepare('SELECT id FROM team_members ORDER BY display_order ASC')
-      .all() as Array<{ id: number }>;
-    const defaults = [40, 30, 20, 10];
-    const insertRule = sqlite.prepare(
-      'INSERT INTO default_distribution_rules (member_id, percentage) VALUES (?, ?)'
+    const members = await db.all<{ id: number }>(
+      'SELECT id FROM team_members ORDER BY display_order ASC'
     );
-    members.forEach((m, idx) => {
-      insertRule.run(m.id, defaults[idx] ?? 0);
-    });
+    const defaults = [40, 30, 20, 10];
+    for (let idx = 0; idx < members.length; idx++) {
+      await db.run('INSERT INTO default_distribution_rules (member_id, percentage) VALUES (?, ?)', [
+        members[idx].id,
+        defaults[idx] ?? 0,
+      ]);
+    }
   }
 
-  const servicesCount = (
-    sqlite.prepare('SELECT COUNT(*) as cnt FROM services').get() as { cnt: number }
-  ).cnt;
+  const servicesCountRow = await db.get<{ cnt: number | string }>(
+    'SELECT COUNT(*) as cnt FROM services'
+  );
+  const servicesCount = Number(servicesCountRow?.cnt ?? 0);
 
   if (servicesCount === 0) {
-    const insertService = sqlite.prepare(`
-      INSERT INTO services (slug, title, tagline, description, features_json, accent_color, image_url, display_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
     for (const s of SEEDED_SERVICES_BENGALI) {
-      insertService.run(
-        s.slug,
-        s.title,
-        s.tagline,
-        s.description,
-        JSON.stringify(s.features),
-        s.accentColor,
-        s.imageUrl,
-        s.displayOrder
+      await db.insert(
+        `INSERT INTO services (slug, title, tagline, description, features_json, accent_color, image_url, display_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          s.slug,
+          s.title,
+          s.tagline,
+          s.description,
+          JSON.stringify(s.features),
+          s.accentColor,
+          s.imageUrl,
+          s.displayOrder,
+        ]
       );
     }
   }
 
-  const portfolioCount = (
-    sqlite.prepare('SELECT COUNT(*) as cnt FROM portfolio_projects').get() as { cnt: number }
-  ).cnt;
+  const portfolioCountRow = await db.get<{ cnt: number | string }>(
+    'SELECT COUNT(*) as cnt FROM portfolio_projects'
+  );
+  const portfolioCount = Number(portfolioCountRow?.cnt ?? 0);
 
   if (portfolioCount === 0) {
-    const insertProj = sqlite.prepare(`
-      INSERT INTO portfolio_projects (title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
     for (const p of SEEDED_PORTFOLIO_BENGALI) {
-      insertProj.run(
-        p.title,
-        p.category,
-        p.thumbnail,
-        JSON.stringify(p.media),
-        '',
-        p.description,
-        p.completionDate,
-        JSON.stringify(p.tools),
-        p.liveUrl,
-        p.isPublished,
-        p.isFeatured
+      await db.insert(
+        `INSERT INTO portfolio_projects (title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          p.title,
+          p.category,
+          p.thumbnail,
+          JSON.stringify(p.media),
+          '',
+          p.description,
+          p.completionDate,
+          JSON.stringify(p.tools),
+          p.liveUrl,
+          p.isPublished,
+          p.isFeatured,
+        ]
       );
     }
   }
 
-  // Seed realistic agency operational data for immediate admin usability (only once)
-  const clientCount = (
-    sqlite.prepare('SELECT COUNT(*) as cnt FROM clients').get() as { cnt: number }
-  ).cnt;
+  const clientCountRow = await db.get<{ cnt: number | string }>(
+    'SELECT COUNT(*) as cnt FROM clients'
+  );
+  const clientCount = Number(clientCountRow?.cnt ?? 0);
 
   if (clientCount === 0) {
-    const insertClient = sqlite.prepare(`
-      INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    const c1 = Number(
-      insertClient.run(
-        'Tanvir Ahmed',
-        'tanvir@northstarcommerce.com',
-        '+8801711223344',
-        '+8801711223344',
-        'Northstar Commerce Ltd.',
-        'Retainer partner for web engineering and campaign growth.'
-      ).lastInsertRowid
-    );
-    const c2 = Number(
-      insertClient.run(
-        'Farhana Chowdhury',
-        'farhana@aeterna-arch.com',
-        '+8801811998877',
-        '+8801811998877',
-        'Aeterna Architects',
-        'Brand identity & commercial showreel client.'
-      ).lastInsertRowid
-    );
-    const c3 = Number(
-      insertClient.run(
-        'Mehedi Hasan',
-        'mehedi@vervefoods.co',
-        '+8801911445566',
-        '+8801911445566',
-        'Verve Artisan Foods',
-        'Social media marketing and product reel retainer.'
-      ).lastInsertRowid
-    );
+    await db.transaction(async (tx) => {
+      const c1 = await tx.insert(
+        `INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          'Tanvir Ahmed',
+          'tanvir@northstarcommerce.com',
+          '+8801711223344',
+          '+8801711223344',
+          'Northstar Commerce Ltd.',
+          'Retainer partner for web engineering and campaign growth.',
+        ]
+      );
+      const c2 = await tx.insert(
+        `INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          'Farhana Chowdhury',
+          'farhana@aeterna-arch.com',
+          '+8801811998877',
+          '+8801811998877',
+          'Aeterna Architects',
+          'Brand identity & commercial showreel client.',
+        ]
+      );
+      const c3 = await tx.insert(
+        `INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          'Mehedi Hasan',
+          'mehedi@vervefoods.co',
+          '+8801911445566',
+          '+8801911445566',
+          'Verve Artisan Foods',
+          'Social media marketing and product reel retainer.',
+        ]
+      );
 
-    const insertOrder = sqlite.prepare(`
-      INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+      const o1 = await tx.insert(
+        `INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          'RSA-2026-001',
+          c1,
+          'Full-Stack Web Development',
+          'Northstar B2B Order Portal',
+          'Custom wholesale commerce portal with dealer pricing and inventory analytics.',
+          '2026-10-05',
+          '2026-11-28',
+          120000,
+          JSON.stringify([1, 2, 4]),
+          'Completed',
+          'Delivered ahead of milestone; client approved final UAT.',
+        ]
+      );
+      const o2 = await tx.insert(
+        `INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          'RSA-2026-002',
+          c2,
+          'Graphics Design',
+          'Aeterna Identity & Monograph',
+          'Complete visual identity, foil packaging, and studio portfolio website.',
+          '2026-11-02',
+          '2026-12-20',
+          50000,
+          JSON.stringify([1, 3]),
+          'In Progress',
+          'Prompt benchmark verification order: 50,000 paid minus 10,000 expenses = 40,000 net profit.',
+        ]
+      );
+      const o3 = await tx.insert(
+        `INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          'RSA-2026-003',
+          c3,
+          'Digital Marketing',
+          'Verve Q4 Launch Campaign',
+          'Meta advertising funnel, 12 promotional reels, and landing creative kit.',
+          '2026-11-18',
+          '2026-12-30',
+          75000,
+          JSON.stringify([1, 3, 4]),
+          'In Progress',
+          'Partial advance collected; remaining balance due upon Q4 wrap-up.',
+        ]
+      );
 
-    const o1 = Number(
-      insertOrder.run(
-        'RSA-2026-001',
-        c1,
-        'Full-Stack Web Development',
-        'Northstar B2B Order Portal',
-        'Custom wholesale commerce portal with dealer pricing and inventory analytics.',
-        '2026-10-05',
-        '2026-11-28',
-        120000,
-        JSON.stringify([1, 2, 4]),
-        'Completed',
-        'Delivered ahead of milestone; client approved final UAT.'
-      ).lastInsertRowid
-    );
-    const o2 = Number(
-      insertOrder.run(
-        'RSA-2026-002',
-        c2,
-        'Graphics Design',
-        'Aeterna Identity & Monograph',
-        'Complete visual identity, foil packaging, and studio portfolio website.',
-        '2026-11-02',
-        '2026-12-20',
-        50000,
-        JSON.stringify([1, 3]),
-        'In Progress',
-        'Prompt benchmark verification order: 50,000 paid minus 10,000 expenses = 40,000 net profit.'
-      ).lastInsertRowid
-    );
-    const o3 = Number(
-      insertOrder.run(
-        'RSA-2026-003',
-        c3,
-        'Digital Marketing',
-        'Verve Q4 Launch Campaign',
-        'Meta advertising funnel, 12 promotional reels, and landing creative kit.',
-        '2026-11-18',
-        '2026-12-30',
-        75000,
-        JSON.stringify([1, 3, 4]),
-        'In Progress',
-        'Partial advance collected; remaining balance due upon Q4 wrap-up.'
-      ).lastInsertRowid
-    );
+      const incomeSql = `INSERT INTO income_transactions (transaction_code, order_id, client_id, amount, payment_method, transaction_date, payment_status, notes)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+      await tx.insert(incomeSql, ['TXN-2026-101', o1, c1, 70000, 'Bank Transfer', '2026-10-06', 'Paid', 'Initial 58% milestone deposit']);
+      await tx.insert(incomeSql, ['TXN-2026-102', o1, c1, 50000, 'Bank Transfer', '2026-11-29', 'Paid', 'Final deployment settlement']);
+      await tx.insert(incomeSql, ['TXN-2026-103', o2, c2, 50000, 'Online Payment', '2026-11-04', 'Paid', 'Full project payment collected']);
+      await tx.insert(incomeSql, ['TXN-2026-104', o3, c3, 40000, 'Bank Transfer', '2026-11-20', 'Paid', 'First tranche advance']);
+      await tx.insert(incomeSql, ['TXN-2026-105', o3, c3, 35000, 'Bank Transfer', '2026-12-15', 'Pending', 'Final invoice awaiting clearance (not counted in received income)']);
 
-    // Income transactions (Paid vs Pending)
-    const insertIncome = sqlite.prepare(`
-      INSERT INTO income_transactions (transaction_code, order_id, client_id, amount, payment_method, transaction_date, payment_status, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    insertIncome.run('TXN-2026-101', o1, c1, 70000, 'Bank Transfer', '2026-10-06', 'Paid', 'Initial 58% milestone deposit');
-    insertIncome.run('TXN-2026-102', o1, c1, 50000, 'Bank Transfer', '2026-11-29', 'Paid', 'Final deployment settlement');
-    insertIncome.run('TXN-2026-103', o2, c2, 50000, 'Online Payment', '2026-11-04', 'Paid', 'Full project payment collected');
-    insertIncome.run('TXN-2026-104', o3, c3, 40000, 'Bank Transfer', '2026-11-20', 'Paid', 'First tranche advance');
-    insertIncome.run('TXN-2026-105', o3, c3, 35000, 'Bank Transfer', '2026-12-15', 'Pending', 'Final invoice awaiting clearance (not counted in received income)');
+      const expenseSql = `INSERT INTO expenses (expense_code, title, category, amount, expense_date, payment_method, order_id, description)
+                          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+      await tx.insert(expenseSql, ['EXP-2026-201', 'Cloud Hosting & Staging Servers', 'Domain & Hosting', 8000, '2026-10-15', 'Online Payment', o1, 'Dedicated staging & production deployment nodes']);
+      await tx.insert(expenseSql, ['EXP-2026-202', 'API Gateway & License', 'Software & Subscriptions', 4000, '2026-10-20', 'Online Payment', o1, 'Third-party inventory sync SDK']);
+      await tx.insert(expenseSql, ['EXP-2026-203', 'Aeterna Domain & Staging Hosting', 'Domain & Hosting', 3000, '2026-11-06', 'Online Payment', o2, 'Staging domain and CDN setup']);
+      await tx.insert(expenseSql, ['EXP-2026-204', 'Aeterna Launch Promotion', 'Marketing Expenses', 2000, '2026-11-10', 'Online Payment', o2, 'Promotional showcase boost']);
+      await tx.insert(expenseSql, ['EXP-2026-205', 'Foil Print Proofing & Stock', 'Project-related Expenses', 5000, '2026-11-12', 'Cash', o2, 'Physical packaging proofing samples']);
+      await tx.insert(expenseSql, ['EXP-2026-206', 'Verve Meta Ad Spend Tranche 1', 'Advertising Expenses', 12000, '2026-11-25', 'Online Payment', o3, 'Initial paid social media testing budget']);
+      await tx.insert(expenseSql, ['EXP-2026-207', 'Creative Cloud & Figma Studio Licenses', 'Software & Subscriptions', 6500, '2026-11-01', 'Online Payment', null, 'Monthly studio-wide design and editing suite']);
+      await tx.insert(expenseSql, ['EXP-2026-208', 'Studio Fiber Internet & Power', 'Internet & Utilities', 4500, '2026-12-01', 'Bank Transfer', null, 'Monthly studio connectivity and backup utilities']);
 
-    // Expenses (including order-linked and studio overhead)
-    const insertExpense = sqlite.prepare(`
-      INSERT INTO expenses (expense_code, title, category, amount, expense_date, payment_method, order_id, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    insertExpense.run('EXP-2026-201', 'Cloud Hosting & Staging Servers', 'Domain & Hosting', 8000, '2026-10-15', 'Online Payment', o1, 'Dedicated staging & production deployment nodes');
-    insertExpense.run('EXP-2026-202', 'API Gateway & License', 'Software & Subscriptions', 4000, '2026-10-20', 'Online Payment', o1, 'Third-party inventory sync SDK');
-    insertExpense.run('EXP-2026-203', 'Aeterna Domain & Staging Hosting', 'Domain & Hosting', 3000, '2026-11-06', 'Online Payment', o2, 'Staging domain and CDN setup');
-    insertExpense.run('EXP-2026-204', 'Aeterna Launch Promotion', 'Marketing Expenses', 2000, '2026-11-10', 'Online Payment', o2, 'Promotional showcase boost');
-    insertExpense.run('EXP-2026-205', 'Foil Print Proofing & Stock', 'Project-related Expenses', 5000, '2026-11-12', 'Cash', o2, 'Physical packaging proofing samples');
-    insertExpense.run('EXP-2026-206', 'Verve Meta Ad Spend Tranche 1', 'Advertising Expenses', 12000, '2026-11-25', 'Online Payment', o3, 'Initial paid social media testing budget');
-    insertExpense.run('EXP-2026-207', 'Creative Cloud & Figma Studio Licenses', 'Software & Subscriptions', 6500, '2026-11-01', 'Online Payment', null, 'Monthly studio-wide design and editing suite');
-    insertExpense.run('EXP-2026-208', 'Studio Fiber Internet & Power', 'Internet & Utilities', 4500, '2026-12-01', 'Bank Transfer', null, 'Monthly studio connectivity and backup utilities');
+      const distSql = `INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
+                       VALUES (?, ?, ?, 0)`;
+      await tx.run(distSql, [
+        o1,
+        'default',
+        JSON.stringify([
+          { memberId: 1, percentage: 40 },
+          { memberId: 2, percentage: 30 },
+          { memberId: 3, percentage: 20 },
+          { memberId: 4, percentage: 10 },
+        ]),
+      ]);
+      await tx.run(distSql, [
+        o2,
+        'default',
+        JSON.stringify([
+          { memberId: 1, percentage: 40 },
+          { memberId: 2, percentage: 30 },
+          { memberId: 3, percentage: 20 },
+          { memberId: 4, percentage: 10 },
+        ]),
+      ]);
+      await tx.run(distSql, [
+        o3,
+        'custom',
+        JSON.stringify([
+          { memberId: 1, percentage: 50 },
+          { memberId: 2, percentage: 20 },
+          { memberId: 3, percentage: 20 },
+          { memberId: 4, percentage: 10 },
+        ]),
+      ]);
 
-    // Project distribution rules: o1 default (40/30/20/10), o2 default (40/30/20/10), o3 custom (50/20/20/10)
-    const insertProjDist = sqlite.prepare(`
-      INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
-      VALUES (?, ?, ?, 0)
-    `);
-    insertProjDist.run(
-      o1,
-      'default',
-      JSON.stringify([
-        { memberId: 1, percentage: 40 },
-        { memberId: 2, percentage: 30 },
-        { memberId: 3, percentage: 20 },
-        { memberId: 4, percentage: 10 },
-      ])
-    );
-    insertProjDist.run(
-      o2,
-      'default',
-      JSON.stringify([
-        { memberId: 1, percentage: 40 },
-        { memberId: 2, percentage: 30 },
-        { memberId: 3, percentage: 20 },
-        { memberId: 4, percentage: 10 },
-      ])
-    );
-    insertProjDist.run(
-      o3,
-      'custom',
-      JSON.stringify([
-        { memberId: 1, percentage: 50 },
-        { memberId: 2, percentage: 20 },
-        { memberId: 3, percentage: 20 },
-        { memberId: 4, percentage: 10 },
-      ])
-    );
+      await recalculateOrderDistribution(o1, false, tx);
+      await recalculateOrderDistribution(o2, false, tx);
+      await recalculateOrderDistribution(o3, false, tx);
 
-    recalculateOrderDistribution(o1, false);
-    recalculateOrderDistribution(o2, false);
-    recalculateOrderDistribution(o3, false);
+      await tx.insert(
+        `INSERT INTO team_payouts (payout_code, member_id, order_id, amount, payment_method, payout_date, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['PAY-2026-001', 1, o1, 30000, 'Bank Transfer', '2026-12-01', 'Partial payout from Northstar B2B Order Portal net profit']
+      );
 
-    // Seed one payout record
-    sqlite
-      .prepare(`
-        INSERT INTO team_payouts (payout_code, member_id, order_id, amount, payment_method, payout_date, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run('PAY-2026-001', 1, o1, 30000, 'Bank Transfer', '2026-12-01', 'Partial payout from Northstar B2B Order Portal net profit');
+      const taskSql = `INSERT INTO tasks (order_id, title, description, assigned_member_id, deadline, priority, status, internal_notes)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+      await tx.insert(taskSql, [o2, 'Finalize Packaging Die-Lines', 'Prepare CMYK print-ready foil stamping vector sheets.', 1, '2026-12-14', 'High', 'In Progress', 'Client requested matte silver foil swatch.']);
+      await tx.insert(taskSql, [o2, 'Export Motion Brand Stinger', 'Render 4K ProRes and web-optimized MP4 loops.', 3, '2026-12-16', 'Medium', 'To Do', 'Align frame pacing to 60fps.']);
+      await tx.insert(taskSql, [o3, 'Optimize Retargeting Ad Set', 'Review CTR after 7 days and shift spend to top 2 reels.', 4, '2026-12-12', 'Urgent', 'Review', 'Reel #2 performing at 3.8% CTR.']);
 
-    // Seed tasks
-    const insertTask = sqlite.prepare(`
-      INSERT INTO tasks (order_id, title, description, assigned_member_id, deadline, priority, status, internal_notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    insertTask.run(o2, 'Finalize Packaging Die-Lines', 'Prepare CMYK print-ready foil stamping vector sheets.', 1, '2026-12-14', 'High', 'In Progress', 'Client requested matte silver foil swatch.');
-    insertTask.run(o2, 'Export Motion Brand Stinger', 'Render 4K ProRes and web-optimized MP4 loops.', 3, '2026-12-16', 'Medium', 'To Do', 'Align frame pacing to 60fps.');
-    insertTask.run(o3, 'Optimize Retargeting Ad Set', 'Review CTR after 7 days and shift spend to top 2 reels.', 4, '2026-12-12', 'Urgent', 'Review', 'Reel #2 performing at 3.8% CTR.');
-
-    // Seed sample inquiry & requested meeting
-    const inq1 = Number(
-      sqlite
-        .prepare(`
-          INSERT INTO client_inquiries (inquiry_code, full_name, email, whatsapp, company_name, required_service, project_description, preferred_date, preferred_time, contact_method, additional_notes, status)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .run(
+      const inq1 = await tx.insert(
+        `INSERT INTO client_inquiries (inquiry_code, full_name, email, whatsapp, company_name, required_service, project_description, preferred_date, preferred_time, contact_method, additional_notes, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
           'INQ-2026-001',
           'Zarif Karim',
           'zarif@solarisenergy.bd',
@@ -793,195 +1302,208 @@ function seedInitialData(): void {
           '15:00',
           'Google Meet',
           'Prefer afternoon Dhaka time.',
-          'New'
-        ).lastInsertRowid
-    );
-
-    sqlite
-      .prepare(`
-        INSERT INTO meetings (inquiry_id, client_name, client_email, requested_date, requested_time, status, notes)
-        VALUES (?, ?, ?, ?, ?, 'Requested', ?)
-      `)
-      .run(
-        inq1,
-        'Zarif Karim',
-        'zarif@solarisenergy.bd',
-        '2026-12-15',
-        '15:00',
-        'Awaiting admin confirmation and Google Meet link.'
+          'New',
+        ]
       );
+
+      await tx.insert(
+        `INSERT INTO meetings (inquiry_id, client_name, client_email, requested_date, requested_time, status, notes)
+         VALUES (?, ?, ?, ?, ?, 'Requested', ?)`,
+        [
+          inq1,
+          'Zarif Karim',
+          'zarif@solarisenergy.bd',
+          '2026-12-15',
+          '15:00',
+          'Awaiting admin confirmation and Google Meet link.',
+        ]
+      );
+    });
   }
 }
 
-function migrateExistingToBengaliPurple(): void {
+async function migrateExistingToBengaliPurple(): Promise<void> {
   const migrationKey = 'migration_bn_purple_v2';
-  const alreadyMigrated = sqlite
-    .prepare('SELECT value_json FROM website_settings WHERE key = ?')
-    .get(migrationKey) as { value_json: string } | undefined;
+  const alreadyMigrated = await db.get<{ value_json: string }>(
+    'SELECT value_json FROM website_settings WHERE key = ?',
+    [migrationKey]
+  );
 
-  if (alreadyMigrated) {
-    return;
-  }
+  if (alreadyMigrated) return;
 
-  sqlite.exec('BEGIN');
   try {
-    const existingSite = sqlite
-      .prepare("SELECT value_json FROM website_settings WHERE key = 'site'")
-      .get() as { value_json: string } | undefined;
+    await db.transaction(async (tx) => {
+      const now = new Date().toISOString();
+      const existingSite = await tx.get<{ value_json: string }>(
+        "SELECT value_json FROM website_settings WHERE key = 'site'"
+      );
 
-    if (existingSite) {
-      let current: Partial<WebsiteSettings> = {};
-      try {
-        current = JSON.parse(existingSite.value_json);
-      } catch {
-        current = {};
+      if (existingSite) {
+        let current: Partial<WebsiteSettings> = {};
+        try {
+          current = JSON.parse(existingSite.value_json);
+        } catch {
+          current = {};
+        }
+        const nextSite: WebsiteSettings = {
+          ...DEFAULT_WEBSITE_SETTINGS,
+          contactEmail: current.contactEmail || DEFAULT_WEBSITE_SETTINGS.contactEmail,
+          whatsappNumber: current.whatsappNumber || DEFAULT_WEBSITE_SETTINGS.whatsappNumber,
+          messengerUrl: current.messengerUrl || DEFAULT_WEBSITE_SETTINGS.messengerUrl,
+          socialLinks: current.socialLinks || DEFAULT_WEBSITE_SETTINGS.socialLinks,
+          currencySymbol: current.currencySymbol || DEFAULT_WEBSITE_SETTINGS.currencySymbol,
+          logoImageUrl: current.logoImageUrl || '',
+          aboutImageUrl: current.aboutImageUrl || DEFAULT_WEBSITE_SETTINGS.aboutImageUrl,
+          heroImageUrl: DEFAULT_WEBSITE_SETTINGS.heroImageUrl,
+        };
+        await tx.run(
+          "UPDATE website_settings SET value_json = ?, updated_at = ? WHERE key = 'site'",
+          [JSON.stringify(nextSite), now]
+        );
+      } else {
+        await tx.run('INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
+          'site',
+          JSON.stringify(DEFAULT_WEBSITE_SETTINGS),
+          now,
+        ]);
       }
-      const nextSite: WebsiteSettings = {
-        ...DEFAULT_WEBSITE_SETTINGS,
-        contactEmail: current.contactEmail || DEFAULT_WEBSITE_SETTINGS.contactEmail,
-        whatsappNumber: current.whatsappNumber || DEFAULT_WEBSITE_SETTINGS.whatsappNumber,
-        messengerUrl: current.messengerUrl || DEFAULT_WEBSITE_SETTINGS.messengerUrl,
-        socialLinks: current.socialLinks || DEFAULT_WEBSITE_SETTINGS.socialLinks,
-        currencySymbol: current.currencySymbol || DEFAULT_WEBSITE_SETTINGS.currencySymbol,
-        logoImageUrl: current.logoImageUrl || '',
-        aboutImageUrl: current.aboutImageUrl || DEFAULT_WEBSITE_SETTINGS.aboutImageUrl,
-        heroImageUrl: DEFAULT_WEBSITE_SETTINGS.heroImageUrl,
-      };
-      sqlite
-        .prepare("UPDATE website_settings SET value_json = ?, updated_at = datetime('now') WHERE key = 'site'")
-        .run(JSON.stringify(nextSite));
-    } else {
-      sqlite
-        .prepare('INSERT INTO website_settings (key, value_json) VALUES (?, ?)')
-        .run('site', JSON.stringify(DEFAULT_WEBSITE_SETTINGS));
-    }
 
-    const updateServiceStmt = sqlite.prepare(`
-      UPDATE services
-      SET title = ?, tagline = ?, description = ?, features_json = ?, accent_color = ?, image_url = ?
-      WHERE slug = ?
-    `);
-    for (const s of SEEDED_SERVICES_BENGALI) {
-      updateServiceStmt.run(
-        s.title,
-        s.tagline,
-        s.description,
-        JSON.stringify(s.features),
-        s.accentColor,
-        s.imageUrl,
-        s.slug
-      );
-    }
+      for (const s of SEEDED_SERVICES_BENGALI) {
+        await tx.run(
+          `UPDATE services
+           SET title = ?, tagline = ?, description = ?, features_json = ?, accent_color = ?, image_url = ?
+           WHERE slug = ?`,
+          [
+            s.title,
+            s.tagline,
+            s.description,
+            JSON.stringify(s.features),
+            s.accentColor,
+            s.imageUrl,
+            s.slug,
+          ]
+        );
+      }
 
-    const updatePortfolioStmt = sqlite.prepare(`
-      UPDATE portfolio_projects
-      SET title = ?, category = ?, thumbnail = ?, media_json = ?, description = ?, tools_json = ?
-      WHERE id = ?
-    `);
-    for (const p of SEEDED_PORTFOLIO_BENGALI) {
-      updatePortfolioStmt.run(
-        p.title,
-        p.category,
-        p.thumbnail,
-        JSON.stringify(p.media),
-        p.description,
-        JSON.stringify(p.tools),
-        p.id
-      );
-    }
+      for (const p of SEEDED_PORTFOLIO_BENGALI) {
+        await tx.run(
+          `UPDATE portfolio_projects
+           SET title = ?, category = ?, thumbnail = ?, media_json = ?, description = ?, tools_json = ?
+           WHERE id = ?`,
+          [
+            p.title,
+            p.category,
+            p.thumbnail,
+            JSON.stringify(p.media),
+            p.description,
+            JSON.stringify(p.tools),
+            p.id,
+          ]
+        );
+      }
 
-    const updateMemberStmt = sqlite.prepare(`
-      UPDATE team_members
-      SET name = ?, designation = ?, bio = ?, skills_json = ?
-      WHERE display_order = ?
-    `);
-    for (const m of SEEDED_TEAM_BENGALI) {
-      updateMemberStmt.run(m.name, m.designation, m.bio, JSON.stringify(m.skills), m.order);
-    }
+      for (const m of SEEDED_TEAM_BENGALI) {
+        await tx.run(
+          `UPDATE team_members
+           SET name = ?, designation = ?, bio = ?, skills_json = ?
+           WHERE display_order = ?`,
+          [m.name, m.designation, m.bio, JSON.stringify(m.skills), m.order]
+        );
+      }
 
-    sqlite
-      .prepare('INSERT INTO website_settings (key, value_json) VALUES (?, ?)')
-      .run(migrationKey, JSON.stringify({ migratedAt: new Date().toISOString() }));
-
-    sqlite.exec('COMMIT');
+      await tx.run('INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
+        migrationKey,
+        JSON.stringify({ migratedAt: now }),
+        now,
+      ]);
+    });
   } catch (err) {
-    sqlite.exec('ROLLBACK');
     console.error('Migration to Bengali/Purple failed:', err);
   }
 }
 
-function migrateDigitalServiceVisualsV2(): void {
+async function migrateDigitalServiceVisualsV2(): Promise<void> {
   const migrationKey = 'migration_digital_service_visuals_v2';
-  const alreadyMigrated = sqlite
-    .prepare('SELECT key FROM website_settings WHERE key = ?')
-    .get(migrationKey);
+  const alreadyMigrated = await db.get<{ key: string }>(
+    'SELECT key FROM website_settings WHERE key = ?',
+    [migrationKey]
+  );
   if (alreadyMigrated) return;
 
-  sqlite.exec('BEGIN');
   try {
-    const existingSite = sqlite
-      .prepare("SELECT value_json FROM website_settings WHERE key = 'site'")
-      .get() as { value_json: string } | undefined;
+    await db.transaction(async (tx) => {
+      const now = new Date().toISOString();
+      const existingSite = await tx.get<{ value_json: string }>(
+        "SELECT value_json FROM website_settings WHERE key = 'site'"
+      );
 
-    if (existingSite) {
-      let current: Partial<WebsiteSettings> = {};
-      try {
-        current = JSON.parse(existingSite.value_json);
-      } catch {
-        current = {};
+      if (existingSite) {
+        let current: Partial<WebsiteSettings> = {};
+        try {
+          current = JSON.parse(existingSite.value_json);
+        } catch {
+          current = {};
+        }
+        const nextSite: WebsiteSettings = {
+          ...DEFAULT_WEBSITE_SETTINGS,
+          ...current,
+          heroImageUrl:
+            !current.heroImageUrl || current.heroImageUrl.includes('hero_agency_showcase_1796799')
+              ? DEFAULT_WEBSITE_SETTINGS.heroImageUrl
+              : current.heroImageUrl,
+          aboutImageUrl:
+            !current.aboutImageUrl || current.aboutImageUrl.includes('about_studio_workspace_1796799')
+              ? DEFAULT_WEBSITE_SETTINGS.aboutImageUrl
+              : current.aboutImageUrl,
+        };
+        await tx.run(
+          "UPDATE website_settings SET value_json = ?, updated_at = ? WHERE key = 'site'",
+          [JSON.stringify(nextSite), now]
+        );
       }
-      const nextSite: WebsiteSettings = {
-        ...DEFAULT_WEBSITE_SETTINGS,
-        ...current,
-        heroImageUrl:
-          !current.heroImageUrl || current.heroImageUrl.includes('hero_agency_showcase_1796799')
-            ? DEFAULT_WEBSITE_SETTINGS.heroImageUrl
-            : current.heroImageUrl,
-        aboutImageUrl:
-          !current.aboutImageUrl || current.aboutImageUrl.includes('about_studio_workspace_1796799')
-            ? DEFAULT_WEBSITE_SETTINGS.aboutImageUrl
-            : current.aboutImageUrl,
-      };
-      sqlite
-        .prepare("UPDATE website_settings SET value_json = ?, updated_at = datetime('now') WHERE key = 'site'")
-        .run(JSON.stringify(nextSite));
-    }
 
-    const updateServiceImg = sqlite.prepare('UPDATE services SET image_url = ? WHERE slug = ?');
-    for (const s of SEEDED_SERVICES_BENGALI) {
-      updateServiceImg.run(s.imageUrl, s.slug);
-    }
+      for (const s of SEEDED_SERVICES_BENGALI) {
+        await tx.run('UPDATE services SET image_url = ? WHERE slug = ?', [s.imageUrl, s.slug]);
+      }
 
-    const updatePortfolioImg = sqlite.prepare(`
-      UPDATE portfolio_projects
-      SET thumbnail = ?, media_json = ?
-      WHERE id = ? AND thumbnail LIKE '%1796799%'
-    `);
-    for (const p of SEEDED_PORTFOLIO_BENGALI) {
-      updatePortfolioImg.run(p.thumbnail, JSON.stringify(p.media), p.id);
-    }
+      for (const p of SEEDED_PORTFOLIO_BENGALI) {
+        await tx.run(
+          `UPDATE portfolio_projects
+           SET thumbnail = ?, media_json = ?
+           WHERE id = ? AND thumbnail LIKE '%1796799%'`,
+          [p.thumbnail, JSON.stringify(p.media), p.id]
+        );
+      }
 
-    sqlite
-      .prepare('INSERT INTO website_settings (key, value_json) VALUES (?, ?)')
-      .run(migrationKey, JSON.stringify({ migratedAt: new Date().toISOString() }));
-
-    sqlite.exec('COMMIT');
+      await tx.run('INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
+        migrationKey,
+        JSON.stringify({ migratedAt: now }),
+        now,
+      ]);
+    });
   } catch (err) {
-    sqlite.exec('ROLLBACK');
     console.error('Migration of digital service visuals failed:', err);
   }
 }
 
-export function getDefaultDistributionShares(): DistributionShare[] {
-  const rows = sqlite
-    .prepare(`
-      SELECT r.member_id as memberId, m.name as memberName, r.percentage as percentage
-      FROM default_distribution_rules r
-      JOIN team_members m ON m.id = r.member_id
-      ORDER BY m.display_order ASC
-    `)
-    .all() as Array<{ memberId: number; memberName: string; percentage: number }>;
-  return rows;
+export async function getDefaultDistributionShares(
+  executor: DbExecutor = db
+): Promise<DistributionShare[]> {
+  const rows = await executor.all<{
+    memberId: number;
+    memberName: string;
+    percentage: number;
+  }>(`
+    SELECT r.member_id as "memberId", m.name as "memberName", r.percentage as percentage
+    FROM default_distribution_rules r
+    JOIN team_members m ON m.id = r.member_id
+    ORDER BY m.display_order ASC
+  `);
+  return rows.map((r) => ({
+    memberId: Number(r.memberId),
+    memberName: r.memberName,
+    percentage: Number(r.percentage),
+  }));
 }
 
 /**
@@ -989,51 +1511,76 @@ export function getDefaultDistributionShares(): DistributionShare[] {
  * Respects historical immutability: if an order's financial numbers changed on an already-calculated
  * distribution, it flags needs_review = 1 until explicitly recalculated/approved.
  */
-export function recalculateOrderDistribution(
+export async function recalculateOrderDistribution(
   orderId: number,
-  flagReviewIfBasisChanged = true
-): void {
-  const order = sqlite
-    .prepare('SELECT id, agreed_amount FROM orders WHERE id = ?')
-    .get(orderId) as { id: number; agreed_amount: number } | undefined;
+  flagReviewIfBasisChanged = true,
+  executor: DbExecutor = db
+): Promise<void> {
+  const order = await executor.get<{ id: number; agreed_amount: number }>(
+    'SELECT id, agreed_amount FROM orders WHERE id = ?',
+    [orderId]
+  );
   if (!order) return;
 
-  const incomeRows = sqlite
-    .prepare('SELECT order_id as orderId, amount, payment_status as paymentStatus FROM income_transactions WHERE order_id = ?')
-    .all(orderId) as Array<{ orderId: number; amount: number; paymentStatus: 'Paid' | 'Pending' | 'Failed' | 'Refunded' }>;
+  const incomeRows = await executor.all<{
+    orderId: number;
+    amount: number;
+    paymentStatus: 'Paid' | 'Pending' | 'Failed' | 'Refunded';
+  }>(
+    'SELECT order_id as "orderId", amount, payment_status as "paymentStatus" FROM income_transactions WHERE order_id = ?',
+    [orderId]
+  );
 
-  const expenseRows = sqlite
-    .prepare('SELECT order_id as orderId, amount FROM expenses WHERE order_id = ?')
-    .all(orderId) as Array<{ orderId: number | null; amount: number }>;
+  const expenseRows = await executor.all<{ orderId: number | null; amount: number }>(
+    'SELECT order_id as "orderId", amount FROM expenses WHERE order_id = ?',
+    [orderId]
+  );
 
-  const receivedRevenue = getPaidIncomeForOrder(orderId, incomeRows);
-  const applicableExpenses = getExpensesForOrder(orderId, expenseRows);
+  const receivedRevenue = getPaidIncomeForOrder(
+    orderId,
+    incomeRows.map((r) => ({
+      orderId: Number(r.orderId),
+      amount: Number(r.amount),
+      paymentStatus: r.paymentStatus,
+    }))
+  );
+  const applicableExpenses = getExpensesForOrder(
+    orderId,
+    expenseRows.map((r) => ({
+      orderId: r.orderId === null ? null : Number(r.orderId),
+      amount: Number(r.amount),
+    }))
+  );
 
-  let ruleRow = sqlite
-    .prepare('SELECT id, mode, shares_json, needs_review FROM project_distribution_rules WHERE order_id = ?')
-    .get(orderId) as
-    | { id: number; mode: string; shares_json: string; needs_review: number }
-    | undefined;
+  const ruleRow = await executor.get<{
+    id: number;
+    mode: string;
+    shares_json: string;
+    needs_review: number;
+  }>(
+    'SELECT id, mode, shares_json, needs_review FROM project_distribution_rules WHERE order_id = ?',
+    [orderId]
+  );
 
   let shares: DistributionShare[];
   if (!ruleRow) {
-    shares = getDefaultDistributionShares();
-    sqlite
-      .prepare(`
-        INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
-        VALUES (?, 'default', ?, 0)
-      `)
-      .run(orderId, JSON.stringify(shares.map((s) => ({ memberId: s.memberId, percentage: s.percentage }))));
+    shares = await getDefaultDistributionShares(executor);
+    await executor.run(
+      `INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
+       VALUES (?, 'default', ?, 0)`,
+      [orderId, JSON.stringify(shares.map((s) => ({ memberId: s.memberId, percentage: s.percentage })))]
+    );
   } else {
     shares = JSON.parse(ruleRow.shares_json || '[]') as DistributionShare[];
     if (shares.length === 0) {
-      shares = getDefaultDistributionShares();
+      shares = await getDefaultDistributionShares(executor);
     }
   }
 
-  const existingEarnings = sqlite
-    .prepare('SELECT net_profit_basis FROM team_earnings WHERE order_id = ? LIMIT 1')
-    .get(orderId) as { net_profit_basis: number } | undefined;
+  const existingEarnings = await executor.get<{ net_profit_basis: number }>(
+    'SELECT net_profit_basis FROM team_earnings WHERE order_id = ? LIMIT 1',
+    [orderId]
+  );
 
   const calc = calculateProjectDistribution({
     orderId,
@@ -1046,58 +1593,64 @@ export function recalculateOrderDistribution(
   const basisChanged =
     flagReviewIfBasisChanged &&
     existingEarnings !== undefined &&
-    hasOrderFinancialBasisChanged(existingEarnings.net_profit_basis, calc.netProfit);
+    hasOrderFinancialBasisChanged(Number(existingEarnings.net_profit_basis), calc.netProfit);
+
+  const now = new Date().toISOString();
 
   if (basisChanged) {
-    sqlite
-      .prepare("UPDATE project_distribution_rules SET needs_review = 1, updated_at = datetime('now') WHERE order_id = ?")
-      .run(orderId);
+    await executor.run(
+      'UPDATE project_distribution_rules SET needs_review = 1, updated_at = ? WHERE order_id = ?',
+      [now, orderId]
+    );
   }
 
-  const upsertEarning = sqlite.prepare(`
+  const upsertSql = `
     INSERT INTO team_earnings (order_id, member_id, percentage, earned_amount, net_profit_basis, status, calculated_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(order_id, member_id) DO UPDATE SET
       percentage = excluded.percentage,
       earned_amount = excluded.earned_amount,
       net_profit_basis = excluded.net_profit_basis,
       status = excluded.status,
-      calculated_at = datetime('now')
-  `);
+      calculated_at = excluded.calculated_at
+  `;
 
   for (const alloc of calc.memberAllocations) {
-    upsertEarning.run(
+    await executor.run(upsertSql, [
       orderId,
       alloc.memberId,
       alloc.percentage,
       alloc.earnedAmount,
       calc.netProfit,
-      calc.status
-    );
+      calc.status,
+      now,
+    ]);
   }
 }
 
-export function writeAuditLog(params: {
-  actorUserId: number | null;
-  actorEmail: string;
-  actorRole: string;
-  action: string;
-  entityType: string;
-  entityId: string | number;
-  details?: Record<string, unknown>;
-}): void {
-  sqlite
-    .prepare(`
-      INSERT INTO audit_logs (actor_user_id, actor_email, actor_role, action, entity_type, entity_id, details_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
+export async function writeAuditLog(
+  params: {
+    actorUserId: number | null;
+    actorEmail: string;
+    actorRole: string;
+    action: string;
+    entityType: string;
+    entityId: string | number;
+    details?: Record<string, unknown>;
+  },
+  executor: DbExecutor = db
+): Promise<void> {
+  await executor.run(
+    `INSERT INTO audit_logs (actor_user_id, actor_email, actor_role, action, entity_type, entity_id, details_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
       params.actorUserId,
       params.actorEmail,
       params.actorRole,
       params.action,
       params.entityType,
       String(params.entityId),
-      JSON.stringify(params.details ?? {})
-    );
+      JSON.stringify(params.details ?? {}),
+    ]
+  );
 }

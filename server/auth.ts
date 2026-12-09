@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { sqlite } from './db.ts';
+import { db } from './db.ts';
 import type { AuthUser, UserRole } from '../src/types/studio.ts';
 
 // Runtime-only fallback signing key if SESSION_SECRET is not provided via env
@@ -79,20 +79,20 @@ export interface AuthenticatedRequest extends Request {
   authUser?: AuthUser;
 }
 
-export function getAdminUserCount(): number {
-  const row = sqlite.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number };
-  return row.cnt;
+export async function getAdminUserCount(): Promise<number> {
+  const row = await db.get<{ cnt: number | string }>('SELECT COUNT(*) as cnt FROM users');
+  return Number(row?.cnt ?? 0);
 }
 
 export function hasEnvAdminPasscode(): boolean {
   return Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
 }
 
-export function requireAuth(
+export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Authentication required.' });
@@ -106,37 +106,39 @@ export function requireAuth(
     return;
   }
 
-  const row = sqlite
-    .prepare(
-      'SELECT id, name, email, role, team_member_id as teamMemberId, is_active as isActive, created_at as createdAt FROM users WHERE id = ?'
-    )
-    .get(payload.uid) as
-    | {
-        id: number;
-        name: string;
-        email: string;
-        role: UserRole;
-        teamMemberId: number | null;
-        isActive: number;
-        createdAt: string;
-      }
-    | undefined;
+  try {
+    const row = await db.get<{
+      id: number;
+      name: string;
+      email: string;
+      role: UserRole;
+      teamMemberId: number | null;
+      isActive: number;
+      createdAt: string;
+    }>(
+      'SELECT id, name, email, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE id = ?',
+      [payload.uid]
+    );
 
-  if (!row || !row.isActive) {
-    res.status(401).json({ error: 'Account inactive or not found.' });
-    return;
+    if (!row || !row.isActive) {
+      res.status(401).json({ error: 'Account inactive or not found.' });
+      return;
+    }
+
+    req.authUser = {
+      id: Number(row.id),
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      teamMemberId: row.teamMemberId === null ? null : Number(row.teamMemberId),
+      isActive: Boolean(row.isActive),
+      createdAt: row.createdAt,
+    };
+    next();
+  } catch (err) {
+    console.error('Authentication lookup failed:', err);
+    res.status(500).json({ error: 'Unable to verify session right now.' });
   }
-
-  req.authUser = {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: row.role,
-    teamMemberId: row.teamMemberId,
-    isActive: Boolean(row.isActive),
-    createdAt: row.createdAt,
-  };
-  next();
 }
 
 export function requireRoles(...allowed: UserRole[]) {
