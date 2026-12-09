@@ -1,0 +1,997 @@
+import React from 'react';
+import { Check, Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import type {
+  AuthUser,
+  ClientRecord,
+  OrderRecord,
+  OrderStatus,
+  TaskPriority,
+  TaskRecord,
+  TaskStatus,
+  TeamMember,
+} from '../../types/studio';
+import { formatMoney } from './OverviewModule';
+
+const ORDER_STATUSES: OrderStatus[] = [
+  'New',
+  'Pending',
+  'In Progress',
+  'Under Review',
+  'Completed',
+  'Cancelled',
+];
+
+const TASK_STATUSES: TaskStatus[] = ['To Do', 'In Progress', 'Review', 'Completed'];
+
+// ============================================================================
+// 1. ORDERS & PROJECTS + TASKS WORKFLOW
+// ============================================================================
+export function OrdersModule({
+  user,
+  currency,
+  orders,
+  clients,
+  teamMembers,
+  tasks,
+  apiFetch,
+  onReload,
+}: {
+  user: AuthUser;
+  currency: string;
+  orders: OrderRecord[];
+  clients: ClientRecord[];
+  teamMembers: TeamMember[];
+  tasks: TaskRecord[];
+  apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  onReload: () => Promise<void>;
+}) {
+  const [search, setSearch] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState('All');
+  const [showCreate, setShowCreate] = React.useState(false);
+  const [editingOrder, setEditingOrder] = React.useState<OrderRecord | null>(null);
+  const [activeOrderTasks, setActiveOrderTasks] = React.useState<OrderRecord | null>(null);
+
+  // Order form state
+  const [clientId, setClientId] = React.useState<number>(clients[0]?.id || 0);
+  const [serviceCategory, setServiceCategory] = React.useState('Full-Stack Web Development');
+  const [projectName, setProjectName] = React.useState('');
+  const [projectDescription, setProjectDescription] = React.useState('');
+  const [orderDate, setOrderDate] = React.useState(new Date().toISOString().slice(0, 10));
+  const [deliveryDate, setDeliveryDate] = React.useState('');
+  const [agreedAmount, setAgreedAmount] = React.useState('50000');
+  const [assignedMemberIds, setAssignedMemberIds] = React.useState<number[]>([]);
+  const [status, setStatus] = React.useState<OrderStatus>('New');
+  const [internalNotes, setInternalNotes] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  // Task creation state
+  const [taskTitle, setTaskTitle] = React.useState('');
+  const [taskMemberId, setTaskMemberId] = React.useState<number | ''>('');
+  const [taskDeadline, setTaskDeadline] = React.useState('');
+  const [taskPriority, setTaskPriority] = React.useState<TaskPriority>('Medium');
+
+  const canManageOrders = user.role === 'Super Admin' || user.role === 'Admin / Manager';
+  const canDeleteOrder = user.role === 'Super Admin';
+  const canViewFinance = user.role === 'Super Admin' || user.role === 'Finance Manager' || user.role === 'Admin / Manager';
+
+  const filtered = React.useMemo(() => {
+    return orders.filter((o) => {
+      const matchesStatus = statusFilter === 'All' || o.status === statusFilter;
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        o.orderNumber.toLowerCase().includes(q) ||
+        o.projectName.toLowerCase().includes(q) ||
+        (o.clientName || '').toLowerCase().includes(q);
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, statusFilter, search]);
+
+  function openNewOrderModal() {
+    setEditingOrder(null);
+    setClientId(clients[0]?.id || 0);
+    setServiceCategory('Full-Stack Web Development');
+    setProjectName('');
+    setProjectDescription('');
+    setOrderDate(new Date().toISOString().slice(0, 10));
+    setDeliveryDate('');
+    setAgreedAmount('50000');
+    setAssignedMemberIds(teamMembers.map((m) => m.id));
+    setStatus('New');
+    setInternalNotes('');
+    setError('');
+    setShowCreate(true);
+  }
+
+  function openEditOrderModal(o: OrderRecord) {
+    setEditingOrder(o);
+    setClientId(o.clientId);
+    setServiceCategory(o.serviceCategory);
+    setProjectName(o.projectName);
+    setProjectDescription(o.projectDescription);
+    setOrderDate(o.orderDate);
+    setDeliveryDate(o.deliveryDate);
+    setAgreedAmount(String(o.agreedAmount));
+    setAssignedMemberIds(o.assignedMemberIds || []);
+    setStatus(o.status);
+    setInternalNotes(o.internalNotes);
+    setError('');
+    setShowCreate(true);
+  }
+
+  async function handleSaveOrder(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setSaving(true);
+    try {
+      const payload = {
+        clientId: Number(clientId),
+        serviceCategory,
+        projectName,
+        projectDescription,
+        orderDate,
+        deliveryDate,
+        agreedAmount: Number(agreedAmount),
+        assignedMemberIds,
+        status,
+        internalNotes,
+      };
+      const res = editingOrder
+        ? await apiFetch(`/api/admin/orders/${editingOrder.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          })
+        : await apiFetch('/api/admin/orders', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not save order.');
+      } else {
+        setShowCreate(false);
+        await onReload();
+      }
+    } catch {
+      setError('Failed to save order.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteOrder(orderId: number) {
+    const res = await apiFetch(`/api/admin/orders/${orderId}`, { method: 'DELETE' });
+    if (res.ok) await onReload();
+  }
+
+  async function handleQuickStatusChange(orderId: number, nextStatus: OrderStatus) {
+    const res = await apiFetch(`/api/admin/orders/${orderId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (res.ok) await onReload();
+  }
+
+  async function handleCreateTask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeOrderTasks || !taskTitle.trim()) return;
+    const res = await apiFetch('/api/admin/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        orderId: activeOrderTasks.id,
+        title: taskTitle,
+        assignedMemberId: taskMemberId ? Number(taskMemberId) : null,
+        deadline: taskDeadline,
+        priority: taskPriority,
+        status: 'To Do',
+      }),
+    });
+    if (res.ok) {
+      setTaskTitle('');
+      setTaskDeadline('');
+      await onReload();
+    }
+  }
+
+  async function handleTaskStatusUpdate(taskId: number, nextStatus: TaskStatus) {
+    const res = await apiFetch(`/api/admin/tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (res.ok) await onReload();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#BEB4D6]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search order #, project, client..."
+              className="w-64 rounded-lg border border-white/10 bg-[#190D30] py-2 pl-9 pr-3 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+            />
+          </div>
+          <select
+            aria-label="Filter orders by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-white/10 bg-[#190D30] px-3 py-2 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+          >
+            <option value="All">All Statuses</option>
+            {ORDER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {canManageOrders && (
+          <button
+            type="button"
+            onClick={openNewOrderModal}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Create Order</span>
+          </button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
+            <tr>
+              <th className="px-4 py-3 font-medium">Order #</th>
+              <th className="px-4 py-3 font-medium">Project & Client</th>
+              <th className="px-4 py-3 font-medium">Service</th>
+              {canViewFinance && (
+                <>
+                  <th className="px-4 py-3 text-right font-medium">Agreed</th>
+                  <th className="px-4 py-3 text-right font-medium">Received</th>
+                  <th className="px-4 py-3 text-right font-medium">Balance</th>
+                </>
+              )}
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 text-right font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/8">
+            {filtered.map((o) => (
+              <tr key={o.id} className="hover:bg-white/[0.02]">
+                <td className="px-4 py-3 font-mono text-xs text-[#A855F7] tabular-nums">
+                  {o.orderNumber}
+                </td>
+                <td className="px-4 py-3">
+                  <p className="font-medium text-white">{o.projectName}</p>
+                  <p className="text-xs text-[#BEB4D6]">
+                    {o.clientName} {o.clientCompany ? `· ${o.clientCompany}` : ''}
+                  </p>
+                </td>
+                <td className="px-4 py-3 text-xs text-[#BEB4D6]">{o.serviceCategory}</td>
+                {canViewFinance && (
+                  <>
+                    <td className="px-4 py-3 text-right font-mono text-xs text-white tabular-nums">
+                      {formatMoney(o.agreedAmount, currency)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs text-emerald-400 tabular-nums">
+                      {formatMoney(o.amountReceived || 0, currency)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs text-amber-400 tabular-nums">
+                      {formatMoney(o.remainingBalance || 0, currency)}
+                    </td>
+                  </>
+                )}
+                <td className="px-4 py-3">
+                  {canManageOrders ? (
+                    <select
+                      aria-label={`Order status for ${o.orderNumber}`}
+                      value={o.status}
+                      onChange={(e) => handleQuickStatusChange(o.id, e.target.value as OrderStatus)}
+                      className="rounded-md border border-white/10 bg-[#0E071B] px-2.5 py-1 text-xs text-white"
+                    >
+                      {ORDER_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-xs text-white">{o.status}</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveOrderTasks(o)}
+                      className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#A855F7]"
+                    >
+                      Tasks ({tasks.filter((t) => t.orderId === o.id).length})
+                    </button>
+                    {canManageOrders && (
+                      <button
+                        type="button"
+                        aria-label={`Edit ${o.orderNumber}`}
+                        onClick={() => openEditOrderModal(o)}
+                        className="rounded-md border border-white/10 p-1.5 text-[#BEB4D6] hover:text-white"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {canDeleteOrder && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${o.orderNumber}`}
+                        onClick={() => handleDeleteOrder(o.id)}
+                        className="rounded-md border border-white/10 p-1.5 text-red-400 hover:bg-red-500/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={8} className="px-4 py-8 text-center text-sm text-[#BEB4D6]">
+                  No orders match your filter.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Create / Edit Order Modal */}
+      {showCreate && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <h3 className="font-display text-lg font-semibold text-white">
+                {editingOrder ? `Edit Order ${editingOrder.orderNumber}` : 'Create New Order'}
+              </h3>
+              <button
+                type="button"
+                aria-label="Close order modal"
+                onClick={() => setShowCreate(false)}
+                className="rounded-lg border border-white/10 p-2 text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveOrder} className="mt-5 space-y-4">
+              {error && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+                  {error}
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Client *</label>
+                  <select
+                    required
+                    value={clientId}
+                    onChange={(e) => setClientId(Number(e.target.value))}
+                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  >
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.companyName ? `(${c.companyName})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Service Category *</label>
+                  <select
+                    value={serviceCategory}
+                    onChange={(e) => setServiceCategory(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  >
+                    <option value="Digital Marketing">Digital Marketing</option>
+                    <option value="Graphics Design">Graphics Design</option>
+                    <option value="Video Editing & Motion Graphics">Video Editing & Motion Graphics</option>
+                    <option value="Full-Stack Web Development">Full-Stack Web Development</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-[#BEB4D6]">Project Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-[#BEB4D6]">Project Description</label>
+                <textarea
+                  rows={3}
+                  value={projectDescription}
+                  onChange={(e) => setProjectDescription(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Order Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={orderDate}
+                    onChange={(e) => setOrderDate(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Delivery Date</label>
+                  <input
+                    type="date"
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Agreed Amount ({currency}) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={agreedAmount}
+                    onChange={(e) => setAgreedAmount(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 font-mono text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Status</label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as OrderStatus)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  >
+                    {ORDER_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Assigned Team Members</label>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {teamMembers.map((m) => {
+                      const active = assignedMemberIds.includes(m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() =>
+                            setAssignedMemberIds((prev) =>
+                              active ? prev.filter((id) => id !== m.id) : [...prev, m.id]
+                            )
+                          }
+                          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs ${
+                            active
+                              ? 'border-[#A855F7] bg-[#A855F7]/20 text-white'
+                              : 'border-white/10 text-[#BEB4D6]'
+                          }`}
+                        >
+                          {active && <Check className="h-3 w-3" />}
+                          <span>{m.name.split(' ')[0]}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-[#BEB4D6]">Internal Notes</label>
+                <input
+                  type="text"
+                  value={internalNotes}
+                  onChange={(e) => setInternalNotes(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+                >
+                  {saving ? 'Saving...' : editingOrder ? 'Save Changes' : 'Create Order'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Project Tasks Drawer Modal */}
+      {activeOrderTasks && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <p className="font-mono text-xs text-[#A855F7]">{activeOrderTasks.orderNumber}</p>
+                <h3 className="font-display text-lg font-semibold text-white">
+                  {activeOrderTasks.projectName} — Tasks & Workflow
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close tasks modal"
+                onClick={() => setActiveOrderTasks(null)}
+                className="rounded-lg border border-white/10 p-2 text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {canManageOrders && (
+              <form
+                onSubmit={handleCreateTask}
+                className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0E071B] p-4 sm:grid-cols-4"
+              >
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="New task title..."
+                  className="rounded-lg border border-white/10 bg-[#190D30] px-3 py-2 text-xs text-white sm:col-span-2"
+                />
+                <select
+                  value={taskMemberId}
+                  onChange={(e) => setTaskMemberId(e.target.value ? Number(e.target.value) : '')}
+                  className="rounded-lg border border-white/10 bg-[#190D30] px-2.5 py-2 text-xs text-white"
+                >
+                  <option value="">Assign member...</option>
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-2">
+                  <select
+                    value={taskPriority}
+                    onChange={(e) => setTaskPriority(e.target.value as TaskPriority)}
+                    className="w-full rounded-lg border border-white/10 bg-[#190D30] px-2 py-2 text-xs text-white"
+                  >
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                    <option value="Urgent">Urgent</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#A855F7] px-3 py-2 text-xs font-medium text-white shrink-0"
+                  >
+                    Add
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="mt-4 space-y-2.5">
+              {tasks
+                .filter((t) => t.orderId === activeOrderTasks.id)
+                .map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0E071B]/60 p-3.5"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-white">{t.title}</p>
+                      <p className="mt-0.5 text-xs text-[#BEB4D6]">
+                        {t.assignedMemberName} · Priority: {t.priority}{' '}
+                        {t.deadline ? `· Due ${t.deadline}` : ''}
+                      </p>
+                    </div>
+                    <select
+                      aria-label={`Task status for ${t.title}`}
+                      value={t.status}
+                      onChange={(e) => handleTaskStatusUpdate(t.id, e.target.value as TaskStatus)}
+                      className="rounded-md border border-white/10 bg-[#190D30] px-2.5 py-1 text-xs text-white"
+                    >
+                      {TASK_STATUSES.map((ts) => (
+                        <option key={ts} value={ts}>
+                          {ts}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              {tasks.filter((t) => t.orderId === activeOrderTasks.id).length === 0 && (
+                <p className="py-6 text-center text-sm text-[#BEB4D6]">
+                  No tasks logged for this order yet.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 2. CLIENT MANAGEMENT
+// ============================================================================
+export function ClientsModule({
+  currency,
+  clients,
+  orders,
+  apiFetch,
+  onReload,
+}: {
+  currency: string;
+  clients: ClientRecord[];
+  orders: OrderRecord[];
+  apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  onReload: () => Promise<void>;
+}) {
+  const [search, setSearch] = React.useState('');
+  const [showAdd, setShowAdd] = React.useState(false);
+  const [selectedClient, setSelectedClient] = React.useState<ClientRecord | null>(null);
+  const [name, setName] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const [phone, setPhone] = React.useState('');
+  const [whatsapp, setWhatsapp] = React.useState('');
+  const [companyName, setCompanyName] = React.useState('');
+  const [notes, setNotes] = React.useState('');
+
+  const filtered = clients.filter((c) => {
+    const q = search.toLowerCase();
+    return (
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q) ||
+      c.companyName.toLowerCase().includes(q)
+    );
+  });
+
+  async function handleAddClient(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await apiFetch('/api/admin/clients', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, phone, whatsapp, companyName, notes }),
+    });
+    if (res.ok) {
+      setShowAdd(false);
+      setName('');
+      setEmail('');
+      setPhone('');
+      setWhatsapp('');
+      setCompanyName('');
+      setNotes('');
+      await onReload();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#BEB4D6]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search clients or companies..."
+            className="w-72 rounded-lg border border-white/10 bg-[#190D30] py-2 pl-9 pr-3 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAdd(true)}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Add Client</span>
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
+            <tr>
+              <th className="px-4 py-3 font-medium">Client</th>
+              <th className="px-4 py-3 font-medium">Contact</th>
+              <th className="px-4 py-3 text-right font-medium">Orders</th>
+              <th className="px-4 py-3 text-right font-medium">Project Value</th>
+              <th className="px-4 py-3 text-right font-medium">Received</th>
+              <th className="px-4 py-3 text-right font-medium">Outstanding</th>
+              <th className="px-4 py-3 text-right font-medium">Details</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/8">
+            {filtered.map((c) => (
+              <tr key={c.id} className="hover:bg-white/[0.02]">
+                <td className="px-4 py-3">
+                  <p className="font-medium text-white">{c.name}</p>
+                  <p className="text-xs text-[#BEB4D6]">{c.companyName || 'Individual Client'}</p>
+                </td>
+                <td className="px-4 py-3 text-xs text-[#BEB4D6]">
+                  <p>{c.email}</p>
+                  <p>{c.whatsapp || c.phone}</p>
+                </td>
+                <td className="px-4 py-3 text-right font-mono text-xs text-white tabular-nums">
+                  {c.orderCount || 0}
+                </td>
+                <td className="px-4 py-3 text-right font-mono text-xs text-white tabular-nums">
+                  {formatMoney(c.totalProjectValue || 0, currency)}
+                </td>
+                <td className="px-4 py-3 text-right font-mono text-xs text-emerald-400 tabular-nums">
+                  {formatMoney(c.totalReceivedPayments || 0, currency)}
+                </td>
+                <td className="px-4 py-3 text-right font-mono text-xs text-amber-400 tabular-nums">
+                  {formatMoney(c.outstandingBalance || 0, currency)}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedClient(c)}
+                    className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#A855F7]"
+                  >
+                    History
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showAdd && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-display text-lg font-semibold text-white">Add Client Record</h3>
+              <button type="button" onClick={() => setShowAdd(false)} className="text-[#BEB4D6]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleAddClient} className="mt-4 space-y-3">
+              <input type="text" required placeholder="Client Full Name *" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="email" required placeholder="Email Address *" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <div className="grid grid-cols-2 gap-3">
+                <input type="tel" placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="tel" placeholder="WhatsApp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              </div>
+              <input type="text" placeholder="Company Name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={2} placeholder="Client Notes" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
+                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">Save Client</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {selectedClient && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-[#190D30] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-white">{selectedClient.name}</h3>
+                <p className="text-xs text-[#BEB4D6]">{selectedClient.companyName} · {selectedClient.email}</p>
+              </div>
+              <button type="button" onClick={() => setSelectedClient(null)} className="text-[#BEB4D6]"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="mt-3 text-sm text-[#BEB4D6]">{selectedClient.notes || 'No internal notes logged.'}</p>
+            <h4 className="mt-5 text-xs font-semibold uppercase tracking-wider text-white">Order History</h4>
+            <div className="mt-2 space-y-2">
+              {orders.filter((o) => o.clientId === selectedClient.id).map((o) => (
+                <div key={o.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs">
+                  <div>
+                    <p className="font-medium text-white">{o.projectName}</p>
+                    <p className="text-[#BEB4D6]">{o.orderNumber} · {o.orderDate} · {o.status}</p>
+                  </div>
+                  <span className="font-mono text-white tabular-nums">{formatMoney(o.agreedAmount, currency)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 3. TEAM MANAGEMENT & TASKS BOARD
+// ============================================================================
+export function TeamManagementModule({
+  user,
+  teamMembers,
+  tasks,
+  apiFetch,
+  onReload,
+}: {
+  user: AuthUser;
+  teamMembers: TeamMember[];
+  tasks: TaskRecord[];
+  apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  onReload: () => Promise<void>;
+}) {
+  const [editing, setEditing] = React.useState<TeamMember | null>(null);
+  const [name, setName] = React.useState('');
+  const [designation, setDesignation] = React.useState('');
+  const [bio, setBio] = React.useState('');
+  const [profileImage, setProfileImage] = React.useState('');
+  const [skillsText, setSkillsText] = React.useState('');
+
+  const canEditTeam = user.role === 'Super Admin' || user.role === 'Admin / Manager';
+
+  function openEdit(m: TeamMember) {
+    setEditing(m);
+    setName(m.name);
+    setDesignation(m.designation);
+    setBio(m.bio);
+    setProfileImage(m.profileImage || '');
+    setSkillsText(m.skills.join(', '));
+  }
+
+  async function handleSaveMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    const res = await apiFetch(`/api/admin/team/${editing.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name,
+        designation,
+        bio,
+        profileImage,
+        skills: skillsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      }),
+    });
+    if (res.ok) {
+      setEditing(null);
+      await onReload();
+    }
+  }
+
+  async function handleTaskStatus(taskId: number, status: TaskStatus) {
+    const res = await apiFetch(`/api/admin/tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) await onReload();
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-white">
+          Core 4 Studio Members (Synced to Public Website)
+        </h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {teamMembers.map((m) => (
+            <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#190D30] p-5">
+              <div>
+                <p className="font-display text-base font-semibold text-white">{m.name}</p>
+                <p className="text-xs text-[#A855F7]">{m.designation}</p>
+                <p className="mt-2 text-xs leading-relaxed text-[#BEB4D6]">{m.bio}</p>
+                <p className="mt-2 text-xs text-white/80">{m.skills.join(' · ')}</p>
+              </div>
+              {canEditTeam && (
+                <button
+                  type="button"
+                  onClick={() => openEdit(m)}
+                  className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#A855F7] shrink-0"
+                >
+                  Edit Profile
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h2 className="font-display text-lg font-semibold text-white">Assigned Project Tasks</h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {TASK_STATUSES.map((colStatus) => (
+            <div key={colStatus} className="rounded-xl border border-white/10 bg-[#190D30]/70 p-4">
+              <div className="mb-3 flex items-center justify-between border-b border-white/8 pb-2">
+                <span className="text-xs font-semibold text-white">{colStatus}</span>
+                <span className="font-mono text-xs text-[#BEB4D6] tabular-nums">
+                  {tasks.filter((t) => t.status === colStatus).length}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {tasks
+                  .filter((t) => t.status === colStatus)
+                  .map((t) => (
+                    <div key={t.id} className="rounded-lg border border-white/8 bg-[#0E071B] p-3">
+                      <p className="text-xs font-medium text-white">{t.title}</p>
+                      <p className="mt-1 text-[11px] text-[#BEB4D6]">
+                        {t.orderNumber} · {t.assignedMemberName}
+                      </p>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-[#A855F7]">{t.priority}</span>
+                        <select
+                          aria-label={`Change status for ${t.title}`}
+                          value={t.status}
+                          onChange={(e) => handleTaskStatus(t.id, e.target.value as TaskStatus)}
+                          className="rounded border border-white/10 bg-[#190D30] px-1.5 py-0.5 text-[11px] text-white"
+                        >
+                          {TASK_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {editing && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-display text-lg font-semibold text-white">Edit Team Member</h3>
+              <button type="button" onClick={() => setEditing(null)} className="text-[#BEB4D6]"><X className="h-4 w-4" /></button>
+            </div>
+            <form onSubmit={handleSaveMember} className="mt-4 space-y-3">
+              <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" required value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Designation" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={3} required value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Biography" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" value={profileImage} onChange={(e) => setProfileImage(e.target.value)} placeholder="Profile Image URL (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
+                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">Save Profile</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

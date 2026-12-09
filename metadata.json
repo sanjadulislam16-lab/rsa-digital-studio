@@ -1,0 +1,6 @@
+{
+  "name": "RSA Digital Studio",
+  "description": "সৃজনশীল ভাবনা. ডিজিটাল সমাধান. বাস্তব প্রভাব. ডিজিটাল ক্রিয়েটিভ এজেন্সি ওয়েবসাইট এবং বিজনেস ও ফিন্যান্সিয়াল ম্যানেজমেন্ট প্ল্যাটফর্ম।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
