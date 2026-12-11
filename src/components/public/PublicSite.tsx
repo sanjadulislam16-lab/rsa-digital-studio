@@ -106,6 +106,12 @@ export function PublicSite({
     message: string;
   } | null>(null);
 
+  React.useEffect(() => {
+    if (!requiredService && services[0]?.title) {
+      setRequiredService(services[0].title);
+    }
+  }, [services, requiredService]);
+
   const filteredPortfolio = React.useMemo(() => {
     if (activeCategory === 'All Projects') return portfolio;
     return portfolio.filter((p) => p.category === activeCategory);
@@ -130,22 +136,49 @@ export function PublicSite({
   async function handleInquirySubmit(e: React.FormEvent) {
     e.preventDefault();
     setInquiryError('');
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedWhatsapp = whatsapp.trim();
+    const trimmedService = (requiredService || services[0]?.title || '').trim();
+    const trimmedDescription = projectDescription.trim();
+
+    if (trimmedName.length < 2) {
+      setInquiryError('অনুগ্রহ করে কমপক্ষে ২ অক্ষরের পূর্ণ নাম লিখুন।');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setInquiryError('অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা দিন।');
+      return;
+    }
+    if (trimmedWhatsapp.length < 5) {
+      setInquiryError('অনুগ্রহ করে সঠিক WhatsApp নম্বর দিন (কমপক্ষে ৫ অক্ষর)।');
+      return;
+    }
+    if (trimmedService.length < 2) {
+      setInquiryError('অনুগ্রহ করে একটি সার্ভিস নির্বাচন করুন।');
+      return;
+    }
+    if (trimmedDescription.length < 3) {
+      setInquiryError('অনুগ্রহ করে আপনার প্রজেক্টের সংক্ষিপ্ত বিবরণ লিখুন।');
+      return;
+    }
+
     setSubmittingInquiry(true);
     try {
       const res = await fetch('/api/public/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName,
-          email,
-          whatsapp,
-          companyName,
-          requiredService,
-          projectDescription,
+          fullName: trimmedName,
+          email: trimmedEmail,
+          whatsapp: trimmedWhatsapp,
+          companyName: companyName.trim(),
+          requiredService: trimmedService,
+          projectDescription: trimmedDescription,
           preferredDate,
           preferredTime,
           contactMethod,
-          additionalNotes,
+          additionalNotes: additionalNotes.trim(),
         }),
       });
       const data = await res.json();
@@ -895,6 +928,7 @@ export function PublicSite({
                             id="inq-whatsapp"
                             type="tel"
                             required
+                            minLength={5}
                             value={whatsapp}
                             onChange={(e) => setWhatsapp(e.target.value)}
                             placeholder="+880 1XXX-XXXXXX"
@@ -984,6 +1018,7 @@ export function PublicSite({
                         <textarea
                           id="inq-description"
                           required
+                          minLength={3}
                           rows={4}
                           value={projectDescription}
                           onChange={(e) => setProjectDescription(e.target.value)}

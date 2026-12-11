@@ -67,18 +67,39 @@ export function IncomeModule({
     .filter((tx) => tx.paymentStatus === 'Paid')
     .reduce((s, tx) => s + tx.amount, 0);
 
+  React.useEffect(() => {
+    if (orders.length > 0 && !orders.some((o) => o.id === orderId)) {
+      setOrderId(orders[0].id);
+    }
+  }, [orders, orderId]);
+
   async function handleAddIncome(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    const resolvedOrderId = Number(orderId || orders[0]?.id || 0);
+    const numericAmount = Number(amount);
+    if (!Number.isInteger(resolvedOrderId) || resolvedOrderId <= 0) {
+      setError('Select a valid order before recording a payment.');
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setError('Payment amount must be greater than 0.');
+      return;
+    }
+    if (!transactionDate || transactionDate.trim().length < 4) {
+      setError('Select a valid payment date.');
+      return;
+    }
+
     const res = await apiFetch('/api/admin/income', {
       method: 'POST',
       body: JSON.stringify({
-        orderId: Number(orderId),
-        amount: Number(amount),
+        orderId: resolvedOrderId,
+        amount: numericAmount,
         paymentMethod,
         transactionDate,
         paymentStatus,
-        notes,
+        notes: notes.trim(),
       }),
     });
     const data = await res.json();
@@ -323,6 +344,7 @@ export function ExpenseModule({
   const [description, setDescription] = React.useState('');
   const [receiptName, setReceiptName] = React.useState('');
   const [receiptDataUrl, setReceiptDataUrl] = React.useState('');
+  const [error, setError] = React.useState('');
 
   const filtered = expenses.filter((e) => {
     const matchCat = categoryFilter === 'All' || e.category === categoryFilter;
@@ -350,16 +372,32 @@ export function ExpenseModule({
 
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
+    setError('');
+    const trimmedTitle = title.trim();
+    const numericAmount = Number(amount);
+    if (trimmedTitle.length < 2) {
+      setError('Expense title must be at least 2 characters.');
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount < 0) {
+      setError('Enter a valid expense amount.');
+      return;
+    }
+    if (!expenseDate || expenseDate.trim().length < 4) {
+      setError('Select a valid expense date.');
+      return;
+    }
+
     const res = await apiFetch('/api/admin/expenses', {
       method: 'POST',
       body: JSON.stringify({
-        title,
+        title: trimmedTitle,
         category,
-        amount: Number(amount),
+        amount: numericAmount,
         expenseDate,
         paymentMethod,
         orderId: orderId ? Number(orderId) : null,
-        description,
+        description: description.trim(),
         receiptName,
         receiptDataUrl,
       }),
@@ -372,6 +410,9 @@ export function ExpenseModule({
       setReceiptName('');
       setReceiptDataUrl('');
       await onReload();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || 'Could not record expense.');
     }
   }
 
@@ -478,9 +519,15 @@ export function ExpenseModule({
               </button>
             </div>
             <form onSubmit={handleAddExpense} className="mt-4 space-y-3">
+              {error && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  {error}
+                </div>
+              )}
               <input
                 type="text"
                 required
+                minLength={2}
                 placeholder="Expense Title *"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -788,10 +835,23 @@ export function RevenueDistributionModule({
   const [payoutMethod, setPayoutMethod] = React.useState<PaymentMethod>('Bank Transfer');
   const [payoutDate, setPayoutDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [payoutNotes, setPayoutNotes] = React.useState('');
+  const [payoutErr, setPayoutErr] = React.useState('');
 
   React.useEffect(() => {
     if (defaultDistribution.length > 0) setDefaultDraft(defaultDistribution);
   }, [defaultDistribution]);
+
+  React.useEffect(() => {
+    if (orders.length > 0 && !orders.some((o) => o.id === selectedOrderId)) {
+      setSelectedOrderId(orders[0].id);
+    }
+  }, [orders, selectedOrderId]);
+
+  React.useEffect(() => {
+    if (teamMembers.length > 0 && !teamMembers.some((m) => m.id === payoutMemberId)) {
+      setPayoutMemberId(teamMembers[0].id);
+    }
+  }, [teamMembers, payoutMemberId]);
 
   const selectedOrder = orders.find((o) => o.id === selectedOrderId) || orders[0];
   const selectedRule = projectDistributions.find((r) => r.orderId === selectedOrder?.id);
@@ -899,15 +959,31 @@ export function RevenueDistributionModule({
 
   async function submitPayout(e: React.FormEvent) {
     e.preventDefault();
+    setPayoutErr('');
+    const resolvedMemberId = Number(payoutMemberId || teamMembers[0]?.id || 0);
+    const numericAmount = Number(payoutAmount);
+    if (!Number.isInteger(resolvedMemberId) || resolvedMemberId <= 0) {
+      setPayoutErr('Select a valid team member.');
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setPayoutErr('Payout amount must be greater than 0.');
+      return;
+    }
+    if (!payoutDate || payoutDate.trim().length < 4) {
+      setPayoutErr('Select a valid payout date.');
+      return;
+    }
+
     const res = await apiFetch('/api/admin/payouts', {
       method: 'POST',
       body: JSON.stringify({
-        memberId: Number(payoutMemberId),
+        memberId: resolvedMemberId,
         orderId: payoutOrderId ? Number(payoutOrderId) : null,
-        amount: Number(payoutAmount),
+        amount: numericAmount,
         paymentMethod: payoutMethod,
         payoutDate,
-        notes: payoutNotes,
+        notes: payoutNotes.trim(),
       }),
     });
     if (res.ok) {
@@ -915,6 +991,9 @@ export function RevenueDistributionModule({
       setPayoutAmount('');
       setPayoutNotes('');
       await onReload();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setPayoutErr(data.error || 'Could not record payout.');
     }
   }
 
@@ -1330,6 +1409,11 @@ export function RevenueDistributionModule({
               </button>
             </div>
             <form onSubmit={submitPayout} className="mt-4 space-y-3">
+              {payoutErr && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  {payoutErr}
+                </div>
+              )}
               <select
                 value={payoutMemberId}
                 onChange={(e) => setPayoutMemberId(Number(e.target.value))}

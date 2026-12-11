@@ -72,10 +72,12 @@ export function BookingsModule({
   async function handleConvertOrder(e: React.FormEvent) {
     e.preventDefault();
     if (!converting) return;
+    const numericAmount = Number(agreedAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount < 0) return;
     const res = await apiFetch(`/api/admin/inquiries/${converting.id}/convert`, {
       method: 'POST',
       body: JSON.stringify({
-        agreedAmount: Number(agreedAmount),
+        agreedAmount: numericAmount,
         deliveryDate,
       }),
     });
@@ -99,16 +101,19 @@ export function BookingsModule({
   async function saveMeeting(e: React.FormEvent) {
     e.preventDefault();
     if (!editingMeeting) return;
+    const trimmedLink = meetLink.trim();
+    const normalizedLink =
+      trimmedLink && !/^https?:\/\//i.test(trimmedLink) ? `https://${trimmedLink}` : trimmedLink;
     const res = await apiFetch(`/api/admin/meetings/${editingMeeting.id}`, {
       method: 'PATCH',
       body: JSON.stringify({
         status: meetStatus,
-        confirmedDate,
-        confirmedTime,
-        suggestedDate,
-        suggestedTime,
-        meetLink,
-        notes: meetNotes,
+        confirmedDate: confirmedDate.trim(),
+        confirmedTime: confirmedTime.trim(),
+        suggestedDate: suggestedDate.trim(),
+        suggestedTime: suggestedTime.trim(),
+        meetLink: normalizedLink,
+        notes: meetNotes.trim(),
       }),
     });
     if (res.ok) {
@@ -422,13 +427,20 @@ export function PortfolioAdminModule({
   async function handleFileUpload(file: File | undefined, kind: 'video' | 'image') {
     if (!file) return;
     setFormError('');
+    if (file.size === 0) {
+      setFormError('Selected file is empty.');
+      return;
+    }
     setUploadingKind(kind);
     try {
       const contentType =
         file.type || (kind === 'video' ? 'video/mp4' : 'image/jpeg');
       const res = await apiFetch('/api/admin/media-upload', {
         method: 'POST',
-        headers: { 'Content-Type': contentType },
+        headers: {
+          'Content-Type': contentType,
+          'x-file-name': encodeURIComponent(file.name),
+        },
         body: file,
       });
       const data = await res.json();
@@ -451,16 +463,33 @@ export function PortfolioAdminModule({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setFormError('');
+    const trimmedTitle = title.trim();
+    const trimmedDesc = description.trim();
+    const trimmedLiveUrl = liveUrl.trim();
+    const normalizedLiveUrl =
+      trimmedLiveUrl && !/^https?:\/\//i.test(trimmedLiveUrl) && !trimmedLiveUrl.startsWith('/')
+        ? `https://${trimmedLiveUrl}`
+        : trimmedLiveUrl;
+
+    if (trimmedTitle.length < 2) {
+      setFormError('Project title must be at least 2 characters.');
+      return;
+    }
+    if (trimmedDesc.length < 3) {
+      setFormError('Description must be at least 3 characters.');
+      return;
+    }
+
     const payload = {
-      title,
+      title: trimmedTitle,
       category,
-      thumbnail,
-      media: thumbnail ? [thumbnail] : [],
-      videoUrl,
-      description,
+      thumbnail: thumbnail.trim(),
+      media: thumbnail.trim() ? [thumbnail.trim()] : [],
+      videoUrl: videoUrl.trim(),
+      description: trimmedDesc,
       completionDate,
       tools: toolsText.split(',').map((t) => t.trim()).filter(Boolean),
-      liveUrl,
+      liveUrl: normalizedLiveUrl,
       isPublished,
       isFeatured,
     };
@@ -469,7 +498,7 @@ export function PortfolioAdminModule({
       : await apiFetch('/api/admin/portfolio', { method: 'POST', body: JSON.stringify(payload) });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      setFormError(errData.error || 'Could not save portfolio project. Ensure title & description (min 10 chars) are valid.');
+      setFormError(errData.error || 'Could not save portfolio project. Ensure title & description are valid.');
       return;
     }
     setShowModal(false);
@@ -585,7 +614,7 @@ export function PortfolioAdminModule({
                     <span>{uploadingKind === 'image' ? 'Uploading...' : 'Upload Image'}</span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                       className="hidden"
                       disabled={uploadingKind !== null}
                       onChange={(e) => handleFileUpload(e.target.files?.[0], 'image')}
@@ -602,7 +631,7 @@ export function PortfolioAdminModule({
                     <span>{uploadingKind === 'video' ? 'Uploading Video...' : 'Upload Video File'}</span>
                     <input
                       type="file"
-                      accept="video/mp4,video/webm,video/quicktime,video/*"
+                      accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/*"
                       className="hidden"
                       disabled={uploadingKind !== null}
                       onChange={(e) => handleFileUpload(e.target.files?.[0], 'video')}
@@ -611,9 +640,9 @@ export function PortfolioAdminModule({
                 </div>
                 <input type="text" placeholder="Video URL (YouTube, Vimeo, MP4, or uploaded video)" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               </div>
-              <textarea rows={3} required minLength={10} placeholder="Description * (min 10 characters)" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={3} required minLength={3} placeholder="Description * (min 3 characters)" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <input type="text" placeholder="Tools Used (comma-separated)" value={toolsText} onChange={(e) => setToolsText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="url" placeholder="Live Project URL (optional)" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" placeholder="Live Project URL (optional)" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <div className="flex gap-6 pt-1 text-xs text-white">
                 <label className="flex items-center gap-2"><input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} /> Published</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} /> Featured</label>
@@ -1087,11 +1116,25 @@ export function UsersPermissionsModule({
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (trimmedName.length < 2) {
+      setErr('Full name must be at least 2 characters.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErr('Enter a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      setErr('Password must be at least 8 characters.');
+      return;
+    }
     const res = await apiFetch('/api/admin/users', {
       method: 'POST',
       body: JSON.stringify({
-        name,
-        email,
+        name: trimmedName,
+        email: trimmedEmail,
         password,
         role,
         teamMemberId: teamMemberId ? Number(teamMemberId) : null,

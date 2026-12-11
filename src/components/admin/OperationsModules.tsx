@@ -75,6 +75,12 @@ export function OrdersModule({
   const canDeleteOrder = user.role === 'Super Admin';
   const canViewFinance = user.role === 'Super Admin' || user.role === 'Finance Manager' || user.role === 'Admin / Manager';
 
+  React.useEffect(() => {
+    if (clients.length > 0 && !clients.some((c) => c.id === clientId)) {
+      setClientId(clients[0].id);
+    }
+  }, [clients, clientId]);
+
   const filtered = React.useMemo(() => {
     return orders.filter((o) => {
       const matchesStatus = statusFilter === 'All' || o.status === statusFilter;
@@ -123,19 +129,40 @@ export function OrdersModule({
   async function handleSaveOrder(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    const resolvedClientId = Number(clientId || clients[0]?.id || 0);
+    const trimmedProjectName = projectName.trim();
+    const numericAmount = Number(agreedAmount);
+
+    if (!Number.isInteger(resolvedClientId) || resolvedClientId <= 0) {
+      setError('Please create or select a valid client first.');
+      return;
+    }
+    if (trimmedProjectName.length < 2) {
+      setError('Project name must be at least 2 characters.');
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount < 0) {
+      setError('Enter a valid agreed amount (0 or greater).');
+      return;
+    }
+    if (!orderDate || orderDate.trim().length < 4) {
+      setError('Please select an order date.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
-        clientId: Number(clientId),
-        serviceCategory,
-        projectName,
-        projectDescription,
+        clientId: resolvedClientId,
+        serviceCategory: serviceCategory.trim(),
+        projectName: trimmedProjectName,
+        projectDescription: projectDescription.trim(),
         orderDate,
         deliveryDate,
-        agreedAmount: Number(agreedAmount),
+        agreedAmount: numericAmount,
         assignedMemberIds,
         status,
-        internalNotes,
+        internalNotes: internalNotes.trim(),
       };
       const res = editingOrder
         ? await apiFetch(`/api/admin/orders/${editingOrder.id}`, {
@@ -175,12 +202,12 @@ export function OrdersModule({
 
   async function handleCreateTask(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeOrderTasks || !taskTitle.trim()) return;
+    if (!activeOrderTasks || taskTitle.trim().length < 2) return;
     const res = await apiFetch('/api/admin/tasks', {
       method: 'POST',
       body: JSON.stringify({
         orderId: activeOrderTasks.id,
-        title: taskTitle,
+        title: taskTitle.trim(),
         assignedMemberId: taskMemberId ? Number(taskMemberId) : null,
         deadline: taskDeadline,
         priority: taskPriority,
@@ -675,6 +702,7 @@ export function ClientsModule({
   const [whatsapp, setWhatsapp] = React.useState('');
   const [companyName, setCompanyName] = React.useState('');
   const [notes, setNotes] = React.useState('');
+  const [clientError, setClientError] = React.useState('');
 
   const filtered = clients.filter((c) => {
     const q = search.toLowerCase();
@@ -688,9 +716,27 @@ export function ClientsModule({
 
   async function handleAddClient(e: React.FormEvent) {
     e.preventDefault();
+    setClientError('');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (trimmedName.length < 2) {
+      setClientError('Client name must be at least 2 characters.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setClientError('Enter a valid email address.');
+      return;
+    }
     const res = await apiFetch('/api/admin/clients', {
       method: 'POST',
-      body: JSON.stringify({ name, email, phone, whatsapp, companyName, notes }),
+      body: JSON.stringify({
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: phone.trim(),
+        whatsapp: whatsapp.trim(),
+        companyName: companyName.trim(),
+        notes: notes.trim(),
+      }),
     });
     if (res.ok) {
       setShowAdd(false);
@@ -701,6 +747,9 @@ export function ClientsModule({
       setCompanyName('');
       setNotes('');
       await onReload();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setClientError(data.error || 'Could not save client.');
     }
   }
 
@@ -788,7 +837,12 @@ export function ClientsModule({
               </button>
             </div>
             <form onSubmit={handleAddClient} className="mt-4 space-y-3">
-              <input type="text" required placeholder="Client Full Name *" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              {clientError && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  {clientError}
+                </div>
+              )}
+              <input type="text" required minLength={2} placeholder="Client Full Name *" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <input type="email" required placeholder="Email Address *" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <div className="grid grid-cols-2 gap-3">
                 <input type="tel" placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />

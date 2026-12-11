@@ -172,7 +172,7 @@ const inquirySchema = z.object({
   whatsapp: z.string().trim().min(5).max(40),
   companyName: z.string().trim().max(120).optional().default(''),
   requiredService: z.string().trim().min(2).max(100),
-  projectDescription: z.string().trim().min(10).max(3000),
+  projectDescription: z.string().trim().min(3).max(3000),
   preferredDate: z.string().trim().max(40).optional().default(''),
   preferredTime: z.string().trim().max(40).optional().default(''),
   contactMethod: z.enum(['WhatsApp', 'Email', 'Google Meet', 'Facebook Messenger']),
@@ -252,7 +252,7 @@ const publicTestimonialSchema = z.object({
   clientName: z.string().trim().min(2).max(100),
   company: z.string().trim().max(120).optional().default(''),
   role: z.string().trim().max(100).optional().default(''),
-  feedback: z.string().trim().min(15).max(1200),
+  feedback: z.string().trim().min(5).max(1200),
   projectCategory: z.string().trim().min(2).max(80),
 });
 
@@ -1991,7 +1991,7 @@ const meetingUpdateSchema = z.object({
   confirmedTime: z.string().trim().max(40).optional(),
   suggestedDate: z.string().trim().max(40).optional(),
   suggestedTime: z.string().trim().max(40).optional(),
-  meetLink: z.string().trim().max(300).optional(),
+  meetLink: z.string().trim().max(1000).optional(),
   notes: z.string().trim().max(1500).optional(),
 });
 
@@ -2067,13 +2067,13 @@ const portfolioSchema = z.object({
     'Web Development',
     'Branding',
   ]),
-  thumbnail: z.string().trim().max(500).optional().default(''),
-  media: z.array(z.string().trim().max(500)).optional().default([]),
-  videoUrl: z.string().trim().max(500).optional().default(''),
-  description: z.string().trim().min(10).max(3000),
+  thumbnail: z.string().trim().max(2000).optional().default(''),
+  media: z.array(z.string().trim().max(2000)).optional().default([]),
+  videoUrl: z.string().trim().max(2000).optional().default(''),
+  description: z.string().trim().min(3).max(3000),
   completionDate: z.string().trim().max(30).optional().default(''),
   tools: z.array(z.string().trim().max(60)).optional().default([]),
-  liveUrl: z.string().trim().max(500).optional().default(''),
+  liveUrl: z.string().trim().max(2000).optional().default(''),
   isPublished: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
 });
@@ -2083,9 +2083,32 @@ const ALLOWED_UPLOAD_MIME: Record<string, { ext: string; kind: 'video' | 'image'
   'video/webm': { ext: '.webm', kind: 'video' },
   'video/quicktime': { ext: '.mov', kind: 'video' },
   'video/ogg': { ext: '.ogv', kind: 'video' },
+  'video/x-m4v': { ext: '.m4v', kind: 'video' },
+  'video/mpeg': { ext: '.mp4', kind: 'video' },
+  'video/x-msvideo': { ext: '.avi', kind: 'video' },
+  'video/x-matroska': { ext: '.mkv', kind: 'video' },
   'image/jpeg': { ext: '.jpg', kind: 'image' },
+  'image/jpg': { ext: '.jpg', kind: 'image' },
   'image/png': { ext: '.png', kind: 'image' },
   'image/webp': { ext: '.webp', kind: 'image' },
+  'image/gif': { ext: '.gif', kind: 'image' },
+  'image/avif': { ext: '.avif', kind: 'image' },
+};
+
+const ALLOWED_UPLOAD_EXT: Record<string, { ext: string; kind: 'video' | 'image' }> = {
+  '.mp4': { ext: '.mp4', kind: 'video' },
+  '.webm': { ext: '.webm', kind: 'video' },
+  '.mov': { ext: '.mov', kind: 'video' },
+  '.ogv': { ext: '.ogv', kind: 'video' },
+  '.m4v': { ext: '.m4v', kind: 'video' },
+  '.avi': { ext: '.avi', kind: 'video' },
+  '.mkv': { ext: '.mkv', kind: 'video' },
+  '.jpg': { ext: '.jpg', kind: 'image' },
+  '.jpeg': { ext: '.jpg', kind: 'image' },
+  '.png': { ext: '.png', kind: 'image' },
+  '.webp': { ext: '.webp', kind: 'image' },
+  '.gif': { ext: '.gif', kind: 'image' },
+  '.avif': { ext: '.avif', kind: 'image' },
 };
 
 app.post(
@@ -2093,7 +2116,7 @@ app.post(
   requireAuth,
   requireRoles('Super Admin', 'Admin / Manager'),
   express.raw({
-    type: Object.keys(ALLOWED_UPLOAD_MIME),
+    type: ['video/*', 'image/*', 'application/octet-stream'],
     limit: '80mb',
   }),
   async (req: AuthenticatedRequest, res) => {
@@ -2101,10 +2124,20 @@ app.post(
       .split(';')[0]
       .trim()
       .toLowerCase();
-    const spec = ALLOWED_UPLOAD_MIME[contentType];
+    let spec = ALLOWED_UPLOAD_MIME[contentType];
+    if (!spec) {
+      let rawName = String(req.headers['x-file-name'] || '');
+      try {
+        rawName = decodeURIComponent(rawName);
+      } catch {
+        // Keep rawName as-is if already unencoded
+      }
+      const ext = path.extname(rawName).toLowerCase();
+      spec = ALLOWED_UPLOAD_EXT[ext];
+    }
     if (!spec) {
       res.status(400).json({
-        error: 'Unsupported media format. Upload MP4, WebM, MOV, JPG, PNG, or WebP.',
+        error: 'Unsupported media format. Upload MP4, WebM, MOV, JPG, PNG, WebP, GIF, or AVIF.',
       });
       return;
     }

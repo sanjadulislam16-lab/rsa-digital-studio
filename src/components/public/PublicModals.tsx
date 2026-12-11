@@ -495,12 +495,29 @@ export function TestimonialSubmissionModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    const trimmedName = clientName.trim();
+    const trimmedFeedback = feedback.trim();
+    if (trimmedName.length < 2) {
+      setError('অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।');
+      return;
+    }
+    if (trimmedFeedback.length < 5) {
+      setError('অনুগ্রহ করে আপনার অভিজ্ঞতা সম্পর্কে কমপক্ষে ৫ অক্ষরের মতামত লিখুন।');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch('/api/public/testimonials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName, company, role, projectCategory, feedback }),
+        body: JSON.stringify({
+          clientName: trimmedName,
+          company: company.trim(),
+          role: role.trim(),
+          projectCategory,
+          feedback: trimmedFeedback,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -618,6 +635,7 @@ export function TestimonialSubmissionModal({
               </label>
               <textarea
                 required
+                minLength={5}
                 rows={4}
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
