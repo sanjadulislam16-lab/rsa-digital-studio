@@ -55,6 +55,32 @@ export default function App() {
   }, [loadPublicSite]);
 
   React.useEffect(() => {
+    if (route !== 'public') return;
+    try {
+      const storageKey = 'rsa_visitor_session';
+      let sessionKey = window.sessionStorage.getItem(storageKey) || '';
+      if (!sessionKey) {
+        sessionKey = `vis-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        window.sessionStorage.setItem(storageKey, sessionKey);
+      }
+      if (!window.sessionStorage.getItem('rsa_visit_tracked')) {
+        window.sessionStorage.setItem('rsa_visit_tracked', '1');
+        fetch('/api/public/track-visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionKey,
+            sourcePage: window.location.pathname || '/',
+            referrer: document.referrer || '',
+          }),
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore sessionStorage restrictions
+    }
+  }, [route]);
+
+  React.useEffect(() => {
     const onPopState = () => {
       setRoute(window.location.pathname.startsWith('/admin') ? 'admin' : 'public');
     };

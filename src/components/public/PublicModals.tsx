@@ -482,6 +482,8 @@ export function TestimonialSubmissionModal({
   onSubmitted: () => void;
 }) {
   const [clientName, setClientName] = React.useState('');
+  const [clientEmail, setClientEmail] = React.useState('');
+  const [clientPhone, setClientPhone] = React.useState('');
   const [company, setCompany] = React.useState('');
   const [role, setRole] = React.useState('');
   const [projectCategory, setProjectCategory] = React.useState('Web Development');
@@ -513,6 +515,8 @@ export function TestimonialSubmissionModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientName: trimmedName,
+          clientEmail: clientEmail.trim(),
+          clientPhone: clientPhone.trim(),
           company: company.trim(),
           role: role.trim(),
           projectCategory,
@@ -571,6 +575,8 @@ export function TestimonialSubmissionModal({
               onClick={() => {
                 setDone(false);
                 setClientName('');
+                setClientEmail('');
+                setClientPhone('');
                 setCompany('');
                 setRole('');
                 setFeedback('');
@@ -599,6 +605,32 @@ export function TestimonialSubmissionModal({
                 onChange={(e) => setClientName(e.target.value)}
                 className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
               />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
+                  Gmail / ইমেইল (ঐচ্ছিক)
+                </label>
+                <input
+                  type="email"
+                  value={clientEmail}
+                  onChange={(e) => setClientEmail(e.target.value)}
+                  placeholder="name@gmail.com"
+                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
+                  ফোন / WhatsApp নম্বর (ঐচ্ছিক)
+                </label>
+                <input
+                  type="tel"
+                  value={clientPhone}
+                  onChange={(e) => setClientPhone(e.target.value)}
+                  placeholder="+880 1XXX-XXXXXX"
+                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                />
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>

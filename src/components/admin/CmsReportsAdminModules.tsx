@@ -23,6 +23,7 @@ import type {
   ExpenseRecord,
   IncomeTransaction,
   InquiryStatus,
+  MediaAssetRecord,
   MeetingRecord,
   MeetingStatus,
   OrderRecord,
@@ -690,17 +691,26 @@ export function CmsModule({
   settings,
   services,
   testimonials,
+  mediaAssets = [],
   apiFetch,
   onReload,
 }: {
   settings: WebsiteSettings;
   services: ServiceItem[];
   testimonials: Testimonial[];
+  mediaAssets?: MediaAssetRecord[];
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
   onReload: () => Promise<void>;
 }) {
   const [draft, setDraft] = React.useState<WebsiteSettings>(settings);
   const [savedMsg, setSavedMsg] = React.useState('');
+
+  const [editingService, setEditingService] = React.useState<ServiceItem | null>(null);
+  const [srvTitle, setSrvTitle] = React.useState('');
+  const [srvTagline, setSrvTagline] = React.useState('');
+  const [srvDesc, setSrvDesc] = React.useState('');
+  const [srvFeatures, setSrvFeatures] = React.useState('');
+  const [srvSaving, setSrvSaving] = React.useState(false);
 
   React.useEffect(() => {
     setDraft(settings);
@@ -716,6 +726,40 @@ export function CmsModule({
     if (res.ok) {
       setSavedMsg('Published to public website.');
       await onReload();
+    }
+  }
+
+  function openServiceEditor(s: ServiceItem) {
+    setEditingService(s);
+    setSrvTitle(s.title);
+    setSrvTagline(s.tagline);
+    setSrvDesc(s.description);
+    setSrvFeatures(s.features.join(', '));
+  }
+
+  async function saveServiceEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingService) return;
+    setSrvSaving(true);
+    try {
+      const res = await apiFetch(`/api/admin/services/${editingService.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: srvTitle.trim(),
+          tagline: srvTagline.trim(),
+          description: srvDesc.trim(),
+          features: srvFeatures
+            .split(',')
+            .map((f) => f.trim())
+            .filter(Boolean),
+        }),
+      });
+      if (res.ok) {
+        setEditingService(null);
+        await onReload();
+      }
+    } finally {
+      setSrvSaving(false);
     }
   }
 
@@ -795,18 +839,55 @@ export function CmsModule({
         </div>
       </form>
 
-      {/* Services Quick Reference */}
+      {/* Editable Published Services */}
       <div className="rounded-xl border border-white/10 bg-[#190D30] p-6">
         <h3 className="font-display text-base font-semibold text-white">Published Services ({services.length})</h3>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {services.map((s) => (
-            <div key={s.id} className="rounded-lg border border-white/8 bg-[#0E071B] p-3.5 text-xs">
-              <p className="font-medium text-white">{s.title}</p>
-              <p className="mt-1 text-[#BEB4D6]">{s.features.join(' · ')}</p>
+            <div key={s.id} className="flex items-start justify-between gap-3 rounded-lg border border-white/8 bg-[#0E071B] p-3.5 text-xs">
+              <div className="min-w-0">
+                <p className="font-medium text-white">{s.title}</p>
+                <p className="mt-0.5 text-[11px] text-[#C084FC]">{s.tagline}</p>
+                <p className="mt-1 text-[#BEB4D6]">{s.features.join(' · ')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openServiceEditor(s)}
+                className="shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-[11px] text-white hover:border-[#A855F7]"
+              >
+                Edit
+              </button>
             </div>
           ))}
         </div>
       </div>
+
+      {editingService && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-display text-lg font-semibold text-white">
+                Edit Service — {editingService.title}
+              </h3>
+              <button type="button" onClick={() => setEditingService(null)} className="text-[#BEB4D6]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={saveServiceEdit} className="mt-4 space-y-3">
+              <input type="text" required value={srvTitle} onChange={(e) => setSrvTitle(e.target.value)} placeholder="Service Title" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" required value={srvTagline} onChange={(e) => setSrvTagline(e.target.value)} placeholder="Tagline" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={3} required value={srvDesc} onChange={(e) => setSrvDesc(e.target.value)} placeholder="Description" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={2} value={srvFeatures} onChange={(e) => setSrvFeatures(e.target.value)} placeholder="Features (comma-separated)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingService(null)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
+                <button type="submit" disabled={srvSaving} className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">
+                  {srvSaving ? 'Saving...' : 'Save Service'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Testimonials Moderation Queue */}
       <div className="rounded-xl border border-white/10 bg-[#190D30] p-6">
@@ -823,6 +904,11 @@ export function CmsModule({
                 <p className="text-sm font-medium text-white">
                   {t.clientName} · {t.company || t.projectCategory}
                 </p>
+                {(t.clientEmail || t.clientPhone) && (
+                  <p className="mt-0.5 font-mono text-[11px] text-[#C084FC]">
+                    {[t.clientEmail, t.clientPhone].filter(Boolean).join(' · ')}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-[#BEB4D6]">“{t.feedback}”</p>
               </div>
               <div className="flex items-center gap-2">
@@ -855,6 +941,31 @@ export function CmsModule({
             <p className="py-4 text-xs text-[#BEB4D6]">No client testimonials submitted yet.</p>
           )}
         </div>
+      </div>
+
+      {/* Uploaded Media Assets Ledger */}
+      <div className="rounded-xl border border-white/10 bg-[#190D30] p-6">
+        <h3 className="font-display text-base font-semibold text-white">
+          Uploaded Media Library ({mediaAssets.length})
+        </h3>
+        <p className="mt-0.5 text-xs text-[#BEB4D6]">
+          Every image or video uploaded in Portfolio Management is cataloged in the media_assets table.
+        </p>
+        {mediaAssets.length === 0 ? (
+          <p className="mt-3 text-xs text-[#BEB4D6]">No uploaded media files yet.</p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {mediaAssets.map((m) => (
+              <div key={m.id} className="rounded-lg border border-white/8 bg-[#0E071B] p-3 text-xs">
+                <p className="truncate font-medium text-white">{m.originalName || m.fileName}</p>
+                <p className="mt-1 font-mono text-[11px] text-[#C084FC]">
+                  {m.mediaKind.toUpperCase()} · {Math.max(1, Math.round(m.fileSize / 1024))} KB
+                </p>
+                <p className="mt-1 truncate font-mono text-[11px] text-[#BEB4D6]">{m.url}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1130,6 +1241,7 @@ export function UsersPermissionsModule({
 }) {
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
+  const [phone, setPhone] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [role, setRole] = React.useState<UserRole>('Team Member');
   const [teamMemberId, setTeamMemberId] = React.useState<string>('');
@@ -1157,6 +1269,7 @@ export function UsersPermissionsModule({
       body: JSON.stringify({
         name: trimmedName,
         email: trimmedEmail,
+        phone: phone.trim(),
         password,
         role,
         teamMemberId: teamMemberId ? Number(teamMemberId) : null,
@@ -1168,6 +1281,7 @@ export function UsersPermissionsModule({
     } else {
       setName('');
       setEmail('');
+      setPhone('');
       setPassword('');
       await onReload();
     }
@@ -1189,9 +1303,10 @@ export function UsersPermissionsModule({
           <span>Add Staff Account</span>
         </h3>
         {err && <p className="mt-2 text-xs text-red-400">{err}</p>}
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-5">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-6">
           <input type="text" required placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
-          <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
+          <input type="email" required placeholder="Gmail / Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
+          <input type="tel" placeholder="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
           <input type="password" required minLength={8} placeholder="Password (8+ chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
           <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="rounded-lg border border-white/10 bg-[#0E071B] px-2.5 py-2 text-xs text-white">
             <option value="Super Admin">Super Admin</option>
@@ -1216,7 +1331,8 @@ export function UsersPermissionsModule({
           <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
             <tr>
               <th className="px-4 py-3">User</th>
-              <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">Gmail / Email</th>
+              <th className="px-4 py-3">Phone</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Status</th>
             </tr>
@@ -1226,6 +1342,7 @@ export function UsersPermissionsModule({
               <tr key={u.id}>
                 <td className="px-4 py-3 font-medium text-white">{u.name}</td>
                 <td className="px-4 py-3 text-xs text-[#BEB4D6]">{u.email}</td>
+                <td className="px-4 py-3 font-mono text-xs text-[#BEB4D6] tabular-nums">{u.phone || '—'}</td>
                 <td className="px-4 py-3">
                   <select
                     value={u.role}
@@ -1409,7 +1526,7 @@ export function SettingsModule({
             <div>
               <h3 className="flex items-center gap-2 font-display text-base font-semibold text-white">
                 <Database className="h-4 w-4 text-[#A855F7]" />
-                <span>Database Tables & Schema (18 Required Tables)</span>
+                <span>Database Tables & Schema (21 Required Tables)</span>
               </h3>
               <p className="mt-1 text-xs text-[#BEB4D6]">
                 {dbStatus ? dbStatus.connectionNote : 'Checking active database tables...'}
@@ -1423,7 +1540,7 @@ export function SettingsModule({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#A855F7] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#9333EA] disabled:opacity-60"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
-                <span>Create / Verify All 18 Tables</span>
+                <span>Create / Verify All 21 Tables</span>
               </button>
               {dbStatus?.postgresSchemaSql && (
                 <button

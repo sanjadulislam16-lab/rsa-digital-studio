@@ -17,6 +17,9 @@ export const MIGRATION_TABLE_ORDER = [
   'team_payouts',
   'website_settings',
   'audit_logs',
+  'visitor_logs',
+  'employee_visit_logs',
+  'media_assets',
 ] as const;
 
 export const SERIAL_ID_TABLES = [
@@ -37,6 +40,9 @@ export const SERIAL_ID_TABLES = [
   'team_earnings',
   'team_payouts',
   'audit_logs',
+  'visitor_logs',
+  'employee_visit_logs',
+  'media_assets',
 ] as const;
 
 export interface NormalizedPostgresUrlResult {

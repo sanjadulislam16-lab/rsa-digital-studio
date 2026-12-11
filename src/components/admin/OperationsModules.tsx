@@ -703,6 +703,7 @@ export function ClientsModule({
 }) {
   const [search, setSearch] = React.useState('');
   const [showAdd, setShowAdd] = React.useState(false);
+  const [editingClient, setEditingClient] = React.useState<ClientRecord | null>(null);
   const [selectedClient, setSelectedClient] = React.useState<ClientRecord | null>(null);
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
@@ -718,9 +719,35 @@ export function ClientsModule({
       !q ||
       c.name.toLowerCase().includes(q) ||
       c.email.toLowerCase().includes(q) ||
-      c.companyName.toLowerCase().includes(q)
+      c.companyName.toLowerCase().includes(q) ||
+      (c.phone || '').toLowerCase().includes(q) ||
+      (c.whatsapp || '').toLowerCase().includes(q)
     );
   });
+
+  function openNewClientModal() {
+    setEditingClient(null);
+    setName('');
+    setEmail('');
+    setPhone('');
+    setWhatsapp('');
+    setCompanyName('');
+    setNotes('');
+    setClientError('');
+    setShowAdd(true);
+  }
+
+  function openEditClientModal(c: ClientRecord) {
+    setEditingClient(c);
+    setName(c.name);
+    setEmail(c.email);
+    setPhone(c.phone || '');
+    setWhatsapp(c.whatsapp || '');
+    setCompanyName(c.companyName || '');
+    setNotes(c.notes || '');
+    setClientError('');
+    setShowAdd(true);
+  }
 
   async function handleAddClient(e: React.FormEvent) {
     e.preventDefault();
@@ -735,19 +762,26 @@ export function ClientsModule({
       setClientError('Enter a valid email address.');
       return;
     }
-    const res = await apiFetch('/api/admin/clients', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: trimmedName,
-        email: trimmedEmail,
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim(),
-        companyName: companyName.trim(),
-        notes: notes.trim(),
-      }),
-    });
+    const payload = {
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: phone.trim(),
+      whatsapp: whatsapp.trim(),
+      companyName: companyName.trim(),
+      notes: notes.trim(),
+    };
+    const res = editingClient
+      ? await apiFetch(`/api/admin/clients/${editingClient.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        })
+      : await apiFetch('/api/admin/clients', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
     if (res.ok) {
       setShowAdd(false);
+      setEditingClient(null);
       setName('');
       setEmail('');
       setPhone('');
@@ -758,6 +792,17 @@ export function ClientsModule({
     } else {
       const data = await res.json().catch(() => ({}));
       setClientError(data.error || 'Could not save client.');
+    }
+  }
+
+  async function handleDeleteClient(id: number) {
+    setClientError('');
+    const res = await apiFetch(`/api/admin/clients/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await onReload();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setClientError(data.error || 'Could not delete client.');
     }
   }
 
@@ -776,13 +821,19 @@ export function ClientsModule({
         </div>
         <button
           type="button"
-          onClick={() => setShowAdd(true)}
+          onClick={openNewClientModal}
           className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
         >
           <Plus className="h-4 w-4" />
           <span>Add Client</span>
         </button>
       </div>
+
+      {clientError && !showAdd && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+          {clientError}
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
         <table className="w-full text-left text-sm">
@@ -821,13 +872,31 @@ export function ClientsModule({
                   {formatMoney(c.outstandingBalance || 0, currency)}
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedClient(c)}
-                    className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#A855F7]"
-                  >
-                    History
-                  </button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedClient(c)}
+                      className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#A855F7]"
+                    >
+                      History
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${c.name}`}
+                      onClick={() => openEditClientModal(c)}
+                      className="rounded-md border border-white/10 p-1.5 text-[#BEB4D6] hover:text-white"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${c.name}`}
+                      onClick={() => handleDeleteClient(c.id)}
+                      className="rounded-md border border-white/10 p-1.5 text-red-400 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -846,7 +915,9 @@ export function ClientsModule({
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="font-display text-lg font-semibold text-white">Add Client Record</h3>
+              <h3 className="font-display text-lg font-semibold text-white">
+                {editingClient ? 'Edit Client Record' : 'Add Client Record'}
+              </h3>
               <button type="button" onClick={() => setShowAdd(false)} className="text-[#BEB4D6]">
                 <X className="h-4 w-4" />
               </button>
@@ -924,6 +995,12 @@ export function TeamManagementModule({
   const [editing, setEditing] = React.useState<TeamMember | null>(null);
   const [name, setName] = React.useState('');
   const [designation, setDesignation] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const [phone, setPhone] = React.useState('');
+  const [whatsapp, setWhatsapp] = React.useState('');
+  const [department, setDepartment] = React.useState('');
+  const [joiningDate, setJoiningDate] = React.useState('');
+  const [notes, setNotes] = React.useState('');
   const [bio, setBio] = React.useState('');
   const [profileImage, setProfileImage] = React.useState('');
   const [skillsText, setSkillsText] = React.useState('');
@@ -935,6 +1012,12 @@ export function TeamManagementModule({
     setEditing(null);
     setName('');
     setDesignation('');
+    setEmail('');
+    setPhone('');
+    setWhatsapp('');
+    setDepartment('');
+    setJoiningDate('');
+    setNotes('');
     setBio('');
     setProfileImage('');
     setSkillsText('');
@@ -946,6 +1029,12 @@ export function TeamManagementModule({
     setEditing(m);
     setName(m.name);
     setDesignation(m.designation);
+    setEmail(m.email || '');
+    setPhone(m.phone || '');
+    setWhatsapp(m.whatsapp || '');
+    setDepartment(m.department || '');
+    setJoiningDate(m.joiningDate || '');
+    setNotes(m.notes || '');
     setBio(m.bio);
     setProfileImage(m.profileImage || '');
     setSkillsText(m.skills.join(', '));
@@ -958,6 +1047,7 @@ export function TeamManagementModule({
     setMemberError('');
     const trimmedName = name.trim();
     const trimmedDesignation = designation.trim();
+    const trimmedEmail = email.trim();
     if (trimmedName.length < 2) {
       setMemberError('Name must be at least 2 characters.');
       return;
@@ -966,9 +1056,19 @@ export function TeamManagementModule({
       setMemberError('Designation must be at least 2 characters.');
       return;
     }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setMemberError('Enter a valid Gmail / email address or leave blank.');
+      return;
+    }
     const payload = {
       name: trimmedName,
       designation: trimmedDesignation,
+      email: trimmedEmail,
+      phone: phone.trim(),
+      whatsapp: whatsapp.trim(),
+      department: department.trim(),
+      joiningDate: joiningDate.trim(),
+      notes: notes.trim(),
       bio: bio.trim(),
       profileImage: profileImage.trim(),
       skills: skillsText
@@ -1042,7 +1142,7 @@ export function TeamManagementModule({
         {teamMembers.length === 0 ? (
           <div className="mt-4 rounded-xl border border-white/10 bg-[#190D30] p-8 text-center">
             <p className="text-sm text-[#BEB4D6]">
-              No employees or team members added yet. Add your team members to display them on the website and assign orders or revenue shares.
+              No employees or team members added yet. Add your team members with their Gmail, phone number, and role to save in the database and assign orders or revenue shares.
             </p>
           </div>
         ) : (
@@ -1051,12 +1151,33 @@ export function TeamManagementModule({
               <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#190D30] p-5">
                 <div className="min-w-0">
                   <p className="font-display text-base font-semibold text-white">{m.name}</p>
-                  <p className="text-xs text-[#A855F7]">{m.designation}</p>
+                  <p className="text-xs text-[#A855F7]">
+                    {m.designation} {m.department ? `· ${m.department}` : ''}
+                  </p>
+                  {(m.email || m.phone || m.whatsapp) && (
+                    <div className="mt-2 space-y-0.5 text-xs text-white/90">
+                      {m.email && <p>Gmail: {m.email}</p>}
+                      {(m.phone || m.whatsapp) && (
+                        <p className="font-mono tabular-nums">
+                          {m.phone ? `Phone: ${m.phone}` : ''}
+                          {m.phone && m.whatsapp ? ' · ' : ''}
+                          {m.whatsapp ? `WhatsApp: ${m.whatsapp}` : ''}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {m.bio && (
                     <p className="mt-2 text-xs leading-relaxed text-[#BEB4D6]">{m.bio}</p>
                   )}
                   {m.skills.length > 0 && (
                     <p className="mt-2 text-xs text-white/80">{m.skills.join(' · ')}</p>
+                  )}
+                  {(m.joiningDate || m.notes) && (
+                    <p className="mt-1.5 text-[11px] text-[#BEB4D6]">
+                      {m.joiningDate ? `Joined: ${m.joiningDate}` : ''}
+                      {m.joiningDate && m.notes ? ' · ' : ''}
+                      {m.notes || ''}
+                    </p>
                   )}
                 </div>
                 {canEditTeam && (
@@ -1129,7 +1250,7 @@ export function TeamManagementModule({
 
       {showMemberModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 {editing ? 'Edit Team Member' : 'Add Employee / Team Member'}
@@ -1151,11 +1272,23 @@ export function TeamManagementModule({
                   {memberError}
                 </div>
               )}
-              <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Gmail / Email (Admin Only)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone Number (Admin Only)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="text" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Department" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} aria-label="Joining Date" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              </div>
+              <textarea rows={2} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated, optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <input type="text" value={profileImage} onChange={(e) => setProfileImage(e.target.value)} placeholder="Profile Image URL (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Internal Admin Notes (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

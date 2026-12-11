@@ -114,6 +114,243 @@ function sanitizeSafeUrl(url: string | undefined): string {
   return '';
 }
 
+function getClientIp(req: express.Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd)
+    ? fwd[0]
+    : typeof fwd === 'string'
+    ? fwd.split(',')[0]
+    : req.ip || '';
+  return String(raw || '').trim().slice(0, 80);
+}
+
+function parseDeviceSummary(userAgentRaw: string | undefined): {
+  deviceType: string;
+  browserInfo: string;
+  userAgent: string;
+} {
+  const ua = String(userAgentRaw || '').trim().slice(0, 400);
+  const lower = ua.toLowerCase();
+  const deviceType = /ipad|tablet/i.test(ua)
+    ? 'Tablet'
+    : /mobi|android|iphone/i.test(ua)
+    ? 'Mobile'
+    : 'Desktop';
+  let browserInfo = 'Browser';
+  if (lower.includes('edg/')) browserInfo = 'Edge';
+  else if (lower.includes('chrome/') && !lower.includes('edg/')) browserInfo = 'Chrome';
+  else if (lower.includes('firefox/')) browserInfo = 'Firefox';
+  else if (lower.includes('safari/') && !lower.includes('chrome/')) browserInfo = 'Safari';
+  else if (lower.includes('curl')) browserInfo = 'CLI / Bot';
+  return { deviceType, browserInfo, userAgent: ua };
+}
+
+async function upsertVisitorLog(params: {
+  sessionKey?: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  companyName?: string;
+  visitorType?: string;
+  sourcePage?: string;
+  referrer?: string;
+  notes?: string;
+  req: express.Request;
+}): Promise<number> {
+  const now = new Date().toISOString();
+  const sessionKey = String(params.sessionKey || '').trim().slice(0, 120);
+  const fullName = String(params.fullName || '').trim().slice(0, 140);
+  const email = String(params.email || '').trim().toLowerCase().slice(0, 160);
+  const phone = String(params.phone || '').trim().slice(0, 60);
+  const companyName = String(params.companyName || '').trim().slice(0, 140);
+  const visitorType = String(params.visitorType || 'Website Visitor').trim().slice(0, 60);
+  const sourcePage = String(params.sourcePage || '/').trim().slice(0, 200);
+  const referrer = String(params.referrer || '').trim().slice(0, 400);
+  const notes = String(params.notes || '').trim().slice(0, 1500);
+  const ipAddress = getClientIp(params.req);
+  const { deviceType, browserInfo, userAgent } = parseDeviceSummary(
+    String(params.req.headers['user-agent'] || '')
+  );
+
+  let existing: any = undefined;
+  if (sessionKey) {
+    existing = await db.get<any>(
+      'SELECT * FROM visitor_logs WHERE session_key = ? ORDER BY id DESC LIMIT 1',
+      [sessionKey]
+    );
+  }
+  if (!existing && email) {
+    existing = await db.get<any>(
+      'SELECT * FROM visitor_logs WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1',
+      [email]
+    );
+  }
+  if (!existing && phone) {
+    existing = await db.get<any>(
+      'SELECT * FROM visitor_logs WHERE phone = ? ORDER BY id DESC LIMIT 1',
+      [phone]
+    );
+  }
+
+  if (existing) {
+    const nextType =
+      visitorType && visitorType !== 'Website Visitor'
+        ? visitorType
+        : existing.visitor_type || 'Website Visitor';
+    const combinedNotes =
+      notes && !String(existing.notes || '').includes(notes)
+        ? [existing.notes, notes].filter(Boolean).join(' | ').slice(0, 1500)
+        : existing.notes || '';
+    await db.run(
+      `UPDATE visitor_logs SET
+        session_key = COALESCE(NULLIF(?, ''), session_key),
+        full_name = COALESCE(NULLIF(?, ''), full_name),
+        email = COALESCE(NULLIF(?, ''), email),
+        phone = COALESCE(NULLIF(?, ''), phone),
+        company_name = COALESCE(NULLIF(?, ''), company_name),
+        visitor_type = ?,
+        source_page = COALESCE(NULLIF(?, ''), source_page),
+        referrer = COALESCE(NULLIF(?, ''), referrer),
+        ip_address = COALESCE(NULLIF(?, ''), ip_address),
+        device_type = COALESCE(NULLIF(?, ''), device_type),
+        browser_info = COALESCE(NULLIF(?, ''), browser_info),
+        user_agent = COALESCE(NULLIF(?, ''), user_agent),
+        visit_count = visit_count + 1,
+        notes = ?,
+        last_visited_at = ?
+       WHERE id = ?`,
+      [
+        sessionKey,
+        fullName,
+        email,
+        phone,
+        companyName,
+        nextType,
+        sourcePage,
+        referrer,
+        ipAddress,
+        deviceType,
+        browserInfo,
+        userAgent,
+        combinedNotes,
+        now,
+        Number(existing.id),
+      ]
+    );
+    return Number(existing.id);
+  }
+
+  return await db.insert(
+    `INSERT INTO visitor_logs (
+      session_key, full_name, email, phone, company_name, visitor_type,
+      source_page, referrer, ip_address, device_type, browser_info, user_agent,
+      visit_count, notes, first_visited_at, last_visited_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    [
+      sessionKey,
+      fullName,
+      email,
+      phone,
+      companyName,
+      visitorType,
+      sourcePage,
+      referrer,
+      ipAddress,
+      deviceType,
+      browserInfo,
+      userAgent,
+      notes,
+      now,
+      now,
+    ]
+  );
+}
+
+async function recordEmployeeVisit(params: {
+  userId?: number | null;
+  teamMemberId?: number | null;
+  employeeName: string;
+  email?: string;
+  phone?: string;
+  role?: string;
+  visitSource?: string;
+  visitedSection?: string;
+  notes?: string;
+  req: express.Request;
+  dedupeMinutes?: number;
+}): Promise<number> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  let resolvedPhone = String(params.phone || '').trim();
+  let resolvedEmail = String(params.email || '').trim().toLowerCase();
+  const teamMemberId = params.teamMemberId ?? null;
+
+  if (teamMemberId && (!resolvedPhone || !resolvedEmail)) {
+    const member = await db.get<{ email?: string; phone?: string; whatsapp?: string }>(
+      'SELECT email, phone, whatsapp FROM team_members WHERE id = ?',
+      [teamMemberId]
+    );
+    if (member) {
+      if (!resolvedEmail && member.email) resolvedEmail = member.email.trim().toLowerCase();
+      if (!resolvedPhone) resolvedPhone = (member.phone || member.whatsapp || '').trim();
+    }
+  }
+  if (params.userId && !resolvedPhone) {
+    const uRow = await db.get<{ phone?: string }>('SELECT phone FROM users WHERE id = ?', [
+      params.userId,
+    ]);
+    if (uRow?.phone) resolvedPhone = uRow.phone.trim();
+  }
+
+  const visitSource = String(params.visitSource || 'Admin Portal').trim();
+  const visitedSection = String(params.visitedSection || 'overview').trim();
+  const ipAddress = getClientIp(params.req);
+  const { deviceType, browserInfo } = parseDeviceSummary(
+    String(params.req.headers['user-agent'] || '')
+  );
+  const deviceInfo = `${deviceType} · ${browserInfo}`;
+
+  if (params.dedupeMinutes && params.userId) {
+    const recent = await db.get<{ id: number; visited_at: string }>(
+      `SELECT id, visited_at FROM employee_visit_logs
+       WHERE user_id = ? AND visit_source = ? AND visited_section = ?
+       ORDER BY id DESC LIMIT 1`,
+      [params.userId, visitSource, visitedSection]
+    );
+    if (recent?.visited_at) {
+      const diffMs = now.getTime() - new Date(recent.visited_at).getTime();
+      if (Number.isFinite(diffMs) && diffMs < params.dedupeMinutes * 60_000) {
+        await db.run(
+          'UPDATE employee_visit_logs SET visited_at = ?, ip_address = ?, device_info = ?, phone = COALESCE(NULLIF(?, \'\'), phone) WHERE id = ?',
+          [nowIso, ipAddress, deviceInfo, resolvedPhone, Number(recent.id)]
+        );
+        return Number(recent.id);
+      }
+    }
+  }
+
+  return await db.insert(
+    `INSERT INTO employee_visit_logs (
+      user_id, team_member_id, employee_name, email, phone, role,
+      visit_source, visited_section, ip_address, device_info, notes, visited_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      params.userId ?? null,
+      teamMemberId,
+      params.employeeName.trim(),
+      resolvedEmail,
+      resolvedPhone,
+      String(params.role || '').trim(),
+      visitSource,
+      visitedSection,
+      ipAddress,
+      deviceInfo,
+      String(params.notes || '').trim(),
+      nowIso,
+    ]
+  );
+}
+
 // ============================================================================
 // PUBLIC ROUTES (Strict isolation: NEVER return internal orders, finances, etc.)
 // ============================================================================
@@ -261,6 +498,21 @@ app.post('/api/public/inquiries', async (req, res) => {
       }
     });
 
+    try {
+      await upsertVisitorLog({
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.whatsapp,
+        companyName: data.companyName,
+        visitorType: 'Inquiry Lead',
+        sourcePage: '/#contact',
+        notes: `Service: ${data.requiredService} (${inquiryCode})`,
+        req,
+      });
+    } catch (trackErr) {
+      console.error('Visitor capture for inquiry failed:', trackErr);
+    }
+
     res.status(201).json({
       success: true,
       inquiryCode,
@@ -275,6 +527,8 @@ app.post('/api/public/inquiries', async (req, res) => {
 
 const publicTestimonialSchema = z.object({
   clientName: z.string().trim().min(2).max(100),
+  clientEmail: z.string().trim().email().max(160).optional().or(z.literal('')).default(''),
+  clientPhone: z.string().trim().max(40).optional().default(''),
   company: z.string().trim().max(120).optional().default(''),
   role: z.string().trim().max(100).optional().default(''),
   feedback: z.string().trim().min(5).max(1200),
@@ -295,10 +549,25 @@ app.post('/api/public/testimonials', async (req, res) => {
   const d = parsed.data;
   try {
     await db.insert(
-      `INSERT INTO testimonials (client_name, company, role, feedback, project_category, profile_image, is_approved)
-       VALUES (?, ?, ?, ?, ?, '', 0)`,
-      [d.clientName, d.company, d.role, d.feedback, d.projectCategory]
+      `INSERT INTO testimonials (client_name, client_email, client_phone, company, role, feedback, project_category, profile_image, is_approved)
+       VALUES (?, ?, ?, ?, ?, ?, ?, '', 0)`,
+      [d.clientName, d.clientEmail, d.clientPhone, d.company, d.role, d.feedback, d.projectCategory]
     );
+
+    try {
+      await upsertVisitorLog({
+        fullName: d.clientName,
+        email: d.clientEmail,
+        phone: d.clientPhone,
+        companyName: d.company,
+        visitorType: 'Feedback Submitter',
+        sourcePage: '/#testimonials',
+        notes: `Submitted feedback for ${d.projectCategory}`,
+        req,
+      });
+    } catch (trackErr) {
+      console.error('Visitor capture for testimonial failed:', trackErr);
+    }
 
     res.status(201).json({
       success: true,
@@ -307,6 +576,80 @@ app.post('/api/public/testimonials', async (req, res) => {
   } catch (err) {
     console.error('Failed to submit testimonial:', err);
     res.status(500).json({ error: 'মতামত সংরক্ষণ করতে সমস্যা হয়েছে। পরে আবার চেষ্টা করুন।' });
+  }
+});
+
+const trackVisitSchema = z.object({
+  sessionKey: z.string().trim().max(120).optional().default(''),
+  sourcePage: z.string().trim().max(200).optional().default('/'),
+  referrer: z.string().trim().max(400).optional().default(''),
+});
+
+app.post('/api/public/track-visit', async (req, res) => {
+  const ip = getClientIp(req) || 'unknown';
+  if (!checkRateLimit(`visit:${ip}`, 60, 60_000)) {
+    res.status(204).end();
+    return;
+  }
+  const parsed = trackVisitSchema.safeParse(req.body || {});
+  const d = parsed.success ? parsed.data : { sessionKey: '', sourcePage: '/', referrer: '' };
+  try {
+    const id = await upsertVisitorLog({
+      sessionKey: d.sessionKey,
+      visitorType: 'Website Visitor',
+      sourcePage: d.sourcePage || '/',
+      referrer: d.referrer || '',
+      req,
+    });
+    res.status(201).json({ ok: true, id });
+  } catch (err) {
+    console.error('Track visit failed:', err);
+    res.status(500).json({ error: 'Failed to log visit.' });
+  }
+});
+
+const visitorCheckinSchema = z.object({
+  sessionKey: z.string().trim().max(120).optional().default(''),
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160).optional().or(z.literal('')).default(''),
+  phone: z.string().trim().min(5).max(40),
+  companyName: z.string().trim().max(120).optional().default(''),
+  notes: z.string().trim().max(1000).optional().default(''),
+  sourcePage: z.string().trim().max(200).optional().default('/#contact'),
+});
+
+app.post('/api/public/visitor-checkin', async (req, res) => {
+  const ip = getClientIp(req) || 'unknown';
+  if (!checkRateLimit(`checkin:${ip}`, 20, 60_000)) {
+    res.status(429).json({ error: 'অতিরিক্ত অনুরোধ পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    return;
+  }
+  const parsed = visitorCheckinSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'অনুগ্রহ করে আপনার নাম ও সঠিক ফোন/হোয়াটসঅ্যাপ নম্বর দিন।' });
+    return;
+  }
+  const d = parsed.data;
+  try {
+    const id = await upsertVisitorLog({
+      sessionKey: d.sessionKey,
+      fullName: d.fullName,
+      email: d.email,
+      phone: d.phone,
+      companyName: d.companyName,
+      visitorType: 'Callback Request',
+      sourcePage: d.sourcePage,
+      notes: d.notes || 'Quick visitor callback check-in',
+      req,
+    });
+    res.status(201).json({
+      success: true,
+      id,
+      message: 'ধন্যবাদ! আপনার নাম্বার ও তথ্য সংরক্ষিত হয়েছে। আমাদের টিম দ্রুত যোগাযোগ করবে।',
+    });
+  } catch (err) {
+    console.error('Visitor check-in failed:', err);
+    res.status(500).json({ error: 'তথ্য সংরক্ষণ করা সম্ভব হয়নি।' });
   }
 });
 
@@ -329,6 +672,7 @@ app.get('/api/auth/status', async (_req, res) => {
 const setupAdminSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(160),
+  phone: z.string().trim().max(40).optional().default(''),
   password: z.string().min(8).max(128),
 });
 
@@ -345,19 +689,20 @@ app.post('/api/auth/setup-admin', async (req, res) => {
       return;
     }
 
-    const { name, email, password } = parsed.data;
+    const { name, email, phone, password } = parsed.data;
     const passwordHash = hashPassword(password);
 
     const userId = await db.insert(
-      `INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
-       VALUES (?, ?, ?, 'Super Admin', NULL, 1)`,
-      [name, email.toLowerCase(), passwordHash]
+      `INSERT INTO users (name, email, phone, password_hash, role, team_member_id, is_active)
+       VALUES (?, ?, ?, ?, 'Super Admin', NULL, 1)`,
+      [name, email.toLowerCase(), phone, passwordHash]
     );
 
     const user = {
       id: userId,
       name,
       email: email.toLowerCase(),
+      phone,
       role: 'Super Admin' as UserRole,
       teamMemberId: null,
       isActive: true,
@@ -371,6 +716,22 @@ app.post('/api/auth/setup-admin', async (req, res) => {
       entityType: 'user',
       entityId: userId,
     });
+    try {
+      await recordEmployeeVisit({
+        userId: user.id,
+        teamMemberId: null,
+        employeeName: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        visitSource: 'Login',
+        visitedSection: 'overview',
+        notes: 'Initial Super Admin workspace setup',
+        req,
+      });
+    } catch (visitErr) {
+      console.error('Employee visit log failed on setup-admin:', visitErr);
+    }
     const token = createSessionToken(user);
     res.status(201).json({ token, user });
   } catch (err) {
@@ -405,19 +766,20 @@ app.post('/api/auth/login', async (req, res) => {
     const envPass = process.env.ADMIN_PASSCODE?.trim();
     if (envPass && envPass.length > 0 && password === envPass) {
       let existing = await db.get<any>(
-        'SELECT id, name, email, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE email = ?',
+        'SELECT id, name, email, phone, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE email = ?',
         [email]
       );
 
       if (!existing && (await getAdminUserCount()) === 0) {
         const insertedId = await db.insert(
-          "INSERT INTO users (name, email, password_hash, role, team_member_id, is_active) VALUES (?, ?, ?, 'Super Admin', NULL, 1)",
+          "INSERT INTO users (name, email, phone, password_hash, role, team_member_id, is_active) VALUES (?, ?, '', ?, 'Super Admin', NULL, 1)",
           ['Studio Administrator', email, hashPassword(envPass)]
         );
         existing = {
           id: insertedId,
           name: 'Studio Administrator',
           email,
+          phone: '',
           role: 'Super Admin',
           teamMemberId: null,
           isActive: 1,
@@ -429,6 +791,7 @@ app.post('/api/auth/login', async (req, res) => {
           id: Number(existing.id),
           name: existing.name,
           email: existing.email,
+          phone: existing.phone || '',
           role: existing.role as UserRole,
           teamMemberId: existing.teamMemberId === null ? null : Number(existing.teamMemberId),
           isActive: true,
@@ -442,13 +805,28 @@ app.post('/api/auth/login', async (req, res) => {
           entityType: 'session',
           entityId: user.id,
         });
+        try {
+          await recordEmployeeVisit({
+            userId: user.id,
+            teamMemberId: user.teamMemberId,
+            employeeName: user.name,
+            email: user.email,
+            phone: user.phone,
+            role: user.role,
+            visitSource: 'Login',
+            visitedSection: 'overview',
+            req,
+          });
+        } catch (visitErr) {
+          console.error('Employee visit log failed on login:', visitErr);
+        }
         res.json({ token: createSessionToken(user), user });
         return;
       }
     }
 
     const row = await db.get<any>(
-      'SELECT id, name, email, password_hash, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE email = ?',
+      'SELECT id, name, email, phone, password_hash, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE email = ?',
       [email]
     );
 
@@ -461,6 +839,7 @@ app.post('/api/auth/login', async (req, res) => {
       id: Number(row.id),
       name: row.name,
       email: row.email,
+      phone: row.phone || '',
       role: row.role as UserRole,
       teamMemberId: row.teamMemberId === null ? null : Number(row.teamMemberId),
       isActive: Boolean(row.isActive),
@@ -475,6 +854,21 @@ app.post('/api/auth/login', async (req, res) => {
       entityType: 'session',
       entityId: user.id,
     });
+    try {
+      await recordEmployeeVisit({
+        userId: user.id,
+        teamMemberId: user.teamMemberId,
+        employeeName: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        visitSource: 'Login',
+        visitedSection: 'overview',
+        req,
+      });
+    } catch (visitErr) {
+      console.error('Employee visit log failed on login:', visitErr);
+    }
 
     res.json({ token: createSessionToken(user), user });
   } catch (err) {
@@ -501,13 +895,19 @@ app.get('/api/admin/bootstrap', requireAuth, async (req: AuthenticatedRequest, r
     const settings = await getSafeSiteSettings();
     const teamMembers = (
       await db.all<any>(
-        'SELECT id, name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active FROM team_members ORDER BY display_order ASC'
+        'SELECT id, name, designation, bio, email, phone, whatsapp, department, joining_date, notes, profile_image, skills_json, social_links_json, display_order, is_active FROM team_members ORDER BY display_order ASC'
       )
     ).map((r) => ({
       id: Number(r.id),
       name: r.name,
       designation: r.designation,
       bio: r.bio,
+      email: r.email || '',
+      phone: r.phone || '',
+      whatsapp: r.whatsapp || '',
+      department: r.department || '',
+      joiningDate: r.joining_date || '',
+      notes: r.notes || '',
       profileImage: r.profile_image,
       skills: JSON.parse(r.skills_json || '[]'),
       socialLinks: JSON.parse(r.social_links_json || '{}'),
@@ -730,6 +1130,8 @@ app.get('/api/admin/bootstrap', requireAuth, async (req: AuthenticatedRequest, r
       ? (await db.all<any>('SELECT * FROM testimonials ORDER BY id DESC')).map((r) => ({
           id: Number(r.id),
           clientName: r.client_name,
+          clientEmail: r.client_email || '',
+          clientPhone: r.client_phone || '',
           company: r.company,
           role: r.role,
           feedback: r.feedback,
@@ -873,11 +1275,12 @@ app.get('/api/admin/bootstrap', requireAuth, async (req: AuthenticatedRequest, r
     const users = isSuperAdmin
       ? (
           await db.all<any>(
-            'SELECT id, name, email, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users ORDER BY id ASC'
+            'SELECT id, name, email, phone, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users ORDER BY id ASC'
           )
         ).map((u) => ({
           ...u,
           id: Number(u.id),
+          phone: u.phone || '',
           teamMemberId: u.teamMemberId === null ? null : Number(u.teamMemberId),
           isActive: Boolean(u.isActive),
         }))
@@ -894,6 +1297,66 @@ app.get('/api/admin/bootstrap', requireAuth, async (req: AuthenticatedRequest, r
           entityId: l.entity_id,
           details: JSON.parse(l.details_json || '{}'),
           createdAt: l.created_at,
+        }))
+      : [];
+
+    const visitorLogs = canViewOperations
+      ? (await db.all<any>('SELECT * FROM visitor_logs ORDER BY last_visited_at DESC, id DESC LIMIT 300')).map((v) => ({
+          id: Number(v.id),
+          sessionKey: v.session_key || '',
+          fullName: v.full_name || '',
+          email: v.email || '',
+          phone: v.phone || '',
+          companyName: v.company_name || '',
+          visitorType: v.visitor_type || 'Website Visitor',
+          sourcePage: v.source_page || '/',
+          referrer: v.referrer || '',
+          ipAddress: v.ip_address || '',
+          deviceType: v.device_type || '',
+          browserInfo: v.browser_info || '',
+          userAgent: v.user_agent || '',
+          visitCount: Number(v.visit_count || 1),
+          notes: v.notes || '',
+          firstVisitedAt: v.first_visited_at,
+          lastVisitedAt: v.last_visited_at,
+        }))
+      : [];
+
+    const employeeVisitLogs = (
+      canViewOperations
+        ? await db.all<any>('SELECT * FROM employee_visit_logs ORDER BY visited_at DESC, id DESC LIMIT 300')
+        : await db.all<any>(
+            'SELECT * FROM employee_visit_logs WHERE user_id = ? OR LOWER(email) = ? ORDER BY visited_at DESC, id DESC LIMIT 100',
+            [user.id, user.email.toLowerCase()]
+          )
+    ).map((ev) => ({
+      id: Number(ev.id),
+      userId: ev.user_id === null ? null : Number(ev.user_id),
+      teamMemberId: ev.team_member_id === null ? null : Number(ev.team_member_id),
+      employeeName: ev.employee_name,
+      email: ev.email || '',
+      phone: ev.phone || '',
+      role: ev.role || '',
+      visitSource: ev.visit_source || 'Admin Portal',
+      visitedSection: ev.visited_section || 'overview',
+      ipAddress: ev.ip_address || '',
+      deviceInfo: ev.device_info || '',
+      notes: ev.notes || '',
+      visitedAt: ev.visited_at,
+    }));
+
+    const mediaAssets = canViewOperations
+      ? (await db.all<any>('SELECT * FROM media_assets ORDER BY id DESC LIMIT 200')).map((m) => ({
+          id: Number(m.id),
+          fileName: m.file_name,
+          originalName: m.original_name || '',
+          mediaKind: m.media_kind || 'image',
+          mimeType: m.mime_type || '',
+          fileSize: Number(m.file_size || 0),
+          url: m.url,
+          uploadedByUserId: m.uploaded_by_user_id === null ? null : Number(m.uploaded_by_user_id),
+          uploadedByEmail: m.uploaded_by_email || '',
+          createdAt: m.created_at,
         }))
       : [];
 
@@ -918,6 +1381,9 @@ app.get('/api/admin/bootstrap', requireAuth, async (req: AuthenticatedRequest, r
       financialSummary,
       users,
       auditLogs,
+      visitorLogs,
+      employeeVisitLogs,
+      mediaAssets,
     });
   } catch (err) {
     console.error('Admin bootstrap failed:', err);
@@ -1319,6 +1785,50 @@ app.patch(
     } catch (err) {
       console.error('Update client failed:', err);
       res.status(500).json({ error: 'Failed to update client.' });
+    }
+  }
+);
+
+app.delete(
+  '/api/admin/clients/:id',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req: AuthenticatedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid client ID.' });
+      return;
+    }
+    try {
+      const existing = await db.get<any>('SELECT id, name FROM clients WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Client not found.' });
+        return;
+      }
+      const orderCountRow = await db.get<{ cnt: number | string }>(
+        'SELECT COUNT(*) as cnt FROM orders WHERE client_id = ?',
+        [id]
+      );
+      if (Number(orderCountRow?.cnt ?? 0) > 0) {
+        res.status(400).json({
+          error: 'Cannot delete a client that already has orders. Delete or reassign their orders first.',
+        });
+        return;
+      }
+      await db.run('DELETE FROM clients WHERE id = ?', [id]);
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'DELETE_CLIENT',
+        entityType: 'client',
+        entityId: id,
+        details: { name: existing.name },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete client failed:', err);
+      res.status(500).json({ error: 'Failed to delete client.' });
     }
   }
 );
@@ -2176,6 +2686,30 @@ app.post(
     fs.writeFileSync(destPath, req.body);
 
     const url = `/uploads/${fileName}`;
+    let originalName = String(req.headers['x-file-name'] || fileName);
+    try {
+      originalName = decodeURIComponent(originalName);
+    } catch {
+      // keep raw
+    }
+    try {
+      await db.insert(
+        `INSERT INTO media_assets (file_name, original_name, media_kind, mime_type, file_size, url, uploaded_by_user_id, uploaded_by_email)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          fileName,
+          originalName.slice(0, 200),
+          spec.kind,
+          contentType || '',
+          req.body.length,
+          url,
+          req.authUser!.id,
+          req.authUser!.email,
+        ]
+      );
+    } catch (mediaErr) {
+      console.error('Failed to index media_assets row:', mediaErr);
+    }
     try {
       await writeAuditLog({
         actorUserId: req.authUser!.id,
@@ -2323,6 +2857,12 @@ const teamMemberSchema = z.object({
   name: z.string().trim().min(2).max(120),
   designation: z.string().trim().min(2).max(120),
   bio: z.string().trim().max(2000).optional().default(''),
+  email: z.string().trim().email().max(160).optional().or(z.literal('')).default(''),
+  phone: z.string().trim().max(40).optional().default(''),
+  whatsapp: z.string().trim().max(40).optional().default(''),
+  department: z.string().trim().max(100).optional().default(''),
+  joiningDate: z.string().trim().max(30).optional().default(''),
+  notes: z.string().trim().max(1500).optional().default(''),
   profileImage: z.string().trim().max(2000).optional().default(''),
   skills: z.array(z.string().trim().max(80)).optional().default([]),
   socialLinks: z.record(z.string(), z.string()).optional().default({}),
@@ -2335,7 +2875,7 @@ app.post(
   async (req: AuthenticatedRequest, res) => {
     const parsed = teamMemberSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Provide a valid name and designation (min 2 characters).' });
+      res.status(400).json({ error: 'Provide a valid name, designation, and email (if given).' });
       return;
     }
     const d = parsed.data;
@@ -2346,12 +2886,20 @@ app.post(
         );
         const nextOrder = Number(orderRow?.maxOrder ?? 0) + 1;
         const createdId = await tx.insert(
-          `INSERT INTO team_members (name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO team_members (
+            name, designation, bio, email, phone, whatsapp, department, joining_date, notes,
+            profile_image, skills_json, social_links_json, display_order, is_active
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           [
             d.name,
             d.designation,
             d.bio,
+            d.email.toLowerCase(),
+            d.phone,
+            d.whatsapp,
+            d.department,
+            d.joiningDate,
+            d.notes,
             sanitizeSafeUrl(d.profileImage),
             JSON.stringify(d.skills),
             JSON.stringify(d.socialLinks),
@@ -2372,7 +2920,7 @@ app.post(
             action: 'CREATE_TEAM_MEMBER',
             entityType: 'team_member',
             entityId: createdId,
-            details: { name: d.name, designation: d.designation },
+            details: { name: d.name, designation: d.designation, email: d.email, phone: d.phone },
           },
           tx
         );
@@ -2398,17 +2946,30 @@ app.put(
         res.status(404).json({ error: 'Team member not found.' });
         return;
       }
-      const b = req.body;
+      const parsed = teamMemberSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid team member update.' });
+        return;
+      }
+      const d = parsed.data;
       await db.run(
-        `UPDATE team_members SET name = ?, designation = ?, bio = ?, profile_image = ?, skills_json = ?, social_links_json = ?
+        `UPDATE team_members SET
+          name = ?, designation = ?, bio = ?, email = ?, phone = ?, whatsapp = ?,
+          department = ?, joining_date = ?, notes = ?, profile_image = ?, skills_json = ?, social_links_json = ?
          WHERE id = ?`,
         [
-          String(b.name ?? existing.name),
-          String(b.designation ?? existing.designation),
-          String(b.bio ?? existing.bio),
-          b.profileImage !== undefined ? sanitizeSafeUrl(b.profileImage) : existing.profile_image,
-          Array.isArray(b.skills) ? JSON.stringify(b.skills) : existing.skills_json,
-          b.socialLinks ? JSON.stringify(b.socialLinks) : existing.social_links_json,
+          d.name ?? existing.name,
+          d.designation ?? existing.designation,
+          d.bio ?? existing.bio,
+          d.email !== undefined ? d.email.toLowerCase() : existing.email || '',
+          d.phone !== undefined ? d.phone : existing.phone || '',
+          d.whatsapp !== undefined ? d.whatsapp : existing.whatsapp || '',
+          d.department !== undefined ? d.department : existing.department || '',
+          d.joiningDate !== undefined ? d.joiningDate : existing.joining_date || '',
+          d.notes !== undefined ? d.notes : existing.notes || '',
+          d.profileImage !== undefined ? sanitizeSafeUrl(d.profileImage) : existing.profile_image,
+          d.skills ? JSON.stringify(d.skills) : existing.skills_json,
+          d.socialLinks ? JSON.stringify(d.socialLinks) : existing.social_links_json,
           id,
         ]
       );
@@ -2665,11 +3226,216 @@ app.delete(
 );
 
 // ============================================================================
+// VISITOR & EMPLOYEE VISIT TRACKING ROUTES
+// ============================================================================
+app.post('/api/admin/employee-visits/ping', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const user = req.authUser!;
+  const visitedSection = String(req.body?.visitedSection || 'overview').trim().slice(0, 60);
+  try {
+    const id = await recordEmployeeVisit({
+      userId: user.id,
+      teamMemberId: user.teamMemberId,
+      employeeName: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      visitSource: 'Admin Portal',
+      visitedSection,
+      req,
+      dedupeMinutes: 5,
+    });
+    res.json({ ok: true, id });
+  } catch (err) {
+    console.error('Employee visit ping failed:', err);
+    res.status(500).json({ error: 'Failed to record employee visit.' });
+  }
+});
+
+const employeeVisitCreateSchema = z.object({
+  teamMemberId: z.number().int().positive().nullable().optional().default(null),
+  employeeName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160).optional().or(z.literal('')).default(''),
+  phone: z.string().trim().max(40).optional().default(''),
+  role: z.string().trim().max(80).optional().default('Team Member'),
+  visitSource: z.string().trim().max(60).optional().default('Manual Check-in'),
+  visitedSection: z.string().trim().max(80).optional().default('Office / Portal'),
+  notes: z.string().trim().max(1000).optional().default(''),
+});
+
+app.post('/api/admin/employee-visits', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const parsed = employeeVisitCreateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide a valid employee name and Gmail/phone details.' });
+    return;
+  }
+  const d = parsed.data;
+  const user = req.authUser!;
+  try {
+    const isAdminOps = user.role === 'Super Admin' || user.role === 'Admin / Manager';
+    const targetTeamMemberId = isAdminOps ? d.teamMemberId : user.teamMemberId;
+    const id = await recordEmployeeVisit({
+      userId: isAdminOps ? null : user.id,
+      teamMemberId: targetTeamMemberId,
+      employeeName: isAdminOps ? d.employeeName : user.name,
+      email: isAdminOps ? d.email : d.email || user.email,
+      phone: d.phone,
+      role: isAdminOps ? d.role : user.role,
+      visitSource: d.visitSource || 'Manual Check-in',
+      visitedSection: d.visitedSection || 'Office / Portal',
+      notes: d.notes,
+      req,
+    });
+    await writeAuditLog({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: 'RECORD_EMPLOYEE_VISIT',
+      entityType: 'employee_visit_log',
+      entityId: id,
+      details: { employeeName: d.employeeName, email: d.email, phone: d.phone },
+    });
+    res.status(201).json({ id });
+  } catch (err) {
+    console.error('Create employee visit failed:', err);
+    res.status(500).json({ error: 'Failed to save employee visit.' });
+  }
+});
+
+app.delete(
+  '/api/admin/employee-visits/:id',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req, res) => {
+    try {
+      await db.run('DELETE FROM employee_visit_logs WHERE id = ?', [Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete employee visit failed:', err);
+      res.status(500).json({ error: 'Failed to delete employee visit.' });
+    }
+  }
+);
+
+const adminVisitorSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160).optional().or(z.literal('')).default(''),
+  phone: z.string().trim().max(40).optional().default(''),
+  companyName: z.string().trim().max(120).optional().default(''),
+  visitorType: z.string().trim().max(60).optional().default('Manual Entry'),
+  sourcePage: z.string().trim().max(200).optional().default('/'),
+  notes: z.string().trim().max(1500).optional().default(''),
+});
+
+app.post(
+  '/api/admin/visitors',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req: AuthenticatedRequest, res) => {
+    const parsed = adminVisitorSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Provide a valid visitor name and contact info.' });
+      return;
+    }
+    const d = parsed.data;
+    try {
+      const now = new Date().toISOString();
+      const id = await db.insert(
+        `INSERT INTO visitor_logs (
+          session_key, full_name, email, phone, company_name, visitor_type,
+          source_page, referrer, ip_address, device_type, browser_info, user_agent,
+          visit_count, notes, first_visited_at, last_visited_at
+        ) VALUES ('', ?, ?, ?, ?, ?, ?, '', '', 'Admin Entry', 'Manual', '', 1, ?, ?, ?)`,
+        [
+          d.fullName,
+          d.email.toLowerCase(),
+          d.phone,
+          d.companyName,
+          d.visitorType || 'Manual Entry',
+          d.sourcePage || '/',
+          d.notes,
+          now,
+          now,
+        ]
+      );
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'CREATE_VISITOR_LOG',
+        entityType: 'visitor_log',
+        entityId: id,
+        details: { fullName: d.fullName, email: d.email, phone: d.phone },
+      });
+      res.status(201).json({ id });
+    } catch (err) {
+      console.error('Create visitor log failed:', err);
+      res.status(500).json({ error: 'Failed to save visitor record.' });
+    }
+  }
+);
+
+app.patch(
+  '/api/admin/visitors/:id',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req: AuthenticatedRequest, res) => {
+    const id = Number(req.params.id);
+    const parsed = adminVisitorSchema.partial().safeParse(req.body);
+    if (!parsed.success || !Number.isInteger(id)) {
+      res.status(400).json({ error: 'Invalid visitor update payload.' });
+      return;
+    }
+    try {
+      const existing = await db.get<any>('SELECT * FROM visitor_logs WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Visitor record not found.' });
+        return;
+      }
+      const d = parsed.data;
+      await db.run(
+        `UPDATE visitor_logs SET
+          full_name = ?, email = ?, phone = ?, company_name = ?, visitor_type = ?, notes = ?
+         WHERE id = ?`,
+        [
+          d.fullName ?? existing.full_name,
+          d.email !== undefined ? d.email.toLowerCase() : existing.email,
+          d.phone ?? existing.phone,
+          d.companyName ?? existing.company_name,
+          d.visitorType ?? existing.visitor_type,
+          d.notes ?? existing.notes,
+          id,
+        ]
+      );
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Update visitor log failed:', err);
+      res.status(500).json({ error: 'Failed to update visitor record.' });
+    }
+  }
+);
+
+app.delete(
+  '/api/admin/visitors/:id',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req, res) => {
+    try {
+      await db.run('DELETE FROM visitor_logs WHERE id = ?', [Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete visitor log failed:', err);
+      res.status(500).json({ error: 'Failed to delete visitor record.' });
+    }
+  }
+);
+
+// ============================================================================
 // USER ROLES & PERMISSIONS (Super Admin Only)
 // ============================================================================
 const createUserSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(160),
+  phone: z.string().trim().max(40).optional().default(''),
   password: z.string().min(8).max(128),
   role: z.enum(['Super Admin', 'Admin / Manager', 'Finance Manager', 'Team Member']),
   teamMemberId: z.number().int().positive().nullable().optional().default(null),
@@ -2688,9 +3454,9 @@ app.post(
     const d = parsed.data;
     try {
       const userId = await db.insert(
-        `INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
-         VALUES (?, ?, ?, ?, ?, 1)`,
-        [d.name, d.email.toLowerCase(), hashPassword(d.password), d.role, d.teamMemberId]
+        `INSERT INTO users (name, email, phone, password_hash, role, team_member_id, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, 1)`,
+        [d.name, d.email.toLowerCase(), d.phone, hashPassword(d.password), d.role, d.teamMemberId]
       );
       await writeAuditLog({
         actorUserId: req.authUser!.id,
@@ -2699,7 +3465,7 @@ app.post(
         action: 'CREATE_USER',
         entityType: 'user',
         entityId: userId,
-        details: { email: d.email, role: d.role },
+        details: { email: d.email, phone: d.phone, role: d.role },
       });
       res.status(201).json({ id: userId });
     } catch (err: any) {
@@ -2731,15 +3497,14 @@ app.patch(
       }
       const b = req.body;
       const nextRole = b.role ?? existing.role;
+      const nextPhone = b.phone !== undefined ? String(b.phone) : existing.phone || '';
       const nextActive = b.isActive !== undefined ? (b.isActive ? 1 : 0) : existing.is_active;
       const nextMember = b.teamMemberId !== undefined ? b.teamMemberId : existing.team_member_id;
 
-      await db.run('UPDATE users SET role = ?, is_active = ?, team_member_id = ? WHERE id = ?', [
-        nextRole,
-        nextActive,
-        nextMember,
-        id,
-      ]);
+      await db.run(
+        'UPDATE users SET role = ?, phone = ?, is_active = ?, team_member_id = ? WHERE id = ?',
+        [nextRole, nextPhone, nextActive, nextMember, id]
+      );
 
       await writeAuditLog({
         actorUserId: req.authUser!.id,
@@ -2748,7 +3513,7 @@ app.patch(
         action: 'UPDATE_USER_ROLE',
         entityType: 'user',
         entityId: id,
-        details: { role: nextRole, isActive: Boolean(nextActive) },
+        details: { role: nextRole, phone: nextPhone, isActive: Boolean(nextActive) },
       });
       res.json({ success: true });
     } catch (err) {

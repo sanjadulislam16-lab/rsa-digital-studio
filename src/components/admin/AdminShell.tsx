@@ -15,6 +15,7 @@ import {
   Receipt,
   Settings,
   ShieldCheck,
+  UserCheck,
   Users,
   UsersRound,
   X,
@@ -25,8 +26,10 @@ import type {
   ClientInquiry,
   ClientRecord,
   DistributionShare,
+  EmployeeVisitLogRecord,
   ExpenseRecord,
   IncomeTransaction,
+  MediaAssetRecord,
   MeetingRecord,
   OrderRecord,
   PortfolioProject,
@@ -38,6 +41,7 @@ import type {
   TeamPayoutRecord,
   Testimonial,
   UserRole,
+  VisitorLogRecord,
   WebsiteSettings,
 } from '../../types/studio';
 import type { CompanyFinancialSummary } from '../../lib/finance';
@@ -58,6 +62,7 @@ import {
   SettingsModule,
   UsersPermissionsModule,
 } from './CmsReportsAdminModules';
+import { VisitorsTrackingModule } from './VisitorsTrackingModule';
 
 export interface AdminBootstrapPayload {
   user: AuthUser;
@@ -80,6 +85,9 @@ export interface AdminBootstrapPayload {
   financialSummary: CompanyFinancialSummary | null;
   users: AuthUser[];
   auditLogs: AuditLogRecord[];
+  visitorLogs?: VisitorLogRecord[];
+  employeeVisitLogs?: EmployeeVisitLogRecord[];
+  mediaAssets?: MediaAssetRecord[];
 }
 
 interface NavItem {
@@ -145,6 +153,12 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     roles: ['Super Admin', 'Admin / Manager'],
   },
   {
+    id: 'visitors',
+    label: 'Visitors & Employee Visits',
+    icon: UserCheck,
+    roles: ['Super Admin', 'Admin / Manager', 'Finance Manager', 'Team Member'],
+  },
+  {
     id: 'portfolio',
     label: 'Portfolio Management',
     icon: Briefcase,
@@ -205,6 +219,13 @@ export function AdminShell({
 
   const currentNav = allowedNav.find((n) => n.id === activeSection) || allowedNav[0];
   const currency = data.settings.currencySymbol || '৳';
+
+  React.useEffect(() => {
+    void apiFetch('/api/admin/employee-visits/ping', {
+      method: 'POST',
+      body: JSON.stringify({ visitedSection: currentNav?.id || 'overview' }),
+    }).catch(() => {});
+  }, [currentNav?.id, apiFetch]);
 
   function selectSection(id: string) {
     setActiveSection(id);
@@ -426,6 +447,17 @@ export function AdminShell({
             />
           )}
 
+          {currentNav?.id === 'visitors' && (
+            <VisitorsTrackingModule
+              user={data.user}
+              teamMembers={data.teamMembers}
+              employeeVisitLogs={data.employeeVisitLogs || []}
+              visitorLogs={data.visitorLogs || []}
+              apiFetch={apiFetch}
+              onReload={onReload}
+            />
+          )}
+
           {currentNav?.id === 'portfolio' && (
             <PortfolioAdminModule
               portfolio={data.portfolio}
@@ -439,6 +471,7 @@ export function AdminShell({
               settings={data.settings}
               services={data.services}
               testimonials={data.testimonials}
+              mediaAssets={data.mediaAssets || []}
               apiFetch={apiFetch}
               onReload={onReload}
             />

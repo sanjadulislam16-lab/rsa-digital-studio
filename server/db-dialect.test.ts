@@ -96,7 +96,7 @@ test('getSafePostgresErrorHint highlights pooler username mismatch without leaki
 
 test('MIGRATION_TABLE_ORDER places parent tables strictly before dependent foreign-key children', () => {
   const idx = (table: string) => MIGRATION_TABLE_ORDER.indexOf(table as (typeof MIGRATION_TABLE_ORDER)[number]);
-  assert.equal(MIGRATION_TABLE_ORDER.length, 18);
+  assert.equal(MIGRATION_TABLE_ORDER.length, 21);
   assert.ok(idx('team_members') < idx('users'));
   assert.ok(idx('client_inquiries') < idx('meetings'));
   assert.ok(idx('clients') < idx('orders'));
@@ -108,5 +108,8 @@ test('MIGRATION_TABLE_ORDER places parent tables strictly before dependent forei
   assert.ok(idx('orders') < idx('team_earnings'));
   assert.ok(idx('team_members') < idx('team_payouts'));
   assert.ok(idx('users') < idx('audit_logs'));
+  assert.ok(idx('users') < idx('employee_visit_logs'));
+  assert.ok(idx('team_members') < idx('employee_visit_logs'));
+  assert.ok(idx('users') < idx('media_assets'));
   assert.equal(SERIAL_ID_TABLES.includes('website_settings' as never), false);
 });

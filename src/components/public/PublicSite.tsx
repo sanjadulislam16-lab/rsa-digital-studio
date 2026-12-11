@@ -106,6 +106,15 @@ export function PublicSite({
     message: string;
   } | null>(null);
 
+  // Quick Visitor Callback Form State
+  const [cbName, setCbName] = React.useState('');
+  const [cbEmail, setCbEmail] = React.useState('');
+  const [cbPhone, setCbPhone] = React.useState('');
+  const [cbNotes, setCbNotes] = React.useState('');
+  const [cbSending, setCbSending] = React.useState(false);
+  const [cbError, setCbError] = React.useState('');
+  const [cbSuccess, setCbSuccess] = React.useState('');
+
   React.useEffect(() => {
     if (!requiredService && services[0]?.title) {
       setRequiredService(services[0].title);
@@ -202,6 +211,55 @@ export function PublicSite({
       setInquiryError('অনুরোধ পাঠানোর সময় নেটওয়ার্ক সমস্যা হয়েছে।');
     } finally {
       setSubmittingInquiry(false);
+    }
+  }
+
+  async function handleQuickCallbackSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setCbError('');
+    setCbSuccess('');
+    if (cbName.trim().length < 2) {
+      setCbError('আপনার পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।');
+      return;
+    }
+    if (cbPhone.trim().length < 5) {
+      setCbError('সঠিক ফোন বা WhatsApp নম্বর দিন।');
+      return;
+    }
+    setCbSending(true);
+    try {
+      let sessionKey = '';
+      try {
+        sessionKey = window.sessionStorage.getItem('rsa_visitor_session') || '';
+      } catch {
+        sessionKey = '';
+      }
+      const res = await fetch('/api/public/visitor-checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionKey,
+          fullName: cbName.trim(),
+          email: cbEmail.trim(),
+          phone: cbPhone.trim(),
+          notes: cbNotes.trim() || 'Quick callback request from website',
+          sourcePage: '/#contact',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCbError(data.error || 'তথ্য পাঠানো সম্ভব হয়নি।');
+      } else {
+        setCbSuccess(data.message || 'আপনার নাম্বার ও জিমেইল সফলভাবে সংরক্ষিত হয়েছে।');
+        setCbName('');
+        setCbEmail('');
+        setCbPhone('');
+        setCbNotes('');
+      }
+    } catch {
+      setCbError('নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+    } finally {
+      setCbSending(false);
     }
   }
 
@@ -848,12 +906,66 @@ export function PublicSite({
 
                 <div className="mt-8 rounded-2xl border border-white/10 bg-[#190D30]/80 p-5">
                   <p className="text-sm font-medium text-white">
-                    কাস্টম সলিউশন – আসুন আপনার প্রজেক্ট নিয়ে আলোচনা করি।
+                    দ্রুত কলব্যাক / ভিজিটর কন্টাক্ট
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#BEB4D6]">
-                    প্রতিটি প্রজেক্টের বাজেট ও সময়সীমা কাজের পরিধি ও কারিগরি চাহিদার ওপর ভিত্তি করে
-                    আলোচনার মাধ্যমে নির্ধারিত হয়।
+                    সংক্ষেপে আপনার নাম, Gmail এবং ফোন নম্বর দিলে আমাদের টিম সরাসরি যোগাযোগ করবে।
                   </p>
+                  <form onSubmit={handleQuickCallbackSubmit} className="mt-4 space-y-2.5">
+                    {cbError && (
+                      <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                        {cbError}
+                      </div>
+                    )}
+                    {cbSuccess && (
+                      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                        {cbSuccess}
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={cbName}
+                      onChange={(e) => setCbName(e.target.value)}
+                      placeholder="আপনার নাম *"
+                      className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                    />
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <input
+                        type="email"
+                        value={cbEmail}
+                        onChange={(e) => setCbEmail(e.target.value)}
+                        placeholder="Gmail / ইমেইল (ঐচ্ছিক)"
+                        className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                      />
+                      <input
+                        type="tel"
+                        required
+                        minLength={5}
+                        value={cbPhone}
+                        onChange={(e) => setCbPhone(e.target.value)}
+                        placeholder="ফোন / WhatsApp নম্বর *"
+                        className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={cbNotes}
+                        onChange={(e) => setCbNotes(e.target.value)}
+                        placeholder="কী বিষয়ে কথা বলতে চান (ঐচ্ছিক)"
+                        className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={cbSending}
+                        className="shrink-0 rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9333EA] disabled:opacity-60"
+                      >
+                        {cbSending ? 'পাঠানো হচ্ছে...' : 'কলব্যাক পাঠান'}
+                      </button>
+                    </div>
+                  </form>
                 </div>
               </div>
 

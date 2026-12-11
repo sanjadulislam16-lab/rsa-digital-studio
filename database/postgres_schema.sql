@@ -1,6 +1,6 @@
 -- RSA Digital Studio - Supabase PostgreSQL Production Schema
 -- Matches server/db.ts POSTGRES_SCHEMA_SQL so running this script directly in the
--- Supabase SQL Editor creates the exact 18 tables expected by the application.
+-- Supabase SQL Editor creates the exact 21 tables expected by the application.
 -- When SUPABASE_DB_URL is configured, server/db.ts also executes this DDL automatically on boot.
 
 CREATE TABLE IF NOT EXISTS team_members (
@@ -8,6 +8,12 @@ CREATE TABLE IF NOT EXISTS team_members (
   name TEXT NOT NULL,
   designation TEXT NOT NULL,
   bio TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  whatsapp TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT '',
+  joining_date TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
   profile_image TEXT NOT NULL DEFAULT '',
   skills_json TEXT NOT NULL DEFAULT '[]',
   social_links_json TEXT NOT NULL DEFAULT '{}',
@@ -19,6 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
+  phone TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL,
   team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
@@ -57,6 +64,8 @@ CREATE TABLE IF NOT EXISTS portfolio_projects (
 CREATE TABLE IF NOT EXISTS testimonials (
   id SERIAL PRIMARY KEY,
   client_name TEXT NOT NULL,
+  client_email TEXT NOT NULL DEFAULT '',
+  client_phone TEXT NOT NULL DEFAULT '',
   company TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT '',
   feedback TEXT NOT NULL,
@@ -230,6 +239,55 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
+CREATE TABLE IF NOT EXISTS visitor_logs (
+  id SERIAL PRIMARY KEY,
+  session_key TEXT NOT NULL DEFAULT '',
+  full_name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  company_name TEXT NOT NULL DEFAULT '',
+  visitor_type TEXT NOT NULL DEFAULT 'Website Visitor',
+  source_page TEXT NOT NULL DEFAULT '/',
+  referrer TEXT NOT NULL DEFAULT '',
+  ip_address TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT '',
+  browser_info TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  visit_count INTEGER NOT NULL DEFAULT 1,
+  notes TEXT NOT NULL DEFAULT '',
+  first_visited_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+  last_visited_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+);
+
+CREATE TABLE IF NOT EXISTS employee_visit_logs (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  employee_name TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT '',
+  visit_source TEXT NOT NULL DEFAULT 'Admin Portal',
+  visited_section TEXT NOT NULL DEFAULT 'overview',
+  ip_address TEXT NOT NULL DEFAULT '',
+  device_info TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  visited_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+);
+
+CREATE TABLE IF NOT EXISTS media_assets (
+  id SERIAL PRIMARY KEY,
+  file_name TEXT NOT NULL UNIQUE,
+  original_name TEXT NOT NULL DEFAULT '',
+  media_kind TEXT NOT NULL DEFAULT 'image',
+  mime_type TEXT NOT NULL DEFAULT '',
+  file_size INTEGER NOT NULL DEFAULT 0,
+  url TEXT NOT NULL,
+  uploaded_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  uploaded_by_email TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+);
+
 -- Indexes for foreign keys and frequent ledger/dashboard queries
 CREATE INDEX IF NOT EXISTS idx_users_team_member_id ON users(team_member_id);
 CREATE INDEX IF NOT EXISTS idx_meetings_inquiry_id ON meetings(inquiry_id);
@@ -245,6 +303,12 @@ CREATE INDEX IF NOT EXISTS idx_team_earnings_member_id ON team_earnings(member_i
 CREATE INDEX IF NOT EXISTS idx_team_payouts_member_id ON team_payouts(member_id);
 CREATE INDEX IF NOT EXISTS idx_team_payouts_order_id ON team_payouts(order_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_visitor_logs_email ON visitor_logs(email);
+CREATE INDEX IF NOT EXISTS idx_visitor_logs_last_visited ON visitor_logs(last_visited_at);
+CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_email ON employee_visit_logs(email);
+CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_member_id ON employee_visit_logs(team_member_id);
+CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_visited_at ON employee_visit_logs(visited_at);
+CREATE INDEX IF NOT EXISTS idx_media_assets_created_at ON media_assets(created_at);
 
 -- Enable Row Level Security across all tables (server connects via SUPABASE_DB_URL postgres role)
 ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
@@ -265,3 +329,6 @@ ALTER TABLE team_earnings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE team_payouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visitor_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE employee_visit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE media_assets ENABLE ROW LEVEL SECURITY;

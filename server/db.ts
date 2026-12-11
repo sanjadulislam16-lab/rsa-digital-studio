@@ -208,6 +208,12 @@ const POSTGRES_SCHEMA_SQL = `
     name TEXT NOT NULL,
     designation TEXT NOT NULL,
     bio TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL DEFAULT '',
+    department TEXT NOT NULL DEFAULT '',
+    joining_date TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
     profile_image TEXT NOT NULL DEFAULT '',
     skills_json TEXT NOT NULL DEFAULT '[]',
     social_links_json TEXT NOT NULL DEFAULT '{}',
@@ -219,6 +225,7 @@ const POSTGRES_SCHEMA_SQL = `
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL DEFAULT '',
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL,
     team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
@@ -257,6 +264,8 @@ const POSTGRES_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS testimonials (
     id SERIAL PRIMARY KEY,
     client_name TEXT NOT NULL,
+    client_email TEXT NOT NULL DEFAULT '',
+    client_phone TEXT NOT NULL DEFAULT '',
     company TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT '',
     feedback TEXT NOT NULL,
@@ -430,6 +439,55 @@ const POSTGRES_SCHEMA_SQL = `
     created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
   );
 
+  CREATE TABLE IF NOT EXISTS visitor_logs (
+    id SERIAL PRIMARY KEY,
+    session_key TEXT NOT NULL DEFAULT '',
+    full_name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    company_name TEXT NOT NULL DEFAULT '',
+    visitor_type TEXT NOT NULL DEFAULT 'Website Visitor',
+    source_page TEXT NOT NULL DEFAULT '/',
+    referrer TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    device_type TEXT NOT NULL DEFAULT '',
+    browser_info TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    visit_count INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT '',
+    first_visited_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    last_visited_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_visit_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+    employee_name TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    visit_source TEXT NOT NULL DEFAULT 'Admin Portal',
+    visited_section TEXT NOT NULL DEFAULT 'overview',
+    ip_address TEXT NOT NULL DEFAULT '',
+    device_info TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    visited_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
+  CREATE TABLE IF NOT EXISTS media_assets (
+    id SERIAL PRIMARY KEY,
+    file_name TEXT NOT NULL UNIQUE,
+    original_name TEXT NOT NULL DEFAULT '',
+    media_kind TEXT NOT NULL DEFAULT 'image',
+    mime_type TEXT NOT NULL DEFAULT '',
+    file_size INTEGER NOT NULL DEFAULT 0,
+    url TEXT NOT NULL,
+    uploaded_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    uploaded_by_email TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_users_team_member_id ON users(team_member_id);
   CREATE INDEX IF NOT EXISTS idx_meetings_inquiry_id ON meetings(inquiry_id);
   CREATE INDEX IF NOT EXISTS idx_orders_client_id ON orders(client_id);
@@ -444,6 +502,12 @@ const POSTGRES_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_team_payouts_member_id ON team_payouts(member_id);
   CREATE INDEX IF NOT EXISTS idx_team_payouts_order_id ON team_payouts(order_id);
   CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+  CREATE INDEX IF NOT EXISTS idx_visitor_logs_email ON visitor_logs(email);
+  CREATE INDEX IF NOT EXISTS idx_visitor_logs_last_visited ON visitor_logs(last_visited_at);
+  CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_email ON employee_visit_logs(email);
+  CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_member_id ON employee_visit_logs(team_member_id);
+  CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_visited_at ON employee_visit_logs(visited_at);
+  CREATE INDEX IF NOT EXISTS idx_media_assets_created_at ON media_assets(created_at);
 `;
 
 const SQLITE_SCHEMA_SQL = `
@@ -452,6 +516,12 @@ const SQLITE_SCHEMA_SQL = `
     name TEXT NOT NULL,
     designation TEXT NOT NULL,
     bio TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL DEFAULT '',
+    department TEXT NOT NULL DEFAULT '',
+    joining_date TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
     profile_image TEXT NOT NULL DEFAULT '',
     skills_json TEXT NOT NULL DEFAULT '[]',
     social_links_json TEXT NOT NULL DEFAULT '{}',
@@ -463,6 +533,7 @@ const SQLITE_SCHEMA_SQL = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL DEFAULT '',
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL,
     team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
@@ -501,6 +572,8 @@ const SQLITE_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS testimonials (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     client_name TEXT NOT NULL,
+    client_email TEXT NOT NULL DEFAULT '',
+    client_phone TEXT NOT NULL DEFAULT '',
     company TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT '',
     feedback TEXT NOT NULL,
@@ -674,6 +747,55 @@ const SQLITE_SCHEMA_SQL = `
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS visitor_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_key TEXT NOT NULL DEFAULT '',
+    full_name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    company_name TEXT NOT NULL DEFAULT '',
+    visitor_type TEXT NOT NULL DEFAULT 'Website Visitor',
+    source_page TEXT NOT NULL DEFAULT '/',
+    referrer TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    device_type TEXT NOT NULL DEFAULT '',
+    browser_info TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    visit_count INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT '',
+    first_visited_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_visited_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_visit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+    employee_name TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    visit_source TEXT NOT NULL DEFAULT 'Admin Portal',
+    visited_section TEXT NOT NULL DEFAULT 'overview',
+    ip_address TEXT NOT NULL DEFAULT '',
+    device_info TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    visited_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS media_assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_name TEXT NOT NULL UNIQUE,
+    original_name TEXT NOT NULL DEFAULT '',
+    media_kind TEXT NOT NULL DEFAULT 'image',
+    mime_type TEXT NOT NULL DEFAULT '',
+    file_size INTEGER NOT NULL DEFAULT 0,
+    url TEXT NOT NULL,
+    uploaded_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    uploaded_by_email TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_users_team_member_id ON users(team_member_id);
   CREATE INDEX IF NOT EXISTS idx_meetings_inquiry_id ON meetings(inquiry_id);
   CREATE INDEX IF NOT EXISTS idx_orders_client_id ON orders(client_id);
@@ -688,13 +810,71 @@ const SQLITE_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_team_payouts_member_id ON team_payouts(member_id);
   CREATE INDEX IF NOT EXISTS idx_team_payouts_order_id ON team_payouts(order_id);
   CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+  CREATE INDEX IF NOT EXISTS idx_visitor_logs_email ON visitor_logs(email);
+  CREATE INDEX IF NOT EXISTS idx_visitor_logs_last_visited ON visitor_logs(last_visited_at);
+  CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_email ON employee_visit_logs(email);
+  CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_member_id ON employee_visit_logs(team_member_id);
+  CREATE INDEX IF NOT EXISTS idx_employee_visit_logs_visited_at ON employee_visit_logs(visited_at);
+  CREATE INDEX IF NOT EXISTS idx_media_assets_created_at ON media_assets(created_at);
 `;
+
+const ADDITIVE_COLUMN_MIGRATIONS: Array<{
+  table: string;
+  column: string;
+  definition: string;
+}> = [
+  { table: 'team_members', column: 'email', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'team_members', column: 'phone', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'team_members', column: 'whatsapp', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'team_members', column: 'department', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'team_members', column: 'joining_date', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'team_members', column: 'notes', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'users', column: 'phone', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'testimonials', column: 'client_email', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'testimonials', column: 'client_phone', definition: "TEXT NOT NULL DEFAULT ''" },
+];
+
+async function ensureColumnMigrations(): Promise<void> {
+  if (pgPool) {
+    const client = await pgPool.connect();
+    try {
+      for (const m of ADDITIVE_COLUMN_MIGRATIONS) {
+        await client.query(
+          `ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.definition}`
+        );
+      }
+    } finally {
+      client.release();
+    }
+    return;
+  }
+
+  const sqlite = await ensureSqliteInitialized();
+  const tableColumnsCache = new Map<string, Set<string>>();
+  for (const m of ADDITIVE_COLUMN_MIGRATIONS) {
+    let cols = tableColumnsCache.get(m.table);
+    if (!cols) {
+      const infoRows = sqlite.prepare(`PRAGMA table_info(${m.table})`).all() as Array<{
+        name: string;
+      }>;
+      cols = new Set(infoRows.map((r) => r.name));
+      tableColumnsCache.set(m.table, cols);
+    }
+    if (!cols.has(m.column)) {
+      sqlite.exec(`ALTER TABLE ${m.table} ADD COLUMN ${m.column} ${m.definition}`);
+      cols.add(m.column);
+    }
+  }
+}
 
 export function getFullPostgresSchemaSql(): string {
   const rlsStatements = MIGRATION_TABLE_ORDER.map(
     (table) => `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`
   ).join('\n');
-  return `${POSTGRES_SCHEMA_SQL.trim()}\n\n${rlsStatements}\n`;
+  const alterStatements = ADDITIVE_COLUMN_MIGRATIONS.map(
+    (m) => `ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.definition};`
+  ).join('\n');
+  return `${POSTGRES_SCHEMA_SQL.trim()}\n\n${alterStatements}\n\n${rlsStatements}\n`;
 }
 
 export async function ensureAllTablesExist(): Promise<{
@@ -708,12 +888,14 @@ export async function ensureAllTablesExist(): Promise<{
     } finally {
       client.release();
     }
+    await ensureColumnMigrations();
     await seedInitialData();
     return { engine: 'supabase', tablesCreatedOrVerified: MIGRATION_TABLE_ORDER.length };
   }
 
   const sqlite = await ensureSqliteInitialized();
   sqlite.exec(SQLITE_SCHEMA_SQL);
+  await ensureColumnMigrations();
   await seedInitialData();
   return { engine: 'sqlite', tablesCreatedOrVerified: MIGRATION_TABLE_ORDER.length };
 }
@@ -826,6 +1008,7 @@ export async function initializeDatabase(): Promise<void> {
     }
   }
 
+  await ensureColumnMigrations();
   await seedInitialData();
   await migrateExistingToBengaliPurple();
   await migrateDigitalServiceVisualsV2();
@@ -1077,6 +1260,9 @@ export async function resetAllStudioData(options?: {
 }): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.run('UPDATE users SET team_member_id = NULL');
+    await tx.run('DELETE FROM employee_visit_logs');
+    await tx.run('DELETE FROM visitor_logs');
+    await tx.run('DELETE FROM media_assets');
     await tx.run('DELETE FROM audit_logs');
     await tx.run('DELETE FROM team_payouts');
     await tx.run('DELETE FROM team_earnings');

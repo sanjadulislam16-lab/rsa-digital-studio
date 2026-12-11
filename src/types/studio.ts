@@ -49,6 +49,7 @@ export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  phone?: string;
   role: UserRole;
   teamMemberId: number | null;
   isActive: boolean;
@@ -60,6 +61,12 @@ export interface TeamMember {
   name: string;
   designation: string;
   bio: string;
+  email?: string;
+  phone?: string;
+  whatsapp?: string;
+  department?: string;
+  joiningDate?: string;
+  notes?: string;
   profileImage: string;
   skills: string[];
   socialLinks: {
@@ -110,6 +117,8 @@ export interface PortfolioProject {
 export interface Testimonial {
   id: number;
   clientName: string;
+  clientEmail?: string;
+  clientPhone?: string;
   company: string;
   role: string;
   feedback: string;
@@ -325,5 +334,61 @@ export interface AuditLogRecord {
   entityType: string;
   entityId: string;
   details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export type VisitorType =
+  | 'Website Visitor'
+  | 'Callback Request'
+  | 'Inquiry Lead'
+  | 'Feedback Submitter'
+  | 'Manual Entry';
+
+export interface VisitorLogRecord {
+  id: number;
+  sessionKey: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  companyName: string;
+  visitorType: VisitorType | string;
+  sourcePage: string;
+  referrer: string;
+  ipAddress: string;
+  deviceType: string;
+  browserInfo: string;
+  userAgent: string;
+  visitCount: number;
+  notes: string;
+  firstVisitedAt: string;
+  lastVisitedAt: string;
+}
+
+export interface EmployeeVisitLogRecord {
+  id: number;
+  userId: number | null;
+  teamMemberId: number | null;
+  employeeName: string;
+  email: string;
+  phone: string;
+  role: string;
+  visitSource: string;
+  visitedSection: string;
+  ipAddress: string;
+  deviceInfo: string;
+  notes: string;
+  visitedAt: string;
+}
+
+export interface MediaAssetRecord {
+  id: number;
+  fileName: string;
+  originalName: string;
+  mediaKind: 'image' | 'video' | string;
+  mimeType: string;
+  fileSize: number;
+  url: string;
+  uploadedByUserId: number | null;
+  uploadedByEmail: string;
   createdAt: string;
 }
