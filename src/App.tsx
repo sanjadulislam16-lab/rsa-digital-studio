@@ -9,8 +9,14 @@ import type {
   WebsiteSettings,
 } from './types/studio';
 import { PublicSite } from './components/public/PublicSite';
-import { AdminAuthView } from './components/admin/AdminAuthView';
-import { AdminShell, type AdminBootstrapPayload } from './components/admin/AdminShell';
+import type { AdminBootstrapPayload } from './components/admin/AdminShell';
+
+const AdminAuthView = React.lazy(() =>
+  import('./components/admin/AdminAuthView').then((m) => ({ default: m.AdminAuthView }))
+);
+const AdminShell = React.lazy(() =>
+  import('./components/admin/AdminShell').then((m) => ({ default: m.AdminShell }))
+);
 
 interface PublicSiteData {
   settings: WebsiteSettings;
@@ -132,27 +138,32 @@ export default function App() {
   }
 
   if (route === 'admin') {
+    const adminFallback = (
+      <div className="flex min-h-screen items-center justify-center bg-[#0E071B] text-sm text-[#C4B5FD]">
+        RSA Digital Studio ওয়ার্কস্পেস লোড হচ্ছে...
+      </div>
+    );
     return (
       <MotionConfig reducedMotion="user">
-        {!authToken ? (
-          <AdminAuthView
-            setupRequired={setupRequired}
-            onAuthenticated={handleAuthenticated}
-            onBackToSite={() => navigateTo('public')}
-          />
-        ) : adminLoading || !adminData ? (
-          <div className="flex min-h-screen items-center justify-center bg-[#0E071B] text-sm text-[#C4B5FD]">
-            RSA Digital Studio ওয়ার্কস্পেস লোড হচ্ছে...
-          </div>
-        ) : (
-          <AdminShell
-            data={adminData}
-            apiFetch={apiFetch}
-            onReload={handleAdminReload}
-            onSignOut={handleSignOut}
-            onViewPublicSite={() => navigateTo('public')}
-          />
-        )}
+        <React.Suspense fallback={adminFallback}>
+          {!authToken ? (
+            <AdminAuthView
+              setupRequired={setupRequired}
+              onAuthenticated={handleAuthenticated}
+              onBackToSite={() => navigateTo('public')}
+            />
+          ) : adminLoading || !adminData ? (
+            adminFallback
+          ) : (
+            <AdminShell
+              data={adminData}
+              apiFetch={apiFetch}
+              onReload={handleAdminReload}
+              onSignOut={handleSignOut}
+              onViewPublicSite={() => navigateTo('public')}
+            />
+          )}
+        </React.Suspense>
       </MotionConfig>
     );
   }
