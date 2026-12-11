@@ -18,7 +18,7 @@ export function roundMoney(value: number): number {
 
 export function validateDistributionPercentages(
   shares: DistributionShare[],
-  maxMembers = 4
+  maxMembers = 50
 ): PercentageValidationResult {
   if (!Array.isArray(shares) || shares.length === 0) {
     return {

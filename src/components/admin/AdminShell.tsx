@@ -467,6 +467,7 @@ export function AdminShell({
           {currentNav?.id === 'settings' && (
             <SettingsModule
               settings={data.settings}
+              isSuperAdmin={data.user.role === 'Super Admin'}
               apiFetch={apiFetch}
               onReload={onReload}
             />

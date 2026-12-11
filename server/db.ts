@@ -38,10 +38,16 @@ const dataDir = process.env.VERCEL
   : path.resolve(process.cwd(), 'data');
 
 const sqliteDbPath = path.join(dataDir, 'rsa_studio.db');
-const normalizedPg = normalizePostgresUrl(process.env.SUPABASE_DB_URL);
+const rawPgConnectionUrl =
+  process.env.SUPABASE_DB_URL ||
+  process.env.POSTGRES_URL_NON_POOLING ||
+  process.env.POSTGRES_URL ||
+  process.env.DATABASE_URL;
+const normalizedPg = normalizePostgresUrl(rawPgConnectionUrl);
 
 let pgPool: pg.Pool | null = null;
 let sqliteInstance: NodeDatabaseSync | null = null;
+let lastPgConnectionError: string | null = null;
 
 async function ensureSqliteInitialized(): Promise<NodeDatabaseSync> {
   if (!sqliteInstance) {
@@ -423,6 +429,21 @@ const POSTGRES_SCHEMA_SQL = `
     details_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
   );
+
+  CREATE INDEX IF NOT EXISTS idx_users_team_member_id ON users(team_member_id);
+  CREATE INDEX IF NOT EXISTS idx_meetings_inquiry_id ON meetings(inquiry_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_client_id ON orders(client_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_inquiry_id ON orders(inquiry_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_order_id ON tasks(order_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_assigned_member_id ON tasks(assigned_member_id);
+  CREATE INDEX IF NOT EXISTS idx_income_transactions_order_id ON income_transactions(order_id);
+  CREATE INDEX IF NOT EXISTS idx_income_transactions_client_id ON income_transactions(client_id);
+  CREATE INDEX IF NOT EXISTS idx_expenses_order_id ON expenses(order_id);
+  CREATE INDEX IF NOT EXISTS idx_team_earnings_order_id ON team_earnings(order_id);
+  CREATE INDEX IF NOT EXISTS idx_team_earnings_member_id ON team_earnings(member_id);
+  CREATE INDEX IF NOT EXISTS idx_team_payouts_member_id ON team_payouts(member_id);
+  CREATE INDEX IF NOT EXISTS idx_team_payouts_order_id ON team_payouts(order_id);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
 `;
 
 const SQLITE_SCHEMA_SQL = `
@@ -652,7 +673,109 @@ const SQLITE_SCHEMA_SQL = `
     details_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE INDEX IF NOT EXISTS idx_users_team_member_id ON users(team_member_id);
+  CREATE INDEX IF NOT EXISTS idx_meetings_inquiry_id ON meetings(inquiry_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_client_id ON orders(client_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_inquiry_id ON orders(inquiry_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_order_id ON tasks(order_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_assigned_member_id ON tasks(assigned_member_id);
+  CREATE INDEX IF NOT EXISTS idx_income_transactions_order_id ON income_transactions(order_id);
+  CREATE INDEX IF NOT EXISTS idx_income_transactions_client_id ON income_transactions(client_id);
+  CREATE INDEX IF NOT EXISTS idx_expenses_order_id ON expenses(order_id);
+  CREATE INDEX IF NOT EXISTS idx_team_earnings_order_id ON team_earnings(order_id);
+  CREATE INDEX IF NOT EXISTS idx_team_earnings_member_id ON team_earnings(member_id);
+  CREATE INDEX IF NOT EXISTS idx_team_payouts_member_id ON team_payouts(member_id);
+  CREATE INDEX IF NOT EXISTS idx_team_payouts_order_id ON team_payouts(order_id);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
 `;
+
+export function getFullPostgresSchemaSql(): string {
+  const rlsStatements = MIGRATION_TABLE_ORDER.map(
+    (table) => `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`
+  ).join('\n');
+  return `${POSTGRES_SCHEMA_SQL.trim()}\n\n${rlsStatements}\n`;
+}
+
+export async function ensureAllTablesExist(): Promise<{
+  engine: 'supabase' | 'sqlite';
+  tablesCreatedOrVerified: number;
+}> {
+  if (pgPool) {
+    const client = await pgPool.connect();
+    try {
+      await client.query(POSTGRES_SCHEMA_SQL);
+    } finally {
+      client.release();
+    }
+    await seedInitialData();
+    return { engine: 'supabase', tablesCreatedOrVerified: MIGRATION_TABLE_ORDER.length };
+  }
+
+  const sqlite = await ensureSqliteInitialized();
+  sqlite.exec(SQLITE_SCHEMA_SQL);
+  await seedInitialData();
+  return { engine: 'sqlite', tablesCreatedOrVerified: MIGRATION_TABLE_ORDER.length };
+}
+
+export async function getDatabaseStatusSummary(): Promise<{
+  engine: 'supabase' | 'sqlite';
+  connectionNote: string;
+  postgresSchemaSql: string;
+  tables: Array<{ name: string; exists: boolean; rowCount: number }>;
+}> {
+  const engine: 'supabase' | 'sqlite' = pgPool ? 'supabase' : 'sqlite';
+
+  let existingSet = new Set<string>();
+  if (pgPool) {
+    const rows = await db.all<{ tablename: string }>(
+      "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+    );
+    existingSet = new Set(rows.map((r) => r.tablename));
+  } else {
+    const rows = await db.all<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    );
+    existingSet = new Set(rows.map((r) => r.name));
+  }
+
+  const tables: Array<{ name: string; exists: boolean; rowCount: number }> = [];
+  for (const table of MIGRATION_TABLE_ORDER) {
+    const exists = existingSet.has(table);
+    let rowCount = 0;
+    if (exists) {
+      const countRow = await db.get<{ cnt: number | string }>(
+        `SELECT COUNT(*) as cnt FROM ${table}`
+      );
+      rowCount = Number(countRow?.cnt ?? 0);
+    }
+    tables.push({ name: table, exists, rowCount });
+  }
+
+  let connectionNote =
+    engine === 'supabase'
+      ? `Connected to Supabase PostgreSQL (${normalizedPg.hostname || 'postgres'}).`
+      : 'Running on local SQLite fallback (configure SUPABASE_DB_URL to connect Supabase PostgreSQL).';
+
+  if (engine === 'sqlite') {
+    if (lastPgConnectionError) {
+      connectionNote = `Supabase connection fallback: ${lastPgConnectionError}`;
+    } else if (normalizedPg.reason === 'placeholder_password') {
+      connectionNote =
+        'SUPABASE_DB_URL still contains a placeholder password ([YOUR-PASSWORD]). Using local SQLite fallback.';
+    } else if (normalizedPg.reason === 'invalid_format') {
+      connectionNote =
+        'SUPABASE_DB_URL format is invalid. Using local SQLite fallback.';
+    }
+  }
+
+  return {
+    engine,
+    connectionNote,
+    postgresSchemaSql: getFullPostgresSchemaSql(),
+    tables,
+  };
+}
 
 export async function initializeDatabase(): Promise<void> {
   if (pgPool) {
@@ -663,6 +786,7 @@ export async function initializeDatabase(): Promise<void> {
       } finally {
         client.release();
       }
+      lastPgConnectionError = null;
       await migrateSqliteToSupabaseIfNeeded();
       console.log('Database initialized (Supabase PostgreSQL).');
     } catch (err: any) {
@@ -671,6 +795,7 @@ export async function initializeDatabase(): Promise<void> {
         { username: normalizedPg.username, hostname: normalizedPg.hostname },
         msg
       );
+      lastPgConnectionError = hint;
       console.error(
         `Supabase PostgreSQL connection failed (${hint}). Falling back to local SQLite so the server stays operational.`
       );
@@ -829,40 +954,6 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   currencySymbol: '৳',
 };
 
-const SEEDED_TEAM_BENGALI = [
-  {
-    order: 1,
-    name: 'রফিকুল ইসলাম',
-    designation: 'প্রতিষ্ঠাতা ও ক্রিয়েটিভ ডিরেক্টর',
-    bio: 'এন্টারপ্রাইজ ওয়েব এবং ব্র্যান্ড আইডেন্টিটি প্রজেক্টগুলোতে ব্র্যান্ড আর্কিটেকচার, ভিজ্যুয়াল সিস্টেম এবং ক্রিয়েটিভ কৌশলের নেতৃত্ব দেন।',
-    skills: ['ব্র্যান্ড স্ট্র্যাটেজি', 'আর্ট ডিরেকশন', 'UI সিস্টেম', 'ক্লায়েন্ট অ্যাডভাইজরি'],
-    socialLinks: { linkedin: 'https://linkedin.com', behance: 'https://behance.net' },
-  },
-  {
-    order: 2,
-    name: 'সাদিয়া রহমান',
-    designation: 'লিড ফুল-স্ট্যাক ইঞ্জিনিয়ার',
-    bio: 'হাই-অ্যাভেইলেবিলিটি ওয়েব প্ল্যাটফর্ম, কাস্টম অ্যাডমিন পোর্টাল এবং ডাটাবেজ-নির্ভর বিজনেস সফটওয়্যার আর্কিটেকচার তৈরি করেন।',
-    skills: ['TypeScript', 'React ও Next.js', 'PostgreSQL', 'API আর্কিটেকচার'],
-    socialLinks: { linkedin: 'https://linkedin.com', github: 'https://github.com' },
-  },
-  {
-    order: 3,
-    name: 'আরিফ হাসান',
-    designation: 'মোশন ও ভিডিও ডিরেক্টর',
-    bio: 'ডিজিটাল ক্যাম্পেইনের জন্য কমার্শিয়াল ভিডিও এডিট, ২ডি/৩ডি মোশন গ্রাফিক্স এবং হাই-রিটেনশন লঞ্চ রিল পরিচালনা করেন।',
-    skills: ['মোশন গ্রাফিক্স', 'কমার্শিয়াল এডিটিং', '২ডি অ্যানিমেশন', 'কালার গ্রেডিং'],
-    socialLinks: { behance: 'https://behance.net', dribbble: 'https://dribbble.com' },
-  },
-  {
-    order: 4,
-    name: 'নুসরাত জাহান',
-    designation: 'ডিজিটাল গ্রোথ ও পারফরম্যান্স লিড',
-    bio: 'ফুল-ফানেল সোশ্যাল মিডিয়া কৌশল, মেটা অ্যাডভার্টাইজিং এবং কনভার্শন রিসার্চের মাধ্যমে ব্যবসায়িক প্রবৃদ্ধি নিশ্চিত করেন।',
-    skills: ['মেটা অ্যাডস', 'কনটেন্ট স্ট্র্যাটেজি', 'অডিয়েন্স রিসার্চ', 'ক্যাম্পেইন অ্যানালিটিক্স'],
-    socialLinks: { linkedin: 'https://linkedin.com', website: 'https://rsadigitalstudio.com' },
-  },
-];
 
 const SEEDED_SERVICES_BENGALI = [
   {
@@ -943,96 +1034,6 @@ const SEEDED_SERVICES_BENGALI = [
   },
 ];
 
-const SEEDED_PORTFOLIO_BENGALI = [
-  {
-    id: 1,
-    title: 'কাইনেটিক্স ট্রেজারি অ্যানালিটিক্স ওয়েব পোর্টাল',
-    category: 'Web Development',
-    thumbnail: '/src/assets/images/service_web_development_1796813525506.jpg',
-    media: [
-      '/src/assets/images/service_web_development_1796813525506.jpg',
-      '/src/assets/images/hero_digital_services_1796813524383.jpg',
-    ],
-    description:
-      'প্রতিষ্ঠানের জন্য রিয়েল-টাইম মাল্টি-কারেন্সি লিকুইডিটি ড্যাশবোর্ড এবং রোল-বেসড অ্যাপ্রুভাল ওয়ার্কফ্লো ওয়েব অ্যাপ্লিকেশন তৈরি করা হয়েছে, যা সাপ্তাহিক রিপোর্টিং সময় ৬৮% কমিয়েছে।',
-    completionDate: '2026-09-18',
-    tools: ['TypeScript', 'React', 'PostgreSQL', 'Tailwind CSS'],
-    liveUrl: 'https://rsadigitalstudio.com/work/kinetix',
-    isPublished: 1,
-    isFeatured: 1,
-  },
-  {
-    id: 2,
-    title: 'ইটারনা আর্কিটেকচারাল ব্র্যান্ড সিস্টেম',
-    category: 'Branding',
-    thumbnail: '/src/assets/images/service_graphic_design_1796813554398.jpg',
-    media: ['/src/assets/images/service_graphic_design_1796813554398.jpg'],
-    description:
-      'একটি আন্তর্জাতিক আর্কিটেকচার ফার্মের জন্য সম্পূর্ণ ব্র্যান্ড আর্কিটেকচার, জ্যামিতিক মনোগ্রাম লোগো, ম্যাট ফয়েল প্রিন্ট প্যাকেজিং এবং ডিজিটাল ব্র্যান্ড গাইডলাইন নির্মাণ।',
-    completionDate: '2026-08-05',
-    tools: ['Illustrator', 'InDesign', 'Figma'],
-    liveUrl: 'https://rsadigitalstudio.com/work/aeterna',
-    isPublished: 1,
-    isFeatured: 1,
-  },
-  {
-    id: 3,
-    title: 'ভ্যানগার্ড রিফ্র্যাক্টিভ মোশন শোরিল',
-    category: 'Motion Graphics',
-    thumbnail: '/src/assets/images/service_videography_motion_1796813555091.jpg',
-    media: ['/src/assets/images/service_videography_motion_1796813555091.jpg'],
-    description:
-      'ক্রস-প্ল্যাটফর্ম ব্র্যান্ড পরিচিতি বাড়াতে তৈরি ২ডি/৩ডি প্রোডাক্ট লঞ্চ বাম্পার, কাইনেটিক টাইপোগ্রাফি ওপেনার এবং প্রিমিয়াম সোশ্যাল মোশন কিট।',
-    completionDate: '2026-10-12',
-    tools: ['After Effects', 'Premiere Pro', 'Blender'],
-    liveUrl: 'https://rsadigitalstudio.com/work/vanguard-motion',
-    isPublished: 1,
-    isFeatured: 1,
-  },
-  {
-    id: 4,
-    title: 'অরা ওয়্যারেবল গ্লোবাল লঞ্চ ক্যাম্পেইন',
-    category: 'Digital Marketing',
-    thumbnail: '/src/assets/images/service_digital_marketing_clean_1796813583193.jpg',
-    media: ['/src/assets/images/service_digital_marketing_clean_1796813583193.jpg'],
-    description:
-      'ফুল-ফানেল মেটা ও ইনস্টাগ্রাম বিজ্ঞাপন ক্যাম্পেইন, অডিয়েন্স টেস্টিং ম্যাট্রিক্স এবং হাই-কনভার্টিং ল্যান্ডিং পেজ আর্কিটেকচার—যা লঞ্চ মার্কেটে ৩.৪x ROAS এনে দিয়েছে।',
-    completionDate: '2026-11-02',
-    tools: ['Meta Ads Manager', 'GA4', 'Figma'],
-    liveUrl: 'https://rsadigitalstudio.com/work/aura-campaign',
-    isPublished: 1,
-    isFeatured: 1,
-  },
-  {
-    id: 5,
-    title: 'মনোলিথ স্টুডিও গ্রাফিক্স ও প্রিন্ট প্যাকেজিং স্যুট',
-    category: 'Graphics Design',
-    thumbnail: '/src/assets/images/service_poster_packaging_1796813600939.jpg',
-    media: ['/src/assets/images/service_poster_packaging_1796813600939.jpg'],
-    description:
-      'ফ্ল্যাগশিপ শোরুম উদ্বোধনের জন্য তৈরি উচ্চমানের প্রিন্ট ক্যাম্পেইন ক্রিয়েটিভ, ইভেন্ট পোস্টার, সোশ্যাল মিডিয়া ব্যানার এবং ব্র্যান্ড প্যাকেজিং ডিজাইন।',
-    completionDate: '2026-07-22',
-    tools: ['Photoshop', 'Illustrator', 'Figma'],
-    liveUrl: '',
-    isPublished: 1,
-    isFeatured: 0,
-  },
-  {
-    id: 6,
-    title: 'হরাইজন প্রোডাক্ট ফিল্ম ও সোশ্যাল রিলস প্যাকেজ',
-    category: 'Video Editing',
-    thumbnail: '/src/assets/images/service_video_shoot_reels_1796813601787.jpg',
-    media: ['/src/assets/images/service_video_shoot_reels_1796813601787.jpg'],
-    description:
-      'ক্লিন কালার গ্রেডিং, সাউন্ড ডিজাইন এবং আকর্ষণীয় হুকসহ ১৪টি ভার্টিক্যাল রিলস ও কমার্শিয়াল ব্র্যান্ড ভিডিও এডিটিং প্যাকেজ।',
-    completionDate: '2026-06-14',
-    tools: ['Premiere Pro', 'DaVinci Resolve', 'After Effects'],
-    liveUrl: '',
-    isPublished: 1,
-    isFeatured: 0,
-  },
-];
-
 async function seedInitialData(): Promise<void> {
   const settingsCountRow = await db.get<{ cnt: number | string }>(
     'SELECT COUNT(*) as cnt FROM website_settings'
@@ -1044,40 +1045,6 @@ async function seedInitialData(): Promise<void> {
       'site',
       JSON.stringify(DEFAULT_WEBSITE_SETTINGS),
     ]);
-  }
-
-  const teamCountRow = await db.get<{ cnt: number | string }>(
-    'SELECT COUNT(*) as cnt FROM team_members'
-  );
-  const teamCount = Number(teamCountRow?.cnt ?? 0);
-
-  if (teamCount === 0) {
-    for (const m of SEEDED_TEAM_BENGALI) {
-      await db.insert(
-        `INSERT INTO team_members (name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-        [
-          m.name,
-          m.designation,
-          m.bio,
-          '',
-          JSON.stringify(m.skills),
-          JSON.stringify(m.socialLinks),
-          m.order,
-        ]
-      );
-    }
-
-    const members = await db.all<{ id: number }>(
-      'SELECT id FROM team_members ORDER BY display_order ASC'
-    );
-    const defaults = [40, 30, 20, 10];
-    for (let idx = 0; idx < members.length; idx++) {
-      await db.run('INSERT INTO default_distribution_rules (member_id, percentage) VALUES (?, ?)', [
-        members[idx].id,
-        defaults[idx] ?? 0,
-      ]);
-    }
   }
 
   const servicesCountRow = await db.get<{ cnt: number | string }>(
@@ -1103,231 +1070,38 @@ async function seedInitialData(): Promise<void> {
       );
     }
   }
+}
 
-  const portfolioCountRow = await db.get<{ cnt: number | string }>(
-    'SELECT COUNT(*) as cnt FROM portfolio_projects'
-  );
-  const portfolioCount = Number(portfolioCountRow?.cnt ?? 0);
+export async function resetAllStudioData(options?: {
+  resetWebsiteSettings?: boolean;
+}): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE users SET team_member_id = NULL');
+    await tx.run('DELETE FROM audit_logs');
+    await tx.run('DELETE FROM team_payouts');
+    await tx.run('DELETE FROM team_earnings');
+    await tx.run('DELETE FROM project_distribution_rules');
+    await tx.run('DELETE FROM default_distribution_rules');
+    await tx.run('DELETE FROM tasks');
+    await tx.run('DELETE FROM income_transactions');
+    await tx.run('DELETE FROM expenses');
+    await tx.run('DELETE FROM orders');
+    await tx.run('DELETE FROM meetings');
+    await tx.run('DELETE FROM client_inquiries');
+    await tx.run('DELETE FROM clients');
+    await tx.run('DELETE FROM portfolio_projects');
+    await tx.run('DELETE FROM testimonials');
+    await tx.run('DELETE FROM team_members');
 
-  if (portfolioCount === 0) {
-    for (const p of SEEDED_PORTFOLIO_BENGALI) {
-      await db.insert(
-        `INSERT INTO portfolio_projects (title, category, thumbnail, media_json, video_url, description, completion_date, tools_json, live_url, is_published, is_featured)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          p.title,
-          p.category,
-          p.thumbnail,
-          JSON.stringify(p.media),
-          '',
-          p.description,
-          p.completionDate,
-          JSON.stringify(p.tools),
-          p.liveUrl,
-          p.isPublished,
-          p.isFeatured,
-        ]
+    if (options?.resetWebsiteSettings) {
+      await tx.run(
+        `INSERT INTO website_settings (key, value_json, updated_at)
+         VALUES ('site', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+        [JSON.stringify(DEFAULT_WEBSITE_SETTINGS), new Date().toISOString()]
       );
     }
-  }
-
-  const clientCountRow = await db.get<{ cnt: number | string }>(
-    'SELECT COUNT(*) as cnt FROM clients'
-  );
-  const clientCount = Number(clientCountRow?.cnt ?? 0);
-
-  if (clientCount === 0) {
-    await db.transaction(async (tx) => {
-      const c1 = await tx.insert(
-        `INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          'Tanvir Ahmed',
-          'tanvir@northstarcommerce.com',
-          '+8801711223344',
-          '+8801711223344',
-          'Northstar Commerce Ltd.',
-          'Retainer partner for web engineering and campaign growth.',
-        ]
-      );
-      const c2 = await tx.insert(
-        `INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          'Farhana Chowdhury',
-          'farhana@aeterna-arch.com',
-          '+8801811998877',
-          '+8801811998877',
-          'Aeterna Architects',
-          'Brand identity & commercial showreel client.',
-        ]
-      );
-      const c3 = await tx.insert(
-        `INSERT INTO clients (name, email, phone, whatsapp, company_name, notes)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          'Mehedi Hasan',
-          'mehedi@vervefoods.co',
-          '+8801911445566',
-          '+8801911445566',
-          'Verve Artisan Foods',
-          'Social media marketing and product reel retainer.',
-        ]
-      );
-
-      const o1 = await tx.insert(
-        `INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'RSA-2026-001',
-          c1,
-          'Full-Stack Web Development',
-          'Northstar B2B Order Portal',
-          'Custom wholesale commerce portal with dealer pricing and inventory analytics.',
-          '2026-10-05',
-          '2026-11-28',
-          120000,
-          JSON.stringify([1, 2, 4]),
-          'Completed',
-          'Delivered ahead of milestone; client approved final UAT.',
-        ]
-      );
-      const o2 = await tx.insert(
-        `INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'RSA-2026-002',
-          c2,
-          'Graphics Design',
-          'Aeterna Identity & Monograph',
-          'Complete visual identity, foil packaging, and studio portfolio website.',
-          '2026-11-02',
-          '2026-12-20',
-          50000,
-          JSON.stringify([1, 3]),
-          'In Progress',
-          'Prompt benchmark verification order: 50,000 paid minus 10,000 expenses = 40,000 net profit.',
-        ]
-      );
-      const o3 = await tx.insert(
-        `INSERT INTO orders (order_number, client_id, service_category, project_name, project_description, order_date, delivery_date, agreed_amount, assigned_members_json, status, internal_notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'RSA-2026-003',
-          c3,
-          'Digital Marketing',
-          'Verve Q4 Launch Campaign',
-          'Meta advertising funnel, 12 promotional reels, and landing creative kit.',
-          '2026-11-18',
-          '2026-12-30',
-          75000,
-          JSON.stringify([1, 3, 4]),
-          'In Progress',
-          'Partial advance collected; remaining balance due upon Q4 wrap-up.',
-        ]
-      );
-
-      const incomeSql = `INSERT INTO income_transactions (transaction_code, order_id, client_id, amount, payment_method, transaction_date, payment_status, notes)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
-      await tx.insert(incomeSql, ['TXN-2026-101', o1, c1, 70000, 'Bank Transfer', '2026-10-06', 'Paid', 'Initial 58% milestone deposit']);
-      await tx.insert(incomeSql, ['TXN-2026-102', o1, c1, 50000, 'Bank Transfer', '2026-11-29', 'Paid', 'Final deployment settlement']);
-      await tx.insert(incomeSql, ['TXN-2026-103', o2, c2, 50000, 'Online Payment', '2026-11-04', 'Paid', 'Full project payment collected']);
-      await tx.insert(incomeSql, ['TXN-2026-104', o3, c3, 40000, 'Bank Transfer', '2026-11-20', 'Paid', 'First tranche advance']);
-      await tx.insert(incomeSql, ['TXN-2026-105', o3, c3, 35000, 'Bank Transfer', '2026-12-15', 'Pending', 'Final invoice awaiting clearance (not counted in received income)']);
-
-      const expenseSql = `INSERT INTO expenses (expense_code, title, category, amount, expense_date, payment_method, order_id, description)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
-      await tx.insert(expenseSql, ['EXP-2026-201', 'Cloud Hosting & Staging Servers', 'Domain & Hosting', 8000, '2026-10-15', 'Online Payment', o1, 'Dedicated staging & production deployment nodes']);
-      await tx.insert(expenseSql, ['EXP-2026-202', 'API Gateway & License', 'Software & Subscriptions', 4000, '2026-10-20', 'Online Payment', o1, 'Third-party inventory sync SDK']);
-      await tx.insert(expenseSql, ['EXP-2026-203', 'Aeterna Domain & Staging Hosting', 'Domain & Hosting', 3000, '2026-11-06', 'Online Payment', o2, 'Staging domain and CDN setup']);
-      await tx.insert(expenseSql, ['EXP-2026-204', 'Aeterna Launch Promotion', 'Marketing Expenses', 2000, '2026-11-10', 'Online Payment', o2, 'Promotional showcase boost']);
-      await tx.insert(expenseSql, ['EXP-2026-205', 'Foil Print Proofing & Stock', 'Project-related Expenses', 5000, '2026-11-12', 'Cash', o2, 'Physical packaging proofing samples']);
-      await tx.insert(expenseSql, ['EXP-2026-206', 'Verve Meta Ad Spend Tranche 1', 'Advertising Expenses', 12000, '2026-11-25', 'Online Payment', o3, 'Initial paid social media testing budget']);
-      await tx.insert(expenseSql, ['EXP-2026-207', 'Creative Cloud & Figma Studio Licenses', 'Software & Subscriptions', 6500, '2026-11-01', 'Online Payment', null, 'Monthly studio-wide design and editing suite']);
-      await tx.insert(expenseSql, ['EXP-2026-208', 'Studio Fiber Internet & Power', 'Internet & Utilities', 4500, '2026-12-01', 'Bank Transfer', null, 'Monthly studio connectivity and backup utilities']);
-
-      const distSql = `INSERT INTO project_distribution_rules (order_id, mode, shares_json, needs_review)
-                       VALUES (?, ?, ?, 0)`;
-      await tx.run(distSql, [
-        o1,
-        'default',
-        JSON.stringify([
-          { memberId: 1, percentage: 40 },
-          { memberId: 2, percentage: 30 },
-          { memberId: 3, percentage: 20 },
-          { memberId: 4, percentage: 10 },
-        ]),
-      ]);
-      await tx.run(distSql, [
-        o2,
-        'default',
-        JSON.stringify([
-          { memberId: 1, percentage: 40 },
-          { memberId: 2, percentage: 30 },
-          { memberId: 3, percentage: 20 },
-          { memberId: 4, percentage: 10 },
-        ]),
-      ]);
-      await tx.run(distSql, [
-        o3,
-        'custom',
-        JSON.stringify([
-          { memberId: 1, percentage: 50 },
-          { memberId: 2, percentage: 20 },
-          { memberId: 3, percentage: 20 },
-          { memberId: 4, percentage: 10 },
-        ]),
-      ]);
-
-      await recalculateOrderDistribution(o1, false, tx);
-      await recalculateOrderDistribution(o2, false, tx);
-      await recalculateOrderDistribution(o3, false, tx);
-
-      await tx.insert(
-        `INSERT INTO team_payouts (payout_code, member_id, order_id, amount, payment_method, payout_date, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        ['PAY-2026-001', 1, o1, 30000, 'Bank Transfer', '2026-12-01', 'Partial payout from Northstar B2B Order Portal net profit']
-      );
-
-      const taskSql = `INSERT INTO tasks (order_id, title, description, assigned_member_id, deadline, priority, status, internal_notes)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
-      await tx.insert(taskSql, [o2, 'Finalize Packaging Die-Lines', 'Prepare CMYK print-ready foil stamping vector sheets.', 1, '2026-12-14', 'High', 'In Progress', 'Client requested matte silver foil swatch.']);
-      await tx.insert(taskSql, [o2, 'Export Motion Brand Stinger', 'Render 4K ProRes and web-optimized MP4 loops.', 3, '2026-12-16', 'Medium', 'To Do', 'Align frame pacing to 60fps.']);
-      await tx.insert(taskSql, [o3, 'Optimize Retargeting Ad Set', 'Review CTR after 7 days and shift spend to top 2 reels.', 4, '2026-12-12', 'Urgent', 'Review', 'Reel #2 performing at 3.8% CTR.']);
-
-      const inq1 = await tx.insert(
-        `INSERT INTO client_inquiries (inquiry_code, full_name, email, whatsapp, company_name, required_service, project_description, preferred_date, preferred_time, contact_method, additional_notes, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'INQ-2026-001',
-          'Zarif Karim',
-          'zarif@solarisenergy.bd',
-          '+8801755667788',
-          'Solaris Clean Energy',
-          'Full-Stack Web Development',
-          'Looking for a modern corporate platform with dealer inquiry routing and product showcase.',
-          '2026-12-15',
-          '15:00',
-          'Google Meet',
-          'Prefer afternoon Dhaka time.',
-          'New',
-        ]
-      );
-
-      await tx.insert(
-        `INSERT INTO meetings (inquiry_id, client_name, client_email, requested_date, requested_time, status, notes)
-         VALUES (?, ?, ?, ?, ?, 'Requested', ?)`,
-        [
-          inq1,
-          'Zarif Karim',
-          'zarif@solarisenergy.bd',
-          '2026-12-15',
-          '15:00',
-          'Awaiting admin confirmation and Google Meet link.',
-        ]
-      );
-    });
-  }
+  });
 }
 
 async function migrateExistingToBengaliPurple(): Promise<void> {
@@ -1393,32 +1167,6 @@ async function migrateExistingToBengaliPurple(): Promise<void> {
         );
       }
 
-      for (const p of SEEDED_PORTFOLIO_BENGALI) {
-        await tx.run(
-          `UPDATE portfolio_projects
-           SET title = ?, category = ?, thumbnail = ?, media_json = ?, description = ?, tools_json = ?
-           WHERE id = ?`,
-          [
-            p.title,
-            p.category,
-            p.thumbnail,
-            JSON.stringify(p.media),
-            p.description,
-            JSON.stringify(p.tools),
-            p.id,
-          ]
-        );
-      }
-
-      for (const m of SEEDED_TEAM_BENGALI) {
-        await tx.run(
-          `UPDATE team_members
-           SET name = ?, designation = ?, bio = ?, skills_json = ?
-           WHERE display_order = ?`,
-          [m.name, m.designation, m.bio, JSON.stringify(m.skills), m.order]
-        );
-      }
-
       await tx.run('INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
         migrationKey,
         JSON.stringify({ migratedAt: now }),
@@ -1472,15 +1220,6 @@ async function migrateDigitalServiceVisualsV2(): Promise<void> {
 
       for (const s of SEEDED_SERVICES_BENGALI) {
         await tx.run('UPDATE services SET image_url = ? WHERE slug = ?', [s.imageUrl, s.slug]);
-      }
-
-      for (const p of SEEDED_PORTFOLIO_BENGALI) {
-        await tx.run(
-          `UPDATE portfolio_projects
-           SET thumbnail = ?, media_json = ?
-           WHERE id = ? AND thumbnail LIKE '%1796799%'`,
-          [p.thumbnail, JSON.stringify(p.media), p.id]
-        );
       }
 
       await tx.run('INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
@@ -1583,6 +1322,11 @@ export async function recalculateOrderDistribution(
     if (shares.length === 0) {
       shares = await getDefaultDistributionShares(executor);
     }
+  }
+
+  if (shares.length === 0) {
+    await executor.run('DELETE FROM team_earnings WHERE order_id = ?', [orderId]);
+    return;
   }
 
   const existingEarnings = await executor.get<{ net_profit_basis: number }>(

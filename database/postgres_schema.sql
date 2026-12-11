@@ -230,6 +230,22 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
+-- Indexes for foreign keys and frequent ledger/dashboard queries
+CREATE INDEX IF NOT EXISTS idx_users_team_member_id ON users(team_member_id);
+CREATE INDEX IF NOT EXISTS idx_meetings_inquiry_id ON meetings(inquiry_id);
+CREATE INDEX IF NOT EXISTS idx_orders_client_id ON orders(client_id);
+CREATE INDEX IF NOT EXISTS idx_orders_inquiry_id ON orders(inquiry_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_order_id ON tasks(order_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_assigned_member_id ON tasks(assigned_member_id);
+CREATE INDEX IF NOT EXISTS idx_income_transactions_order_id ON income_transactions(order_id);
+CREATE INDEX IF NOT EXISTS idx_income_transactions_client_id ON income_transactions(client_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_order_id ON expenses(order_id);
+CREATE INDEX IF NOT EXISTS idx_team_earnings_order_id ON team_earnings(order_id);
+CREATE INDEX IF NOT EXISTS idx_team_earnings_member_id ON team_earnings(member_id);
+CREATE INDEX IF NOT EXISTS idx_team_payouts_member_id ON team_payouts(member_id);
+CREATE INDEX IF NOT EXISTS idx_team_payouts_order_id ON team_payouts(order_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+
 -- Enable Row Level Security across all tables (server connects via SUPABASE_DB_URL postgres role)
 ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;

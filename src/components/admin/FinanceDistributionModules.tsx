@@ -205,6 +205,13 @@ export function IncomeModule({
                 </td>
               </tr>
             ))}
+            {incomeTransactions.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                  No income transactions recorded yet. Click “Record Payment” after creating an order.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -230,15 +237,20 @@ export function IncomeModule({
                 <label className="mb-1 block text-xs text-[#BEB4D6]">Order *</label>
                 <select
                   required
-                  value={orderId}
+                  value={orders.length > 0 ? orderId : ''}
                   onChange={(e) => setOrderId(Number(e.target.value))}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  disabled={orders.length === 0}
+                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white disabled:opacity-60"
                 >
-                  {orders.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.orderNumber} — {o.projectName} ({o.clientName})
-                    </option>
-                  ))}
+                  {orders.length === 0 ? (
+                    <option value="">No orders yet — create an order first</option>
+                  ) : (
+                    orders.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.orderNumber} — {o.projectName} ({o.clientName})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -303,7 +315,11 @@ export function IncomeModule({
                 <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">
+                <button
+                  type="submit"
+                  disabled={orders.length === 0}
+                  className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
                   Save Payment
                 </button>
               </div>
@@ -505,6 +521,15 @@ export function ExpenseModule({
                 </td>
               </tr>
             ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                  {expenses.length === 0
+                    ? 'No expenses recorded yet. Click “Add Expense” to log studio or project expenses.'
+                    : 'No expenses match your search or category filter.'}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -782,6 +807,13 @@ export function FinancialOverviewModule({
                 </tr>
               );
             })}
+            {orders.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                  No project orders recorded yet.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -838,12 +870,14 @@ export function RevenueDistributionModule({
   const [payoutErr, setPayoutErr] = React.useState('');
 
   React.useEffect(() => {
-    if (defaultDistribution.length > 0) setDefaultDraft(defaultDistribution);
+    setDefaultDraft(defaultDistribution);
   }, [defaultDistribution]);
 
   React.useEffect(() => {
     if (orders.length > 0 && !orders.some((o) => o.id === selectedOrderId)) {
       setSelectedOrderId(orders[0].id);
+    } else if (orders.length === 0 && selectedOrderId !== 0) {
+      setSelectedOrderId(0);
     }
   }, [orders, selectedOrderId]);
 
@@ -857,7 +891,11 @@ export function RevenueDistributionModule({
   const selectedRule = projectDistributions.find((r) => r.orderId === selectedOrder?.id);
 
   React.useEffect(() => {
-    if (!selectedOrder) return;
+    if (!selectedOrder) {
+      setOrderMode('default');
+      setOrderDraft(defaultDistribution);
+      return;
+    }
     if (selectedRule) {
       setOrderMode(selectedRule.mode);
       setOrderDraft(
@@ -1030,13 +1068,13 @@ export function RevenueDistributionModule({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-lg font-semibold text-white">
-            4-Member Net Profit Revenue Distribution
+            Team Net Profit Revenue Distribution
           </h2>
           <p className="text-xs text-[#BEB4D6]">
             Mandatory Basis: Member Earnings = (Project Received Revenue − Applicable Expenses) × Member %
           </p>
         </div>
-        {canManageFinance && (
+        {canManageFinance && teamMembers.length > 0 && (
           <button
             type="button"
             onClick={() => setShowPayoutModal(true)}
@@ -1048,46 +1086,52 @@ export function RevenueDistributionModule({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {memberSummaries.map((s) => (
-          <div key={s.member.id} className="rounded-xl border border-white/10 bg-[#190D30] p-5">
-            <p className="font-display text-base font-semibold text-white">{s.member.name}</p>
-            <p className="text-xs text-[#A855F7]">{s.member.designation}</p>
-            <div className="mt-4 space-y-1.5 border-t border-white/8 pt-3 text-xs">
-              <div className="flex justify-between">
-                <span className="text-[#BEB4D6]">Calculated Share</span>
-                <span className="font-mono font-semibold text-white tabular-nums">
-                  {formatMoney(s.totalEarned, currency)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#BEB4D6]">Finalized Earnings</span>
-                <span className="font-mono text-white/90 tabular-nums">
-                  {formatMoney(s.finalizedEarned, currency)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#BEB4D6]">Provisional Earnings</span>
-                <span className="font-mono text-[#BEB4D6] tabular-nums">
-                  {formatMoney(s.provisionalEarned, currency)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#BEB4D6]">Paid Out</span>
-                <span className="font-mono text-emerald-400 tabular-nums">
-                  {formatMoney(s.totalPaidOut, currency)}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-white/8 pt-1.5">
-                <span className="text-[#BEB4D6]">Pending Payout</span>
-                <span className="font-mono font-semibold text-amber-400 tabular-nums">
-                  {formatMoney(s.pendingPayout, currency)}
-                </span>
+      {memberSummaries.length === 0 ? (
+        <div className="rounded-xl border border-white/10 bg-[#190D30] p-8 text-center text-xs text-[#BEB4D6]">
+          No employees or team members added yet. Add members in <span className="text-white font-medium">Team Management</span> to configure profit-sharing percentages and track payouts.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {memberSummaries.map((s) => (
+            <div key={s.member.id} className="rounded-xl border border-white/10 bg-[#190D30] p-5">
+              <p className="font-display text-base font-semibold text-white">{s.member.name}</p>
+              <p className="text-xs text-[#A855F7]">{s.member.designation}</p>
+              <div className="mt-4 space-y-1.5 border-t border-white/8 pt-3 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-[#BEB4D6]">Calculated Share</span>
+                  <span className="font-mono font-semibold text-white tabular-nums">
+                    {formatMoney(s.totalEarned, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#BEB4D6]">Finalized Earnings</span>
+                  <span className="font-mono text-white/90 tabular-nums">
+                    {formatMoney(s.finalizedEarned, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#BEB4D6]">Provisional Earnings</span>
+                  <span className="font-mono text-[#BEB4D6] tabular-nums">
+                    {formatMoney(s.provisionalEarned, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#BEB4D6]">Paid Out</span>
+                  <span className="font-mono text-emerald-400 tabular-nums">
+                    {formatMoney(s.totalPaidOut, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-white/8 pt-1.5">
+                  <span className="text-[#BEB4D6]">Pending Payout</span>
+                  <span className="font-mono font-semibold text-amber-400 tabular-nums">
+                    {formatMoney(s.pendingPayout, currency)}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {canManageFinance && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -1104,31 +1148,37 @@ export function RevenueDistributionModule({
             </p>
 
             <div className="mt-4 space-y-3">
-              {defaultDraft.map((item, idx) => (
-                <div key={item.memberId} className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-white">
-                    {teamMembers.find((m) => m.id === item.memberId)?.name || item.memberName}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.5"
-                      aria-label={`Default percentage for ${item.memberName}`}
-                      value={item.percentage}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setDefaultDraft((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, percentage: val } : row))
-                        );
-                      }}
-                      className="w-24 rounded-lg border border-white/10 bg-[#0E071B] px-3 py-1.5 text-right font-mono text-sm text-white"
-                    />
-                    <span className="text-xs text-[#BEB4D6]">%</span>
+              {defaultDraft.length === 0 ? (
+                <p className="rounded-lg border border-white/8 bg-[#0E071B]/60 px-3 py-4 text-center text-xs text-[#BEB4D6]">
+                  No team members configured yet.
+                </p>
+              ) : (
+                defaultDraft.map((item, idx) => (
+                  <div key={item.memberId} className="flex items-center justify-between gap-3">
+                    <span className="text-sm text-white">
+                      {teamMembers.find((m) => m.id === item.memberId)?.name || item.memberName}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        aria-label={`Default percentage for ${item.memberName}`}
+                        value={item.percentage}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setDefaultDraft((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, percentage: val } : row))
+                          );
+                        }}
+                        className="w-24 rounded-lg border border-white/10 bg-[#0E071B] px-3 py-1.5 text-right font-mono text-sm text-white"
+                      />
+                      <span className="text-xs text-[#BEB4D6]">%</span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
@@ -1147,7 +1197,7 @@ export function RevenueDistributionModule({
 
             <button
               type="submit"
-              disabled={!defaultValidation.valid}
+              disabled={!defaultValidation.valid || defaultDraft.length === 0}
               className="mt-4 w-full rounded-lg border border-white/15 bg-[#0E071B] px-4 py-2 text-sm font-medium text-white hover:border-[#A855F7] disabled:opacity-50"
             >
               Save Default Percentages
@@ -1172,13 +1222,18 @@ export function RevenueDistributionModule({
                 aria-label="Select order for revenue distribution"
                 value={selectedOrder?.id || ''}
                 onChange={(e) => setSelectedOrderId(Number(e.target.value))}
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white"
+                disabled={orders.length === 0}
+                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white disabled:opacity-60"
               >
-                {orders.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.orderNumber} — {o.projectName}
-                  </option>
-                ))}
+                {orders.length === 0 ? (
+                  <option value="">No orders yet</option>
+                ) : (
+                  orders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.orderNumber} — {o.projectName}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -1308,7 +1363,7 @@ export function RevenueDistributionModule({
 
             <button
               type="submit"
-              disabled={!orderValidation.valid}
+              disabled={!orderValidation.valid || !selectedOrder || teamMembers.length === 0}
               className="mt-4 w-full rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA] disabled:opacity-50"
             >
               Save & Apply Project Distribution
@@ -1353,6 +1408,13 @@ export function RevenueDistributionModule({
                   <td className="px-4 py-2.5 text-white/80">{e.status}</td>
                 </tr>
               ))}
+              {teamEarnings.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-[#BEB4D6]">
+                    No earnings calculated yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

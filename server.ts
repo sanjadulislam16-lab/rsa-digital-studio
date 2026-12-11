@@ -8,9 +8,12 @@ import { z } from 'zod';
 import {
   DEFAULT_WEBSITE_SETTINGS,
   db,
+  ensureAllTablesExist,
+  getDatabaseStatusSummary,
   getDefaultDistributionShares,
   initializeDatabase,
   recalculateOrderDistribution,
+  resetAllStudioData,
   writeAuditLog,
 } from './server/db.ts';
 import {
@@ -347,7 +350,7 @@ app.post('/api/auth/setup-admin', async (req, res) => {
 
     const userId = await db.insert(
       `INSERT INTO users (name, email, password_hash, role, team_member_id, is_active)
-       VALUES (?, ?, ?, 'Super Admin', 1, 1)`,
+       VALUES (?, ?, ?, 'Super Admin', NULL, 1)`,
       [name, email.toLowerCase(), passwordHash]
     );
 
@@ -356,7 +359,7 @@ app.post('/api/auth/setup-admin', async (req, res) => {
       name,
       email: email.toLowerCase(),
       role: 'Super Admin' as UserRole,
-      teamMemberId: 1,
+      teamMemberId: null,
       isActive: true,
       createdAt: new Date().toISOString(),
     };
@@ -408,7 +411,7 @@ app.post('/api/auth/login', async (req, res) => {
 
       if (!existing && (await getAdminUserCount()) === 0) {
         const insertedId = await db.insert(
-          "INSERT INTO users (name, email, password_hash, role, team_member_id, is_active) VALUES (?, ?, ?, 'Super Admin', 1, 1)",
+          "INSERT INTO users (name, email, password_hash, role, team_member_id, is_active) VALUES (?, ?, ?, 'Super Admin', NULL, 1)",
           ['Studio Administrator', email, hashPassword(envPass)]
         );
         existing = {
@@ -416,7 +419,7 @@ app.post('/api/auth/login', async (req, res) => {
           name: 'Studio Administrator',
           email,
           role: 'Super Admin',
-          teamMemberId: 1,
+          teamMemberId: null,
           isActive: 1,
           createdAt: new Date().toISOString(),
         };
@@ -934,7 +937,7 @@ const orderSchema = z.object({
   orderDate: z.string().trim().min(4).max(30),
   deliveryDate: z.string().trim().max(30).optional().default(''),
   agreedAmount: z.number().min(0),
-  assignedMemberIds: z.array(z.number().int().positive()).max(4).optional().default([]),
+  assignedMemberIds: z.array(z.number().int().positive()).max(50).optional().default([]),
   status: z.enum(['New', 'Pending', 'In Progress', 'Under Review', 'Completed', 'Cancelled']),
   internalNotes: z.string().trim().max(2000).optional().default(''),
 });
@@ -2316,6 +2319,73 @@ app.delete(
   }
 );
 
+const teamMemberSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  designation: z.string().trim().min(2).max(120),
+  bio: z.string().trim().max(2000).optional().default(''),
+  profileImage: z.string().trim().max(2000).optional().default(''),
+  skills: z.array(z.string().trim().max(80)).optional().default([]),
+  socialLinks: z.record(z.string(), z.string()).optional().default({}),
+});
+
+app.post(
+  '/api/admin/team',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req: AuthenticatedRequest, res) => {
+    const parsed = teamMemberSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Provide a valid name and designation (min 2 characters).' });
+      return;
+    }
+    const d = parsed.data;
+    try {
+      const memberId = await db.transaction(async (tx) => {
+        const orderRow = await tx.get<{ maxOrder: number | string | null }>(
+          'SELECT MAX(display_order) as "maxOrder" FROM team_members'
+        );
+        const nextOrder = Number(orderRow?.maxOrder ?? 0) + 1;
+        const createdId = await tx.insert(
+          `INSERT INTO team_members (name, designation, bio, profile_image, skills_json, social_links_json, display_order, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+          [
+            d.name,
+            d.designation,
+            d.bio,
+            sanitizeSafeUrl(d.profileImage),
+            JSON.stringify(d.skills),
+            JSON.stringify(d.socialLinks),
+            nextOrder,
+          ]
+        );
+        await tx.run(
+          `INSERT INTO default_distribution_rules (member_id, percentage)
+           VALUES (?, 0)
+           ON CONFLICT(member_id) DO NOTHING`,
+          [createdId]
+        );
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'CREATE_TEAM_MEMBER',
+            entityType: 'team_member',
+            entityId: createdId,
+            details: { name: d.name, designation: d.designation },
+          },
+          tx
+        );
+        return createdId;
+      });
+      res.status(201).json({ id: memberId });
+    } catch (err) {
+      console.error('Create team member failed:', err);
+      res.status(500).json({ error: 'Failed to create team member.' });
+    }
+  }
+);
+
 app.put(
   '/api/admin/team/:id',
   requireAuth,
@@ -2354,6 +2424,127 @@ app.put(
     } catch (err) {
       console.error('Update team member failed:', err);
       res.status(500).json({ error: 'Failed to update team member.' });
+    }
+  }
+);
+
+app.delete(
+  '/api/admin/team/:id',
+  requireAuth,
+  requireRoles('Super Admin', 'Admin / Manager'),
+  async (req: AuthenticatedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid team member ID.' });
+      return;
+    }
+    try {
+      const existing = await db.get<any>('SELECT id, name FROM team_members WHERE id = ?', [id]);
+      if (!existing) {
+        res.status(404).json({ error: 'Team member not found.' });
+        return;
+      }
+      const payoutRow = await db.get<{ cnt: number | string }>(
+        'SELECT COUNT(*) as cnt FROM team_payouts WHERE member_id = ?',
+        [id]
+      );
+      if (Number(payoutRow?.cnt ?? 0) > 0) {
+        res.status(400).json({
+          error: 'Cannot delete a team member who already has recorded payouts.',
+        });
+        return;
+      }
+      await db.transaction(async (tx) => {
+        await tx.run('UPDATE users SET team_member_id = NULL WHERE team_member_id = ?', [id]);
+        await tx.run('UPDATE tasks SET assigned_member_id = NULL WHERE assigned_member_id = ?', [id]);
+        await tx.run('DELETE FROM team_members WHERE id = ?', [id]);
+        await writeAuditLog(
+          {
+            actorUserId: req.authUser!.id,
+            actorEmail: req.authUser!.email,
+            actorRole: req.authUser!.role,
+            action: 'DELETE_TEAM_MEMBER',
+            entityType: 'team_member',
+            entityId: id,
+            details: { name: existing.name },
+          },
+          tx
+        );
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete team member failed:', err);
+      res.status(500).json({ error: 'Failed to delete team member.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/system/reset-data',
+  requireAuth,
+  requireRoles('Super Admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const resetWebsiteSettings = Boolean(req.body?.resetWebsiteSettings);
+      await resetAllStudioData({ resetWebsiteSettings });
+      if (fs.existsSync(UPLOADS_DIR)) {
+        for (const entry of fs.readdirSync(UPLOADS_DIR)) {
+          fs.rmSync(path.join(UPLOADS_DIR, entry), { recursive: true, force: true });
+        }
+      }
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'RESET_ALL_STUDIO_DATA',
+        entityType: 'system',
+        entityId: 'workspace',
+        details: { resetWebsiteSettings },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Reset all studio data failed:', err);
+      res.status(500).json({ error: 'Failed to reset studio data.' });
+    }
+  }
+);
+
+app.get(
+  '/api/admin/system/database-status',
+  requireAuth,
+  requireRoles('Super Admin'),
+  async (_req, res) => {
+    try {
+      const status = await getDatabaseStatusSummary();
+      res.json(status);
+    } catch (err) {
+      console.error('Failed to load database status:', err);
+      res.status(500).json({ error: 'Failed to inspect database tables.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/system/ensure-tables',
+  requireAuth,
+  requireRoles('Super Admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const result = await ensureAllTablesExist();
+      const status = await getDatabaseStatusSummary();
+      await writeAuditLog({
+        actorUserId: req.authUser!.id,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'ENSURE_DATABASE_TABLES',
+        entityType: 'system',
+        entityId: result.engine,
+        details: { tablesCreatedOrVerified: result.tablesCreatedOrVerified },
+      });
+      res.json({ success: true, ...result, status });
+    } catch (err) {
+      console.error('Failed to verify/create database tables:', err);
+      res.status(500).json({ error: 'Failed to create or verify database tables.' });
     }
   }
 );

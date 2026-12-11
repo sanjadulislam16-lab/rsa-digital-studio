@@ -669,7 +669,7 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* 6. Our Team (4 Profiles) */}
+        {/* 6. Our Team */}
         <section id="team" className="border-b border-white/10">
           <div className="mx-auto max-w-[1280px] px-6 py-20">
             <div className="max-w-2xl">
@@ -678,51 +678,59 @@ export function PublicSite({
                 আমাদের মূল স্টুডিও টিম
               </h2>
               <p className="mt-3 text-base text-[#BEB4D6]">
-                প্রতিটি প্রজেক্ট ব্র্যান্ড, কোড, মোশন এবং গ্রোথ বিশেষজ্ঞ চারজন পার্টনারের সরাসরি
+                প্রতিটি প্রজেক্ট ব্র্যান্ড, কোড, মোশন এবং গ্রোথ বিশেষজ্ঞ আমাদের নিবেদিত টিমের সরাসরি
                 তত্ত্বাবধানে পরিচালিত হয়।
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {team.slice(0, 4).map((member, index) => (
-                <motion.article
-                  key={member.id}
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{
-                    duration: 0.38,
-                    delay: index * 0.07,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  whileHover={{ y: -4 }}
-                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#190D30]/80 p-6 transition-colors hover:border-[#A855F7]/50"
-                >
-                  <div>
-                    <TeamAvatarVisual member={member} />
-                    <h3 className="mt-5 font-display text-lg font-semibold text-white">
-                      {member.name}
-                    </h3>
-                    <p className="mt-0.5 text-sm text-[#C084FC]">{member.designation}</p>
-                    <p className="mt-3 text-sm leading-relaxed text-[#BEB4D6]">{member.bio}</p>
-                  </div>
+            {team.length === 0 ? (
+              <div className="mt-10 rounded-2xl border border-white/10 bg-[#190D30]/60 p-12 text-center">
+                <p className="text-base text-[#BEB4D6]">
+                  এখনো কোনো টিম মেম্বার যুক্ত করা হয়নি। অ্যাডমিন প্যানেলের Team Management থেকে টিম মেম্বার যুক্ত করুন।
+                </p>
+              </div>
+            ) : (
+              <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                {team.map((member, index) => (
+                  <motion.article
+                    key={member.id}
+                    initial={{ opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{
+                      duration: 0.38,
+                      delay: (index % 4) * 0.07,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    whileHover={{ y: -4 }}
+                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#190D30]/80 p-6 transition-colors hover:border-[#A855F7]/50"
+                  >
+                    <div>
+                      <TeamAvatarVisual member={member} />
+                      <h3 className="mt-5 font-display text-lg font-semibold text-white">
+                        {member.name}
+                      </h3>
+                      <p className="mt-0.5 text-sm text-[#C084FC]">{member.designation}</p>
+                      <p className="mt-3 text-sm leading-relaxed text-[#BEB4D6]">{member.bio}</p>
+                    </div>
 
-                  <div className="mt-5 border-t border-white/10 pt-4">
-                    <p className="text-xs leading-relaxed text-white/85">
-                      {member.skills.join(' · ')}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMember(member)}
-                      className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#C084FC] hover:underline"
-                    >
-                      <span>প্রোফাইল দেখুন</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
+                    <div className="mt-5 border-t border-white/10 pt-4">
+                      <p className="text-xs leading-relaxed text-white/85">
+                        {member.skills.join(' · ')}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMember(member)}
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#C084FC] hover:underline"
+                      >
+                        <span>প্রোফাইল দেখুন</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 

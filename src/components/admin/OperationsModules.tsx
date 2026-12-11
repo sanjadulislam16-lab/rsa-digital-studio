@@ -412,6 +412,9 @@ export function OrdersModule({
                     onChange={(e) => setClientId(Number(e.target.value))}
                     className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
                   >
+                    {clients.length === 0 && (
+                      <option value={0}>No clients yet — add a client first</option>
+                    )}
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} {c.companyName ? `(${c.companyName})` : ''}
@@ -507,6 +510,11 @@ export function OrdersModule({
                 <div>
                   <label className="mb-1 block text-xs text-[#BEB4D6]">Assigned Team Members</label>
                   <div className="flex flex-wrap gap-2 pt-1">
+                    {teamMembers.length === 0 && (
+                      <span className="text-xs text-[#BEB4D6]">
+                        No employees added yet (you can assign later).
+                      </span>
+                    )}
                     {teamMembers.map((m) => {
                       const active = assignedMemberIds.includes(m.id);
                       return (
@@ -823,6 +831,13 @@ export function ClientsModule({
                 </td>
               </tr>
             ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-sm text-[#BEB4D6]">
+                  No clients added yet.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -905,14 +920,27 @@ export function TeamManagementModule({
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
   onReload: () => Promise<void>;
 }) {
+  const [showMemberModal, setShowMemberModal] = React.useState(false);
   const [editing, setEditing] = React.useState<TeamMember | null>(null);
   const [name, setName] = React.useState('');
   const [designation, setDesignation] = React.useState('');
   const [bio, setBio] = React.useState('');
   const [profileImage, setProfileImage] = React.useState('');
   const [skillsText, setSkillsText] = React.useState('');
+  const [memberError, setMemberError] = React.useState('');
 
   const canEditTeam = user.role === 'Super Admin' || user.role === 'Admin / Manager';
+
+  function openAdd() {
+    setEditing(null);
+    setName('');
+    setDesignation('');
+    setBio('');
+    setProfileImage('');
+    setSkillsText('');
+    setMemberError('');
+    setShowMemberModal(true);
+  }
 
   function openEdit(m: TeamMember) {
     setEditing(m);
@@ -921,27 +949,60 @@ export function TeamManagementModule({
     setBio(m.bio);
     setProfileImage(m.profileImage || '');
     setSkillsText(m.skills.join(', '));
+    setMemberError('');
+    setShowMemberModal(true);
   }
 
   async function handleSaveMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!editing) return;
-    const res = await apiFetch(`/api/admin/team/${editing.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        name,
-        designation,
-        bio,
-        profileImage,
-        skills: skillsText
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }),
-    });
+    setMemberError('');
+    const trimmedName = name.trim();
+    const trimmedDesignation = designation.trim();
+    if (trimmedName.length < 2) {
+      setMemberError('Name must be at least 2 characters.');
+      return;
+    }
+    if (trimmedDesignation.length < 2) {
+      setMemberError('Designation must be at least 2 characters.');
+      return;
+    }
+    const payload = {
+      name: trimmedName,
+      designation: trimmedDesignation,
+      bio: bio.trim(),
+      profileImage: profileImage.trim(),
+      skills: skillsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
+    const res = editing
+      ? await apiFetch(`/api/admin/team/${editing.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        })
+      : await apiFetch('/api/admin/team', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
     if (res.ok) {
+      setShowMemberModal(false);
       setEditing(null);
       await onReload();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setMemberError(data.error || 'Could not save team member.');
+    }
+  }
+
+  async function handleDeleteMember(id: number) {
+    setMemberError('');
+    const res = await apiFetch(`/api/admin/team/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await onReload();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setMemberError(data.error || 'Could not delete team member.');
     }
   }
 
@@ -956,30 +1017,71 @@ export function TeamManagementModule({
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="font-display text-lg font-semibold text-white">
-          Core 4 Studio Members (Synced to Public Website)
-        </h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {teamMembers.map((m) => (
-            <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#190D30] p-5">
-              <div>
-                <p className="font-display text-base font-semibold text-white">{m.name}</p>
-                <p className="text-xs text-[#A855F7]">{m.designation}</p>
-                <p className="mt-2 text-xs leading-relaxed text-[#BEB4D6]">{m.bio}</p>
-                <p className="mt-2 text-xs text-white/80">{m.skills.join(' · ')}</p>
-              </div>
-              {canEditTeam && (
-                <button
-                  type="button"
-                  onClick={() => openEdit(m)}
-                  className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#A855F7] shrink-0"
-                >
-                  Edit Profile
-                </button>
-              )}
-            </div>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="font-display text-lg font-semibold text-white">
+            Studio Employees & Team Members (Synced to Public Website)
+          </h2>
+          {canEditTeam && (
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Employee / Member</span>
+            </button>
+          )}
         </div>
+
+        {memberError && !showMemberModal && (
+          <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+            {memberError}
+          </div>
+        )}
+
+        {teamMembers.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-white/10 bg-[#190D30] p-8 text-center">
+            <p className="text-sm text-[#BEB4D6]">
+              No employees or team members added yet. Add your team members to display them on the website and assign orders or revenue shares.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            {teamMembers.map((m) => (
+              <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#190D30] p-5">
+                <div className="min-w-0">
+                  <p className="font-display text-base font-semibold text-white">{m.name}</p>
+                  <p className="text-xs text-[#A855F7]">{m.designation}</p>
+                  {m.bio && (
+                    <p className="mt-2 text-xs leading-relaxed text-[#BEB4D6]">{m.bio}</p>
+                  )}
+                  {m.skills.length > 0 && (
+                    <p className="mt-2 text-xs text-white/80">{m.skills.join(' · ')}</p>
+                  )}
+                </div>
+                {canEditTeam && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(m)}
+                      className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#A855F7]"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${m.name}`}
+                      onClick={() => handleDeleteMember(m.id)}
+                      className="rounded-lg border border-white/10 p-1.5 text-red-400 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div>
@@ -1025,22 +1127,49 @@ export function TeamManagementModule({
         </div>
       </div>
 
-      {editing && (
+      {showMemberModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="font-display text-lg font-semibold text-white">Edit Team Member</h3>
-              <button type="button" onClick={() => setEditing(null)} className="text-[#BEB4D6]"><X className="h-4 w-4" /></button>
+              <h3 className="font-display text-lg font-semibold text-white">
+                {editing ? 'Edit Team Member' : 'Add Employee / Team Member'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMemberModal(false);
+                  setEditing(null);
+                }}
+                className="text-[#BEB4D6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
             <form onSubmit={handleSaveMember} className="mt-4 space-y-3">
-              <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" required value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Designation" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <textarea rows={3} required value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Biography" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              {memberError && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  {memberError}
+                </div>
+              )}
+              <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated, optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <input type="text" value={profileImage} onChange={(e) => setProfileImage(e.target.value)} placeholder="Profile Image URL (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
-                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">Save Profile</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMemberModal(false);
+                    setEditing(null);
+                  }}
+                  className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">
+                  {editing ? 'Save Profile' : 'Add Member'}
+                </button>
               </div>
             </form>
           </div>

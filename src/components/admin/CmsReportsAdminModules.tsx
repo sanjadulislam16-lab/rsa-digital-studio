@@ -1,10 +1,13 @@
 import React from 'react';
 import {
   Check,
+  Copy,
+  Database,
   Download,
   ExternalLink,
   Plus,
   Printer,
+  RefreshCw,
   Star,
   Trash2,
   Upload,
@@ -189,6 +192,13 @@ export function BookingsModule({
                   </td>
                 </tr>
               ))}
+              {inquiries.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                    No client inquiries received yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -254,6 +264,13 @@ export function BookingsModule({
                   </td>
                 </tr>
               ))}
+              {meetings.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                    No meeting requests yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -381,7 +398,7 @@ export function PortfolioAdminModule({
 
   const [title, setTitle] = React.useState('');
   const [category, setCategory] = React.useState<PortfolioProject['category']>('Web Development');
-  const [thumbnail, setThumbnail] = React.useState('/src/assets/images/service_web_development_1796813525506.jpg');
+  const [thumbnail, setThumbnail] = React.useState('');
   const [videoUrl, setVideoUrl] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [completionDate, setCompletionDate] = React.useState(new Date().toISOString().slice(0, 10));
@@ -396,7 +413,7 @@ export function PortfolioAdminModule({
     setEditing(null);
     setTitle('');
     setCategory('Web Development');
-    setThumbnail('/src/assets/images/service_web_development_1796813525506.jpg');
+    setThumbnail('');
     setVideoUrl('');
     setDescription('');
     setCompletionDate(new Date().toISOString().slice(0, 10));
@@ -578,6 +595,11 @@ export function PortfolioAdminModule({
           </div>
         ))}
       </div>
+      {portfolio.length === 0 && (
+        <div className="rounded-xl border border-white/10 bg-[#190D30] p-10 text-center text-xs text-[#BEB4D6]">
+          No portfolio projects added yet. Click “Add Project” to showcase your studio work on the public website.
+        </div>
+      )}
 
       {showModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
@@ -1230,10 +1252,12 @@ export function UsersPermissionsModule({
 
 export function SettingsModule({
   settings,
+  isSuperAdmin = false,
   apiFetch,
   onReload,
 }: {
   settings: WebsiteSettings;
+  isSuperAdmin?: boolean;
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
   onReload: () => Promise<void>;
 }) {
@@ -1241,8 +1265,55 @@ export function SettingsModule({
   const [locationText, setLocationText] = React.useState(settings.locationText);
   const [msg, setMsg] = React.useState('');
 
+  const [confirmReset, setConfirmReset] = React.useState(false);
+  const [resetCmsToo, setResetCmsToo] = React.useState(false);
+  const [resetting, setResetting] = React.useState(false);
+  const [resetMsg, setResetMsg] = React.useState('');
+  const [resetErr, setResetErr] = React.useState('');
+
+  const [dbStatus, setDbStatus] = React.useState<{
+    engine: 'supabase' | 'sqlite';
+    connectionNote: string;
+    postgresSchemaSql: string;
+    tables: Array<{ name: string; exists: boolean; rowCount: number }>;
+  } | null>(null);
+  const [dbLoading, setDbLoading] = React.useState(false);
+  const [dbMsg, setDbMsg] = React.useState('');
+  const [dbErr, setDbErr] = React.useState('');
+  const [copiedSql, setCopiedSql] = React.useState(false);
+  const [showSqlPreview, setShowSqlPreview] = React.useState(false);
+
+  React.useEffect(() => {
+    setCurrencySymbol(settings.currencySymbol || '৳');
+    setLocationText(settings.locationText);
+  }, [settings]);
+
+  const loadDbStatus = React.useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setDbLoading(true);
+    setDbErr('');
+    try {
+      const res = await apiFetch('/api/admin/system/database-status');
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setDbStatus(data);
+      } else {
+        setDbErr(data.error || 'Could not inspect database tables.');
+      }
+    } catch {
+      setDbErr('Network error while checking database tables.');
+    } finally {
+      setDbLoading(false);
+    }
+  }, [isSuperAdmin, apiFetch]);
+
+  React.useEffect(() => {
+    void loadDbStatus();
+  }, [loadDbStatus]);
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    setMsg('');
     const res = await apiFetch('/api/admin/settings', {
       method: 'PUT',
       body: JSON.stringify({ currencySymbol, locationText }),
@@ -1253,22 +1324,219 @@ export function SettingsModule({
     }
   }
 
+  async function handleEnsureTables() {
+    setDbErr('');
+    setDbMsg('');
+    setDbLoading(true);
+    try {
+      const res = await apiFetch('/api/admin/system/ensure-tables', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDbErr(data.error || 'Could not verify or create tables.');
+      } else {
+        if (data.status) setDbStatus(data.status);
+        setDbMsg(
+          `Verified and ensured all ${data.tablesCreatedOrVerified} required tables on ${
+            data.engine === 'supabase' ? 'Supabase PostgreSQL' : 'Local SQLite'
+          }.`
+        );
+        await onReload();
+      }
+    } catch {
+      setDbErr('Network error while creating tables.');
+    } finally {
+      setDbLoading(false);
+    }
+  }
+
+  async function handleCopySql() {
+    if (!dbStatus?.postgresSchemaSql) return;
+    try {
+      await navigator.clipboard.writeText(dbStatus.postgresSchemaSql);
+      setCopiedSql(true);
+      setTimeout(() => setCopiedSql(false), 2500);
+    } catch {
+      setShowSqlPreview(true);
+    }
+  }
+
+  async function handleFactoryReset() {
+    setResetErr('');
+    setResetMsg('');
+    setResetting(true);
+    try {
+      const res = await apiFetch('/api/admin/system/reset-data', {
+        method: 'POST',
+        body: JSON.stringify({ resetWebsiteSettings: resetCmsToo }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setResetErr(data.error || 'Could not reset studio data.');
+      } else {
+        setConfirmReset(false);
+        setResetMsg('All studio business data (employees, clients, orders, income, expenses, payouts, portfolio, tasks, inquiries, and meetings) has been reset to zero.');
+        await onReload();
+        await loadDbStatus();
+      }
+    } catch {
+      setResetErr('Network error while resetting data.');
+    } finally {
+      setResetting(false);
+    }
+  }
+
   return (
-    <form onSubmit={save} className="max-w-xl space-y-4 rounded-xl border border-white/10 bg-[#190D30] p-6">
-      <h2 className="font-display text-lg font-semibold text-white">Studio Financial & System Settings</h2>
-      <div>
-        <label className="mb-1 block text-xs text-[#BEB4D6]">Currency Symbol</label>
-        <input type="text" value={currencySymbol} onChange={(e) => setCurrencySymbol(e.target.value)} className="w-32 rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 font-mono text-sm text-white" />
-      </div>
-      <div>
-        <label className="mb-1 block text-xs text-[#BEB4D6]">Studio Location Text</label>
-        <input type="text" value={locationText} onChange={(e) => setLocationText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-      </div>
-      {msg && <p className="text-xs text-emerald-400">{msg}</p>}
-      <button type="submit" className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white">
-        Save Settings
-      </button>
-    </form>
+    <div className="max-w-3xl space-y-6">
+      <form onSubmit={save} className="max-w-xl space-y-4 rounded-xl border border-white/10 bg-[#190D30] p-6">
+        <h2 className="font-display text-lg font-semibold text-white">Studio Financial & System Settings</h2>
+        <div>
+          <label className="mb-1 block text-xs text-[#BEB4D6]">Currency Symbol</label>
+          <input type="text" value={currencySymbol} onChange={(e) => setCurrencySymbol(e.target.value)} className="w-32 rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 font-mono text-sm text-white" />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs text-[#BEB4D6]">Studio Location Text</label>
+          <input type="text" value={locationText} onChange={(e) => setLocationText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+        </div>
+        {msg && <p className="text-xs text-emerald-400">{msg}</p>}
+        <button type="submit" className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white">
+          Save Settings
+        </button>
+      </form>
+
+      {isSuperAdmin && (
+        <div className="space-y-4 rounded-xl border border-white/10 bg-[#190D30] p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 font-display text-base font-semibold text-white">
+                <Database className="h-4 w-4 text-[#A855F7]" />
+                <span>Database Tables & Schema (18 Required Tables)</span>
+              </h3>
+              <p className="mt-1 text-xs text-[#BEB4D6]">
+                {dbStatus ? dbStatus.connectionNote : 'Checking active database tables...'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={dbLoading}
+                onClick={handleEnsureTables}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A855F7] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#9333EA] disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
+                <span>Create / Verify All 18 Tables</span>
+              </button>
+              {dbStatus?.postgresSchemaSql && (
+                <button
+                  type="button"
+                  onClick={handleCopySql}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2 text-xs font-medium text-white hover:border-[#A855F7]"
+                >
+                  <Copy className="h-3.5 w-3.5 text-[#C084FC]" />
+                  <span>{copiedSql ? 'Copied Supabase SQL' : 'Copy Supabase SQL'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {dbErr && <p className="text-xs text-red-400">{dbErr}</p>}
+          {dbMsg && <p className="text-xs text-emerald-400">{dbMsg}</p>}
+
+          {dbStatus && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {dbStatus.tables.map((t) => (
+                <div
+                  key={t.name}
+                  className="flex items-center justify-between rounded-lg border border-white/8 bg-[#0E071B] px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-mono text-white/90">{t.name}</span>
+                  <span
+                    className={`ml-2 shrink-0 font-mono text-[11px] tabular-nums ${
+                      t.exists ? 'text-emerald-400' : 'text-red-400'
+                    }`}
+                  >
+                    {t.exists ? `${t.rowCount} rows` : 'Missing'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {dbStatus?.postgresSchemaSql && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowSqlPreview((v) => !v)}
+                className="text-xs text-[#C084FC] hover:underline"
+              >
+                {showSqlPreview ? 'Hide Supabase PostgreSQL SQL' : 'View Supabase PostgreSQL SQL Script'}
+              </button>
+              {showSqlPreview && (
+                <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-white/10 bg-[#0E071B] p-3 font-mono text-[11px] leading-relaxed text-[#BEB4D6]">
+                  {dbStatus.postgresSchemaSql}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {isSuperAdmin && (
+        <div className="max-w-xl space-y-4 rounded-xl border border-red-500/30 bg-[#190D30] p-6">
+          <div>
+            <h3 className="font-display text-base font-semibold text-white">
+              Factory Reset Studio Data (Zero All Records)
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#BEB4D6]">
+              Clears all employees, clients, orders, tasks, income, expenses, payouts, distribution rules, portfolio projects, inquiries, meetings, and uploaded media so you can set everything up from zero. Your admin login stays intact.
+            </p>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-white/90">
+            <input
+              type="checkbox"
+              checked={resetCmsToo}
+              onChange={(e) => setResetCmsToo(e.target.checked)}
+            />
+            <span>Also reset website copy & contact settings back to defaults</span>
+          </label>
+
+          {resetErr && <p className="text-xs text-red-400">{resetErr}</p>}
+          {resetMsg && <p className="text-xs text-emerald-400">{resetMsg}</p>}
+
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20"
+            >
+              Reset All Data to Zero...
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-red-500/40 bg-red-500/10 p-3">
+              <p className="text-xs text-red-100">
+                Confirm permanent deletion of all studio records?
+              </p>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={handleFactoryReset}
+                className="rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-60"
+              >
+                {resetting ? 'Resetting...' : 'Yes, Zero Everything'}
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setConfirmReset(false)}
+                className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-[#BEB4D6]"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1301,6 +1569,13 @@ export function AuditLogsModule({ auditLogs }: { auditLogs: AuditLogRecord[] }) 
               </td>
             </tr>
           ))}
+          {auditLogs.length === 0 && (
+            <tr>
+              <td colSpan={5} className="px-4 py-8 text-center text-[#BEB4D6]">
+                No activity logs recorded yet.
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
