@@ -1,13 +1,18 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { db } from './db.ts';
+import { db, getOrCreatePersistentAuthSecret } from './db.ts';
 import type { AuthUser, UserRole } from '../src/types/studio.ts';
 
-// Runtime-only fallback signing key if SESSION_SECRET is not provided via env
-const RUNTIME_SESSION_SECRET =
+let cachedSigningSecret: string | null =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
     ? process.env.SESSION_SECRET
-    : crypto.randomBytes(32).toString('hex');
+    : null;
+
+async function getSigningSecret(): Promise<string> {
+  if (cachedSigningSecret) return cachedSigningSecret;
+  cachedSigningSecret = await getOrCreatePersistentAuthSecret();
+  return cachedSigningSecret;
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -33,29 +38,33 @@ interface TokenPayload {
   exp: number;
 }
 
-export function createSessionToken(user: Pick<AuthUser, 'id' | 'email' | 'role'>): string {
+export async function createSessionToken(
+  user: Pick<AuthUser, 'id' | 'email' | 'role'>
+): Promise<string> {
+  const secret = await getSigningSecret();
   const payload: TokenPayload = {
     uid: user.id,
     email: user.email,
     role: user.role,
-    exp: Date.now() + 1000 * 60 * 60 * 12, // 12 hours
+    exp: Date.now() + 1000 * 60 * 60 * 24 * 7, // 7 days
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = crypto
-    .createHmac('sha256', RUNTIME_SESSION_SECRET)
+    .createHmac('sha256', secret)
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-export function verifySessionToken(token: string): TokenPayload | null {
+export async function verifySessionToken(token: string): Promise<TokenPayload | null> {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
 
+  const secret = await getSigningSecret();
   const expectedSig = crypto
-    .createHmac('sha256', RUNTIME_SESSION_SECRET)
+    .createHmac('sha256', secret)
     .update(encoded)
     .digest('base64url');
 
@@ -100,7 +109,7 @@ export async function requireAuth(
   }
 
   const token = header.slice('Bearer '.length).trim();
-  const payload = verifySessionToken(token);
+  const payload = await verifySessionToken(token);
   if (!payload) {
     res.status(401).json({ error: 'Session expired or invalid.' });
     return;
@@ -111,12 +120,13 @@ export async function requireAuth(
       id: number;
       name: string;
       email: string;
+      phone: string;
       role: UserRole;
       teamMemberId: number | null;
       isActive: number;
       createdAt: string;
     }>(
-      'SELECT id, name, email, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE id = ?',
+      'SELECT id, name, email, phone, role, team_member_id as "teamMemberId", is_active as "isActive", created_at as "createdAt" FROM users WHERE id = ?',
       [payload.uid]
     );
 
@@ -129,6 +139,7 @@ export async function requireAuth(
       id: Number(row.id),
       name: row.name,
       email: row.email,
+      phone: row.phone || '',
       role: row.role,
       teamMemberId: row.teamMemberId === null ? null : Number(row.teamMemberId),
       isActive: Boolean(row.isActive),

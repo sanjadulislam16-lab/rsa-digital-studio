@@ -4,17 +4,29 @@ import type { AuthUser } from '../../types/studio';
 
 interface AdminAuthViewProps {
   setupRequired: boolean;
+  ephemeralWarning?: boolean;
+  statusError?: string;
   onAuthenticated: (token: string, user: AuthUser) => void;
   onBackToSite: () => void;
 }
 
+function getInitialAdminEmail(): string {
+  try {
+    return window.localStorage.getItem('rsa_last_admin_email') || 'sanjadulislam16@gmail.com';
+  } catch {
+    return 'sanjadulislam16@gmail.com';
+  }
+}
+
 export function AdminAuthView({
   setupRequired,
+  ephemeralWarning = false,
+  statusError = '',
   onAuthenticated,
   onBackToSite,
 }: AdminAuthViewProps) {
   const [name, setName] = React.useState('RSA Studio Owner');
-  const [email, setEmail] = React.useState('sanjadulislam16@gmail.com');
+  const [email, setEmail] = React.useState<string>(() => getInitialAdminEmail());
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [loading, setLoading] = React.useState(false);
@@ -43,6 +55,11 @@ export function AdminAuthView({
       if (!res.ok) {
         setError(data.error || 'Could not claim admin workspace.');
       } else {
+        try {
+          window.localStorage.setItem('rsa_last_admin_email', email.trim().toLowerCase());
+        } catch {
+          // ignore
+        }
         onAuthenticated(data.token, data.user);
       }
     } catch {
@@ -66,6 +83,11 @@ export function AdminAuthView({
       if (!res.ok) {
         setError(data.error || 'Invalid email or password.');
       } else {
+        try {
+          window.localStorage.setItem('rsa_last_admin_email', email.trim().toLowerCase());
+        } catch {
+          // ignore
+        }
         onAuthenticated(data.token, data.user);
       }
     } catch {
@@ -104,9 +126,15 @@ export function AdminAuthView({
             </div>
           </div>
 
-          {error && (
+          {ephemeralWarning && (
+            <div className="mt-5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
+              Vercel এ স্থায়ীভাবে ডাটা সেভ রাখতে Environment Variables এ <span className="font-mono">SUPABASE_DB_URL</span> সেট করুন—নাহলে সার্ভার রিস্টার্ট হলে টেম্পোরারি ডাটা মুছে যেতে পারে।
+            </div>
+          )}
+
+          {(error || statusError) && (
             <div className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {error}
+              {error || statusError}
             </div>
           )}
 

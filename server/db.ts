@@ -58,6 +58,8 @@ async function ensureSqliteInitialized(): Promise<NodeDatabaseSync> {
     sqliteInstance = new DatabaseSync(sqliteDbPath);
     sqliteInstance.exec('PRAGMA foreign_keys = ON;');
     sqliteInstance.exec('PRAGMA journal_mode = WAL;');
+    sqliteInstance.exec('PRAGMA synchronous = NORMAL;');
+    sqliteInstance.exec('PRAGMA busy_timeout = 5000;');
   }
   return sqliteInstance;
 }
@@ -77,6 +79,51 @@ if (normalizedPg.url) {
 
 export function isUsingSupabase(): boolean {
   return pgPool !== null;
+}
+
+export function isEphemeralVercelStorage(): boolean {
+  return Boolean(process.env.VERCEL && !pgPool);
+}
+
+export async function getOrCreatePersistentAuthSecret(): Promise<string> {
+  const secretKey = 'auth_signing_secret';
+  const existing = await db.get<{ value_json: string }>(
+    'SELECT value_json FROM website_settings WHERE key = ?',
+    [secretKey]
+  );
+  if (existing?.value_json) {
+    try {
+      const parsed = JSON.parse(existing.value_json) as { secret?: string };
+      if (parsed?.secret && parsed.secret.length >= 32) {
+        return parsed.secret;
+      }
+    } catch {
+      // ignore malformed secret and regenerate safely
+    }
+  }
+  const { randomBytes } = await import('node:crypto');
+  const generated = randomBytes(32).toString('hex');
+  await db.run(
+    `INSERT INTO website_settings (key, value_json, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(key) DO NOTHING`,
+    [secretKey, JSON.stringify({ secret: generated }), new Date().toISOString()]
+  );
+  const stored = await db.get<{ value_json: string }>(
+    'SELECT value_json FROM website_settings WHERE key = ?',
+    [secretKey]
+  );
+  if (stored?.value_json) {
+    try {
+      const parsed = JSON.parse(stored.value_json) as { secret?: string };
+      if (parsed?.secret && parsed.secret.length >= 32) {
+        return parsed.secret;
+      }
+    } catch {
+      // fallback to generated
+    }
+  }
+  return generated;
 }
 
 function normalizeSqlParams(params: unknown[] = []): SQLInputValue[] {
@@ -937,7 +984,9 @@ export async function getDatabaseStatusSummary(): Promise<{
   let connectionNote =
     engine === 'supabase'
       ? `Connected to Supabase PostgreSQL (${normalizedPg.hostname || 'postgres'}).`
-      : 'Running on local SQLite fallback (configure SUPABASE_DB_URL to connect Supabase PostgreSQL).';
+      : process.env.VERCEL
+      ? 'WARNING: Running on Vercel temporary /tmp storage without SUPABASE_DB_URL. Set SUPABASE_DB_URL in Vercel Environment Variables so logins and saved records persist permanently.'
+      : 'Running on local persistent SQLite (data/rsa_studio.db). Configure SUPABASE_DB_URL for cloud PostgreSQL.';
 
   if (engine === 'sqlite') {
     if (lastPgConnectionError) {
@@ -961,23 +1010,42 @@ export async function getDatabaseStatusSummary(): Promise<{
 
 export async function initializeDatabase(): Promise<void> {
   if (pgPool) {
-    try {
-      const client = await pgPool.connect();
+    let lastErr: any = null;
+    let connected = false;
+    for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        await client.query(POSTGRES_SCHEMA_SQL);
-      } finally {
-        client.release();
+        const client = await pgPool.connect();
+        try {
+          await client.query(POSTGRES_SCHEMA_SQL);
+        } finally {
+          client.release();
+        }
+        connected = true;
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        if (attempt < 3) {
+          await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+        }
       }
+    }
+
+    if (connected) {
       lastPgConnectionError = null;
       await migrateSqliteToSupabaseIfNeeded();
       console.log('Database initialized (Supabase PostgreSQL).');
-    } catch (err: any) {
-      const msg = String(err?.message || err || 'Unknown connection error');
+    } else {
+      const msg = String(lastErr?.message || lastErr || 'Unknown connection error');
       const hint = getSafePostgresErrorHint(
         { username: normalizedPg.username, hostname: normalizedPg.hostname },
         msg
       );
       lastPgConnectionError = hint;
+      if (process.env.VERCEL) {
+        // Never silently swap to an empty ephemeral /tmp SQLite database on Vercel when Supabase is configured,
+        // as doing so causes existing accounts and saved records to appear wiped across requests.
+        throw new Error(`Supabase PostgreSQL connection failed (${hint}).`);
+      }
       console.error(
         `Supabase PostgreSQL connection failed (${hint}). Falling back to local SQLite so the server stays operational.`
       );
@@ -1218,16 +1286,24 @@ const SEEDED_SERVICES_BENGALI = [
 ];
 
 async function seedInitialData(): Promise<void> {
-  const settingsCountRow = await db.get<{ cnt: number | string }>(
-    'SELECT COUNT(*) as cnt FROM website_settings'
+  const existingSiteRow = await db.get<{ key: string }>(
+    "SELECT key FROM website_settings WHERE key = 'site'"
   );
-  const settingsCount = Number(settingsCountRow?.cnt ?? 0);
 
-  if (settingsCount === 0) {
-    await db.run('INSERT INTO website_settings (key, value_json) VALUES (?, ?)', [
-      'site',
-      JSON.stringify(DEFAULT_WEBSITE_SETTINGS),
-    ]);
+  if (!existingSiteRow) {
+    const now = new Date().toISOString();
+    await db.run(
+      'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
+      ['site', JSON.stringify(DEFAULT_WEBSITE_SETTINGS), now]
+    );
+    await db.run(
+      'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
+      ['migration_bn_purple_v2', JSON.stringify({ seededAt: now }), now]
+    );
+    await db.run(
+      'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
+      ['migration_digital_service_visuals_v2', JSON.stringify({ seededAt: now }), now]
+    );
   }
 
   const servicesCountRow = await db.get<{ cnt: number | string }>(
@@ -1313,17 +1389,25 @@ async function migrateExistingToBengaliPurple(): Promise<void> {
         } catch {
           current = {};
         }
-        const nextSite: WebsiteSettings = {
-          ...DEFAULT_WEBSITE_SETTINGS,
-          contactEmail: current.contactEmail || DEFAULT_WEBSITE_SETTINGS.contactEmail,
-          whatsappNumber: current.whatsappNumber || DEFAULT_WEBSITE_SETTINGS.whatsappNumber,
-          messengerUrl: current.messengerUrl || DEFAULT_WEBSITE_SETTINGS.messengerUrl,
-          socialLinks: current.socialLinks || DEFAULT_WEBSITE_SETTINGS.socialLinks,
-          currencySymbol: current.currencySymbol || DEFAULT_WEBSITE_SETTINGS.currencySymbol,
-          logoImageUrl: current.logoImageUrl || '',
-          aboutImageUrl: current.aboutImageUrl || DEFAULT_WEBSITE_SETTINGS.aboutImageUrl,
-          heroImageUrl: DEFAULT_WEBSITE_SETTINGS.heroImageUrl,
-        };
+        const isLegacyEnglishHeadline =
+          !current.heroHeadline ||
+          /^[A-Za-z0-9\s.,'&!-]+$/.test(current.heroHeadline.trim());
+        const nextSite: WebsiteSettings = isLegacyEnglishHeadline
+          ? {
+              ...DEFAULT_WEBSITE_SETTINGS,
+              contactEmail: current.contactEmail || DEFAULT_WEBSITE_SETTINGS.contactEmail,
+              whatsappNumber: current.whatsappNumber || DEFAULT_WEBSITE_SETTINGS.whatsappNumber,
+              messengerUrl: current.messengerUrl || DEFAULT_WEBSITE_SETTINGS.messengerUrl,
+              socialLinks: current.socialLinks || DEFAULT_WEBSITE_SETTINGS.socialLinks,
+              currencySymbol: current.currencySymbol || DEFAULT_WEBSITE_SETTINGS.currencySymbol,
+              logoImageUrl: current.logoImageUrl || '',
+              aboutImageUrl: current.aboutImageUrl || DEFAULT_WEBSITE_SETTINGS.aboutImageUrl,
+              heroImageUrl: DEFAULT_WEBSITE_SETTINGS.heroImageUrl,
+            }
+          : {
+              ...DEFAULT_WEBSITE_SETTINGS,
+              ...current,
+            };
         await tx.run(
           "UPDATE website_settings SET value_json = ?, updated_at = ? WHERE key = 'site'",
           [JSON.stringify(nextSite), now]
@@ -1337,27 +1421,32 @@ async function migrateExistingToBengaliPurple(): Promise<void> {
       }
 
       for (const s of SEEDED_SERVICES_BENGALI) {
-        await tx.run(
-          `UPDATE services
-           SET title = ?, tagline = ?, description = ?, features_json = ?, accent_color = ?, image_url = ?
-           WHERE slug = ?`,
-          [
-            s.title,
-            s.tagline,
-            s.description,
-            JSON.stringify(s.features),
-            s.accentColor,
-            s.imageUrl,
-            s.slug,
-          ]
+        const currentService = await tx.get<{ title: string }>(
+          'SELECT title FROM services WHERE slug = ?',
+          [s.slug]
         );
+        if (currentService && /^[A-Za-z0-9\s&/-]+$/.test(currentService.title.trim())) {
+          await tx.run(
+            `UPDATE services
+             SET title = ?, tagline = ?, description = ?, features_json = ?, accent_color = ?, image_url = ?
+             WHERE slug = ?`,
+            [
+              s.title,
+              s.tagline,
+              s.description,
+              JSON.stringify(s.features),
+              s.accentColor,
+              s.imageUrl,
+              s.slug,
+            ]
+          );
+        }
       }
 
-      await tx.run('INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
-        migrationKey,
-        JSON.stringify({ migratedAt: now }),
-        now,
-      ]);
+      await tx.run(
+        'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
+        [migrationKey, JSON.stringify({ migratedAt: now }), now]
+      );
     });
   } catch (err) {
     console.error('Migration to Bengali/Purple failed:', err);

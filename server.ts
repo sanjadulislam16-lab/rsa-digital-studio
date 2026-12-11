@@ -12,6 +12,8 @@ import {
   getDatabaseStatusSummary,
   getDefaultDistributionShares,
   initializeDatabase,
+  isEphemeralVercelStorage,
+  isUsingSupabase,
   recalculateOrderDistribution,
   resetAllStudioData,
   writeAuditLog,
@@ -97,7 +99,9 @@ app.use('/api', async (_req, res, next) => {
     next();
   } catch (err) {
     console.error('Database initialization failed:', err);
-    res.status(500).json({ error: 'Database connection is currently unavailable.' });
+    res.status(503).json({
+      error: 'Database connection is temporarily unavailable. Please retry in a moment.',
+    });
   }
 });
 
@@ -662,6 +666,8 @@ app.get('/api/auth/status', async (_req, res) => {
     res.json({
       setupRequired: userCount === 0 && !hasEnvAdminPasscode(),
       hasEnvPasscode: hasEnvAdminPasscode(),
+      storageEngine: isUsingSupabase() ? 'supabase' : 'sqlite',
+      ephemeralWarning: isEphemeralVercelStorage(),
     });
   } catch (err) {
     console.error('Auth status check failed:', err);
@@ -732,7 +738,7 @@ app.post('/api/auth/setup-admin', async (req, res) => {
     } catch (visitErr) {
       console.error('Employee visit log failed on setup-admin:', visitErr);
     }
-    const token = createSessionToken(user);
+    const token = await createSessionToken(user);
     res.status(201).json({ token, user });
   } catch (err) {
     console.error('Setup admin failed:', err);
@@ -820,7 +826,7 @@ app.post('/api/auth/login', async (req, res) => {
         } catch (visitErr) {
           console.error('Employee visit log failed on login:', visitErr);
         }
-        res.json({ token: createSessionToken(user), user });
+        res.json({ token: await createSessionToken(user), user });
         return;
       }
     }
@@ -870,7 +876,7 @@ app.post('/api/auth/login', async (req, res) => {
       console.error('Employee visit log failed on login:', visitErr);
     }
 
-    res.json({ token: createSessionToken(user), user });
+    res.json({ token: await createSessionToken(user), user });
   } catch (err) {
     console.error('Login failed:', err);
     res.status(500).json({ error: 'Authentication service failed.' });

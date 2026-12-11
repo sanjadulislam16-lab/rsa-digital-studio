@@ -26,6 +26,28 @@ interface PublicSiteData {
   testimonials: Testimonial[];
 }
 
+const AUTH_TOKEN_STORAGE_KEY = 'rsa_admin_token';
+
+function readStoredAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredAuthToken(token: string | null) {
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
 export default function App() {
   const [route, setRoute] = React.useState<'public' | 'admin'>(() =>
     window.location.pathname.startsWith('/admin') ? 'admin' : 'public'
@@ -33,9 +55,11 @@ export default function App() {
   const [publicData, setPublicData] = React.useState<PublicSiteData | null>(null);
   const [publicError, setPublicError] = React.useState('');
 
-  // In-memory auth session token (never persisted to localStorage)
-  const [authToken, setAuthToken] = React.useState<string | null>(null);
+  const [authToken, setAuthToken] = React.useState<string | null>(() => readStoredAuthToken());
   const [setupRequired, setSetupRequired] = React.useState<boolean>(false);
+  const [authStatusLoading, setAuthStatusLoading] = React.useState<boolean>(false);
+  const [authStatusError, setAuthStatusError] = React.useState<string>('');
+  const [ephemeralWarning, setEphemeralWarning] = React.useState<boolean>(false);
   const [adminData, setAdminData] = React.useState<AdminBootstrapPayload | null>(null);
   const [adminLoading, setAdminLoading] = React.useState(false);
 
@@ -97,6 +121,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  const clearSession = React.useCallback(() => {
+    writeStoredAuthToken(null);
+    setAuthToken(null);
+    setAdminData(null);
+  }, []);
+
   const apiFetch = React.useCallback(
     async (url: string, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
@@ -108,12 +138,11 @@ export default function App() {
       }
       const res = await fetch(url, { ...init, headers });
       if (res.status === 401) {
-        setAuthToken(null);
-        setAdminData(null);
+        clearSession();
       }
       return res;
     },
-    [authToken]
+    [authToken, clearSession]
   );
 
   const loadAdminBootstrap = React.useCallback(
@@ -125,32 +154,62 @@ export default function App() {
         const res = await fetch('/api/admin/bootstrap', {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!res.ok) {
-          setAuthToken(null);
-          setAdminData(null);
+        if (res.status === 401 || res.status === 403) {
+          clearSession();
           return;
         }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setAuthStatusError(data.error || 'Could not connect to database.');
+          return;
+        }
+        setAuthStatusError('');
         const payload = (await res.json()) as AdminBootstrapPayload;
         setAdminData(payload);
+      } catch {
+        setAuthStatusError('Network error while loading workspace.');
       } finally {
         setAdminLoading(false);
       }
     },
-    [authToken]
+    [authToken, clearSession]
   );
 
   React.useEffect(() => {
+    if (route === 'admin' && authToken && !adminData && !adminLoading) {
+      void loadAdminBootstrap(authToken);
+    }
+  }, [route, authToken, adminData, adminLoading, loadAdminBootstrap]);
+
+  React.useEffect(() => {
     if (route === 'admin' && !authToken) {
+      setAuthStatusLoading(true);
+      setAuthStatusError('');
       fetch('/api/auth/status')
-        .then((r) => r.json())
-        .then((d) => setSetupRequired(Boolean(d.setupRequired)))
-        .catch(() => {});
+        .then(async (r) => {
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            setAuthStatusError(d.error || 'Database connection error.');
+            setSetupRequired(false);
+          } else {
+            setSetupRequired(Boolean(d.setupRequired));
+            setEphemeralWarning(Boolean(d.ephemeralWarning));
+          }
+        })
+        .catch(() => {
+          setAuthStatusError('Unable to reach authentication server.');
+        })
+        .finally(() => {
+          setAuthStatusLoading(false);
+        });
     }
   }, [route, authToken]);
 
   async function handleAuthenticated(token: string, _user: AuthUser) {
+    writeStoredAuthToken(token);
     setAuthToken(token);
     setSetupRequired(false);
+    setAuthStatusError('');
     await loadAdminBootstrap(token);
   }
 
@@ -159,8 +218,7 @@ export default function App() {
   }
 
   function handleSignOut() {
-    setAuthToken(null);
-    setAdminData(null);
+    clearSession();
   }
 
   if (route === 'admin') {
@@ -173,13 +231,41 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <React.Suspense fallback={adminFallback}>
           {!authToken ? (
-            <AdminAuthView
-              setupRequired={setupRequired}
-              onAuthenticated={handleAuthenticated}
-              onBackToSite={() => navigateTo('public')}
-            />
+            authStatusLoading ? (
+              adminFallback
+            ) : (
+              <AdminAuthView
+                setupRequired={setupRequired}
+                ephemeralWarning={ephemeralWarning}
+                statusError={authStatusError}
+                onAuthenticated={handleAuthenticated}
+                onBackToSite={() => navigateTo('public')}
+              />
+            )
           ) : adminLoading || !adminData ? (
-            adminFallback
+            authStatusError ? (
+              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0E071B] p-6 text-center text-white">
+                <p className="text-sm text-red-300">{authStatusError}</p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void loadAdminBootstrap()}
+                    className="rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="rounded-lg border border-white/15 px-4 py-2 text-xs text-[#BEB4D6]"
+                  >
+                    Back to Sign In
+                  </button>
+                </div>
+              </div>
+            ) : (
+              adminFallback
+            )
           ) : (
             <AdminShell
               data={adminData}
