@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync as NodeDatabaseSync } from 'node:sqlite';
 import pg from 'pg';
 import {
   MIGRATION_TABLE_ORDER,
@@ -20,6 +20,8 @@ import type { DistributionShare, WebsiteSettings } from '../src/types/studio.ts'
 
 const { Pool } = pg;
 
+type SQLInputValue = null | number | bigint | string | Uint8Array;
+
 export interface DbExecutor {
   get<T = Record<string, any>>(sql: string, params?: unknown[]): Promise<T | undefined>;
   all<T = Record<string, any>>(sql: string, params?: unknown[]): Promise<T[]>;
@@ -31,19 +33,22 @@ export interface DatabaseClient extends DbExecutor {
   transaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T>;
 }
 
-const dataDir = path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
+const dataDir = process.env.VERCEL
+  ? path.join('/tmp', 'rsa-digital-studio-data')
+  : path.resolve(process.cwd(), 'data');
 
 const sqliteDbPath = path.join(dataDir, 'rsa_studio.db');
 const normalizedPg = normalizePostgresUrl(process.env.SUPABASE_DB_URL);
 
 let pgPool: pg.Pool | null = null;
-let sqliteInstance: DatabaseSync | null = null;
+let sqliteInstance: NodeDatabaseSync | null = null;
 
-function ensureSqliteInitialized(): DatabaseSync {
+async function ensureSqliteInitialized(): Promise<NodeDatabaseSync> {
   if (!sqliteInstance) {
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const { DatabaseSync } = await import('node:sqlite');
     sqliteInstance = new DatabaseSync(sqliteDbPath);
     sqliteInstance.exec('PRAGMA foreign_keys = ON;');
     sqliteInstance.exec('PRAGMA journal_mode = WAL;');
@@ -62,8 +67,6 @@ if (normalizedPg.url) {
   pgPool.on('error', (err) => {
     console.error('Unexpected Supabase PostgreSQL pool error:', err.message);
   });
-} else {
-  ensureSqliteInitialized();
 }
 
 export function isUsingSupabase(): boolean {
@@ -105,7 +108,7 @@ function createPgExecutor(queryable: pg.Pool | pg.PoolClient): DbExecutor {
   };
 }
 
-function createSqliteExecutor(sqlite: DatabaseSync): DbExecutor {
+function createSqliteExecutor(sqlite: NodeDatabaseSync): DbExecutor {
   return {
     async get<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
       return sqlite.prepare(sql).get(...normalizeSqlParams(params)) as T | undefined;
@@ -130,19 +133,23 @@ let sqliteTxChain: Promise<unknown> = Promise.resolve();
 export const db: DatabaseClient = {
   async get<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
     if (pgPool) return createPgExecutor(pgPool).get<T>(sql, params);
-    return createSqliteExecutor(sqliteInstance!).get<T>(sql, params);
+    const sqlite = await ensureSqliteInitialized();
+    return createSqliteExecutor(sqlite).get<T>(sql, params);
   },
   async all<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T[]> {
     if (pgPool) return createPgExecutor(pgPool).all<T>(sql, params);
-    return createSqliteExecutor(sqliteInstance!).all<T>(sql, params);
+    const sqlite = await ensureSqliteInitialized();
+    return createSqliteExecutor(sqlite).all<T>(sql, params);
   },
   async run(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
     if (pgPool) return createPgExecutor(pgPool).run(sql, params);
-    return createSqliteExecutor(sqliteInstance!).run(sql, params);
+    const sqlite = await ensureSqliteInitialized();
+    return createSqliteExecutor(sqlite).run(sql, params);
   },
   async insert(sql: string, params: unknown[] = []): Promise<number> {
     if (pgPool) return createPgExecutor(pgPool).insert(sql, params);
-    return createSqliteExecutor(sqliteInstance!).insert(sql, params);
+    const sqlite = await ensureSqliteInitialized();
+    return createSqliteExecutor(sqlite).insert(sql, params);
   },
   async transaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> {
     if (pgPool) {
@@ -166,7 +173,7 @@ export const db: DatabaseClient = {
     }
 
     const runInSqliteTx = async (): Promise<T> => {
-      const sqlite = sqliteInstance!;
+      const sqlite = await ensureSqliteInitialized();
       const txExecutor = createSqliteExecutor(sqlite);
       sqlite.exec('BEGIN');
       try {
@@ -673,11 +680,11 @@ export async function initializeDatabase(): Promise<void> {
         // Ignore pool close errors
       }
       pgPool = null;
-      const sqlite = ensureSqliteInitialized();
+      const sqlite = await ensureSqliteInitialized();
       sqlite.exec(SQLITE_SCHEMA_SQL);
     }
   } else {
-    const sqlite = ensureSqliteInitialized();
+    const sqlite = await ensureSqliteInitialized();
     sqlite.exec(SQLITE_SCHEMA_SQL);
     if (normalizedPg.reason === 'placeholder_password') {
       console.warn(
@@ -713,8 +720,9 @@ async function migrateSqliteToSupabaseIfNeeded(): Promise<void> {
     return;
   }
 
-  let localSqlite: DatabaseSync | null = null;
+  let localSqlite: NodeDatabaseSync | null = null;
   try {
+    const { DatabaseSync } = await import('node:sqlite');
     localSqlite = new DatabaseSync(sqliteDbPath, { readOnly: true });
     const existingTables = new Set(
       (

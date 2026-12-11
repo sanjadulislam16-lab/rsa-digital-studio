@@ -5,7 +5,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { z } from 'zod';
-import { createServer as createViteServer } from 'vite';
 import {
   DEFAULT_WEBSITE_SETTINGS,
   db,
@@ -72,9 +71,32 @@ function generateCode(prefix: string): string {
   return `${prefix}-${yr}-${rand}${Math.floor(10 + Math.random() * 89)}`;
 }
 
-const UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'uploads');
+const UPLOADS_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'rsa-digital-studio-uploads')
+  : path.resolve(process.cwd(), 'data', 'uploads');
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 app.use('/uploads', express.static(UPLOADS_DIR));
+
+let dbReadyPromise: Promise<void> | null = null;
+export function ensureDatabaseReady(): Promise<void> {
+  if (!dbReadyPromise) {
+    dbReadyPromise = initializeDatabase().catch((err) => {
+      dbReadyPromise = null;
+      throw err;
+    });
+  }
+  return dbReadyPromise;
+}
+
+app.use('/api', async (_req, res, next) => {
+  try {
+    await ensureDatabaseReady();
+    next();
+  } catch (err) {
+    console.error('Database initialization failed:', err);
+    res.status(500).json({ error: 'Database connection is currently unavailable.' });
+  }
+});
 
 function sanitizeSafeUrl(url: string | undefined): string {
   if (!url) return '';
@@ -2549,12 +2571,13 @@ app.patch(
 // VITE DEV MIDDLEWARE / PRODUCTION STATIC HOSTING (PORT 3000)
 // ============================================================================
 async function startServer() {
-  await initializeDatabase();
+  await ensureDatabaseReady();
 
   const PORT = 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
-  if (!isProd) {
+  if (!isProd && !process.env.VERCEL) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -2573,7 +2596,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start RSA Digital Studio server:', err);
-  process.exit(1);
-});
+export default app;
+
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start RSA Digital Studio server:', err);
+    process.exit(1);
+  });
+}

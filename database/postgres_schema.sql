@@ -1,18 +1,7 @@
--- RSA Digital Studio - PostgreSQL / Supabase Production Migration Schema
--- Note: Local preview runtime uses Node 22 built-in SQLite (server/db.ts).
--- Use this migration script when deploying to Supabase PostgreSQL or Cloud SQL PostgreSQL.
-
-CREATE TABLE IF NOT EXISTS roles (
-  id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
-  description TEXT NOT NULL DEFAULT ''
-);
-
-CREATE TABLE IF NOT EXISTS permissions (
-  id SERIAL PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,
-  description TEXT NOT NULL DEFAULT ''
-);
+-- RSA Digital Studio - Supabase PostgreSQL Production Schema
+-- Matches server/db.ts POSTGRES_SCHEMA_SQL so running this script directly in the
+-- Supabase SQL Editor creates the exact 18 tables expected by the application.
+-- When SUPABASE_DB_URL is configured, server/db.ts also executes this DDL automatically on boot.
 
 CREATE TABLE IF NOT EXISTS team_members (
   id SERIAL PRIMARY KEY,
@@ -20,22 +9,21 @@ CREATE TABLE IF NOT EXISTS team_members (
   designation TEXT NOT NULL,
   bio TEXT NOT NULL,
   profile_image TEXT NOT NULL DEFAULT '',
-  skills_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-  social_links_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  skills_json TEXT NOT NULL DEFAULT '[]',
+  social_links_json TEXT NOT NULL DEFAULT '{}',
   display_order INTEGER NOT NULL DEFAULT 1,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE
+  is_active INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
-  auth_uid TEXT UNIQUE,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('Super Admin', 'Admin / Manager', 'Finance Manager', 'Team Member')),
+  role TEXT NOT NULL,
   team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS services (
@@ -44,7 +32,7 @@ CREATE TABLE IF NOT EXISTS services (
   title TEXT NOT NULL,
   tagline TEXT NOT NULL,
   description TEXT NOT NULL,
-  features_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  features_json TEXT NOT NULL DEFAULT '[]',
   accent_color TEXT NOT NULL DEFAULT '#386BFF',
   image_url TEXT NOT NULL DEFAULT '',
   display_order INTEGER NOT NULL DEFAULT 1
@@ -55,22 +43,15 @@ CREATE TABLE IF NOT EXISTS portfolio_projects (
   title TEXT NOT NULL,
   category TEXT NOT NULL,
   thumbnail TEXT NOT NULL DEFAULT '',
-  media_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  media_json TEXT NOT NULL DEFAULT '[]',
   video_url TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL,
-  completion_date DATE,
-  tools_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  completion_date TEXT NOT NULL DEFAULT '',
+  tools_json TEXT NOT NULL DEFAULT '[]',
   live_url TEXT NOT NULL DEFAULT '',
-  is_published BOOLEAN NOT NULL DEFAULT TRUE,
-  is_featured BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS portfolio_media (
-  id SERIAL PRIMARY KEY,
-  project_id INTEGER NOT NULL REFERENCES portfolio_projects(id) ON DELETE CASCADE,
-  media_url TEXT NOT NULL,
-  media_type TEXT NOT NULL DEFAULT 'image'
+  is_published INTEGER NOT NULL DEFAULT 1,
+  is_featured INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS testimonials (
@@ -81,8 +62,8 @@ CREATE TABLE IF NOT EXISTS testimonials (
   feedback TEXT NOT NULL,
   project_category TEXT NOT NULL DEFAULT '',
   profile_image TEXT NOT NULL DEFAULT '',
-  is_approved BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  is_approved INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS clients (
@@ -93,7 +74,7 @@ CREATE TABLE IF NOT EXISTS clients (
   whatsapp TEXT NOT NULL DEFAULT '',
   company_name TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS client_inquiries (
@@ -110,7 +91,7 @@ CREATE TABLE IF NOT EXISTS client_inquiries (
   contact_method TEXT NOT NULL,
   additional_notes TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'New',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS meetings (
@@ -127,7 +108,7 @@ CREATE TABLE IF NOT EXISTS meetings (
   meet_link TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'Requested',
   notes TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -138,14 +119,14 @@ CREATE TABLE IF NOT EXISTS orders (
   service_category TEXT NOT NULL,
   project_name TEXT NOT NULL,
   project_description TEXT NOT NULL DEFAULT '',
-  order_date DATE NOT NULL,
-  delivery_date DATE,
-  agreed_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (agreed_amount >= 0),
-  assigned_members_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  order_date TEXT NOT NULL,
+  delivery_date TEXT NOT NULL DEFAULT '',
+  agreed_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  assigned_members_json TEXT NOT NULL DEFAULT '[]',
   status TEXT NOT NULL DEFAULT 'New',
   internal_notes TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+  updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -154,12 +135,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   assigned_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
-  deadline DATE,
+  deadline TEXT NOT NULL DEFAULT '',
   priority TEXT NOT NULL DEFAULT 'Medium',
   status TEXT NOT NULL DEFAULT 'To Do',
   internal_notes TEXT NOT NULL DEFAULT '',
-  attachments_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  attachments_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS income_transactions (
@@ -167,12 +148,12 @@ CREATE TABLE IF NOT EXISTS income_transactions (
   transaction_code TEXT NOT NULL UNIQUE,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
-  amount NUMERIC(14, 2) NOT NULL CHECK (amount > 0),
+  amount DOUBLE PRECISION NOT NULL,
   payment_method TEXT NOT NULL,
-  transaction_date DATE NOT NULL,
+  transaction_date TEXT NOT NULL,
   payment_status TEXT NOT NULL DEFAULT 'Paid',
   notes TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS expenses (
@@ -180,50 +161,43 @@ CREATE TABLE IF NOT EXISTS expenses (
   expense_code TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL,
   category TEXT NOT NULL,
-  amount NUMERIC(14, 2) NOT NULL CHECK (amount >= 0),
-  expense_date DATE NOT NULL,
+  amount DOUBLE PRECISION NOT NULL,
+  expense_date TEXT NOT NULL,
   payment_method TEXT NOT NULL,
   order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
   description TEXT NOT NULL DEFAULT '',
   receipt_name TEXT NOT NULL DEFAULT '',
   receipt_data_url TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS expense_attachments (
-  id SERIAL PRIMARY KEY,
-  expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
-  file_name TEXT NOT NULL,
-  file_url TEXT NOT NULL
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS default_distribution_rules (
   id SERIAL PRIMARY KEY,
   member_id INTEGER NOT NULL UNIQUE REFERENCES team_members(id) ON DELETE CASCADE,
-  percentage NUMERIC(5, 2) NOT NULL CHECK (percentage >= 0 AND percentage <= 100),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  percentage DOUBLE PRECISION NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS project_distribution_rules (
   id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
-  mode TEXT NOT NULL DEFAULT 'default' CHECK (mode IN ('default', 'custom')),
-  shares_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-  needs_review BOOLEAN NOT NULL DEFAULT FALSE,
-  finalized_at TIMESTAMPTZ,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  mode TEXT NOT NULL DEFAULT 'default',
+  shares_json TEXT NOT NULL DEFAULT '[]',
+  needs_review INTEGER NOT NULL DEFAULT 0,
+  finalized_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS team_earnings (
   id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
-  percentage NUMERIC(5, 2) NOT NULL CHECK (percentage >= 0 AND percentage <= 100),
-  earned_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
-  net_profit_basis NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
-  status TEXT NOT NULL DEFAULT 'Provisional' CHECK (status IN ('Provisional', 'Finalized')),
-  calculated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (order_id, member_id)
+  percentage DOUBLE PRECISION NOT NULL,
+  earned_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  net_profit_basis DOUBLE PRECISION NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'Provisional',
+  calculated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+  UNIQUE(order_id, member_id)
 );
 
 CREATE TABLE IF NOT EXISTS team_payouts (
@@ -231,17 +205,17 @@ CREATE TABLE IF NOT EXISTS team_payouts (
   payout_code TEXT NOT NULL UNIQUE,
   member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE RESTRICT,
   order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
-  amount NUMERIC(14, 2) NOT NULL CHECK (amount > 0),
+  amount DOUBLE PRECISION NOT NULL,
   payment_method TEXT NOT NULL,
-  payout_date DATE NOT NULL,
+  payout_date TEXT NOT NULL,
   notes TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS website_settings (
   key TEXT PRIMARY KEY,
-  value_json JSONB NOT NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -252,15 +226,26 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   action TEXT NOT NULL,
   entity_type TEXT NOT NULL,
   entity_id TEXT NOT NULL,
-  details_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  details_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
 );
 
--- Enable Row Level Security for Supabase
-ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+-- Enable Row Level Security across all tables (server connects via SUPABASE_DB_URL postgres role)
+ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE services ENABLE ROW LEVEL SECURITY;
+ALTER TABLE portfolio_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE testimonials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE client_inquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE meetings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE income_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE default_distribution_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_distribution_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE team_earnings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE team_payouts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE website_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
