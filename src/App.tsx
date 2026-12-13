@@ -180,10 +180,10 @@ export default function App() {
   );
 
   React.useEffect(() => {
-    if (route === 'admin' && authToken && !adminData && !adminLoading) {
+    if (route === 'admin' && authToken && !adminData && !adminLoading && !authStatusError) {
       void loadAdminBootstrap(authToken);
     }
-  }, [route, authToken, adminData, adminLoading, loadAdminBootstrap]);
+  }, [route, authToken, adminData, adminLoading, authStatusError, loadAdminBootstrap]);
 
   React.useEffect(() => {
     if (route === 'admin' && !authToken) {
@@ -255,7 +255,10 @@ export default function App() {
                 <div className="flex gap-3">
                   <button
                     type="button"
-                    onClick={() => void loadAdminBootstrap()}
+                    onClick={() => {
+                      setAuthStatusError('');
+                      void loadAdminBootstrap();
+                    }}
                     className="rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white"
                   >
                     Retry

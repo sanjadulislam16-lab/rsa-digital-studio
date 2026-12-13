@@ -152,7 +152,16 @@ export function getSafePostgresErrorHint(
   errorMessage: string
 ): string {
   const user = meta.username || 'postgres';
-  const isPooler = Boolean(meta.hostname?.includes('pooler.supabase.com'));
+  const host = meta.hostname || '';
+  const isPooler = Boolean(host.includes('pooler.supabase.com'));
+  const isDirectSupabase = /^db\.[a-z0-9]+\.supabase\.co$/i.test(host);
+
+  if (/ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|EAI_AGAIN|ECONNREFUSED/i.test(errorMessage)) {
+    if (isDirectSupabase) {
+      return `Cannot reach ${host} from Vercel (Direct URI uses IPv6). In Supabase -> Connect -> Session Pooler, copy the aws-0-...pooler.supabase.com URI into SUPABASE_DB_URL and redeploy.`;
+    }
+    return `Cannot connect to PostgreSQL host (${host || 'database'}): network timeout or unreachable. Verify SUPABASE_DB_URL uses Supabase Session/Transaction Pooler.`;
+  }
 
   if (/password authentication failed/i.test(errorMessage)) {
     if (isPooler && user === 'postgres') {

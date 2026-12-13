@@ -100,6 +100,12 @@ test('getSafePostgresErrorHint highlights pooler username mismatch without leaki
     'connect error postgresql://postgres:supersecret@db.xyz.supabase.co:5432/postgres'
   );
   assert.equal(sanitized.includes('supersecret'), false);
+
+  const ipv6Hint = getSafePostgresErrorHint(
+    { username: 'postgres', hostname: 'db.abcdef123.supabase.co' },
+    'connect ENETUNREACH 2406:da18::1:5432'
+  );
+  assert.match(ipv6Hint, /Session Pooler/i);
 });
 
 test('MIGRATION_TABLE_ORDER places parent tables strictly before dependent foreign-key children', () => {

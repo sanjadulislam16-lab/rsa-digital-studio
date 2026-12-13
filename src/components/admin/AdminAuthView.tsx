@@ -148,7 +148,17 @@ export function AdminAuthView({
 
           {ephemeralWarning && (
             <div className="mt-5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
-              {ephemeralMessage}
+              <p>{ephemeralMessage}</p>
+              <details className="mt-2 text-[11px] text-amber-100/90">
+                <summary className="cursor-pointer font-medium text-amber-100 hover:underline">
+                  কীভাবে SUPABASE_DB_URL সেট করবেন (৩ ধাপ)
+                </summary>
+                <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+                  <li>Supabase Dashboard → উপরে Connect → Session Pooler সিলেক্ট করে URI কপি করুন।</li>
+                  <li>URI-এর [YOUR-PASSWORD] অংশে আপনার আসল Supabase Database Password বসান।</li>
+                  <li>Vercel Project Settings → Environment Variables-এ SUPABASE_DB_URL নামে সেভ করে Redeploy করুন।</li>
+                </ol>
+              </details>
             </div>
           )}
 

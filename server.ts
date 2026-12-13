@@ -100,8 +100,12 @@ app.use('/api', async (_req, res, next) => {
     next();
   } catch (err) {
     console.error('Database initialization failed:', err);
+    const rawMsg = err instanceof Error ? err.message : '';
+    const safeMsg = rawMsg
+      ? rawMsg.replace(/postgres(?:ql)?:\/\/[^@\s]+@/gi, 'postgresql://***@')
+      : 'Database connection is temporarily unavailable. Please retry in a moment.';
     res.status(503).json({
-      error: 'Database connection is temporarily unavailable. Please retry in a moment.',
+      error: safeMsg,
     });
   }
 });
