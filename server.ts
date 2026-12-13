@@ -11,6 +11,7 @@ import {
   ensureAllTablesExist,
   getDatabaseStatusSummary,
   getDefaultDistributionShares,
+  getPostgresConfigDiagnostic,
   initializeDatabase,
   isEphemeralVercelStorage,
   isUsingSupabase,
@@ -668,6 +669,7 @@ app.get('/api/auth/status', async (_req, res) => {
       hasEnvPasscode: hasEnvAdminPasscode(),
       storageEngine: isUsingSupabase() ? 'supabase' : 'sqlite',
       ephemeralWarning: isEphemeralVercelStorage(),
+      storageDiagnostic: getPostgresConfigDiagnostic(),
     });
   } catch (err) {
     console.error('Auth status check failed:', err);

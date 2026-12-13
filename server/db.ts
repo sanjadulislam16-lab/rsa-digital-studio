@@ -38,12 +38,55 @@ const dataDir = process.env.VERCEL
   : path.resolve(process.cwd(), 'data');
 
 const sqliteDbPath = path.join(dataDir, 'rsa_studio.db');
-const rawPgConnectionUrl =
-  process.env.SUPABASE_DB_URL ||
-  process.env.POSTGRES_URL_NON_POOLING ||
-  process.env.POSTGRES_URL ||
-  process.env.DATABASE_URL;
-const normalizedPg = normalizePostgresUrl(rawPgConnectionUrl);
+const PG_CANDIDATE_PRIORITY = [
+  'SUPABASE_DB_URL',
+  'SUPABASE_POSTGRES_URL_NON_POOLING',
+  'SUPABASE_POSTGRES_URL',
+  'POSTGRES_URL_NON_POOLING',
+  'POSTGRES_URL',
+  'POSTGRES_PRISMA_URL',
+  'DATABASE_URL',
+  'DATABASE_URL_UNPOOLED',
+  'STORAGE_POSTGRES_URL',
+  'STORAGE_URL_NON_POOLING',
+  'STORAGE_DATABASE_URL',
+  'STORAGE_URL',
+];
+
+function resolvePgConnectionFromEnv() {
+  const dynamicKeys = Object.keys(process.env).filter(
+    (k) =>
+      !PG_CANDIDATE_PRIORITY.includes(k) &&
+      /(SUPABASE_DB_URL|POSTGRES_URL|POSTGRES_PRISMA_URL|POSTGRES_URL_NON_POOLING|DATABASE_URL)$/i.test(
+        k
+      )
+  );
+  const keys = [...PG_CANDIDATE_PRIORITY, ...dynamicKeys];
+  let firstErrorResult: {
+    envVarName: string;
+    result: ReturnType<typeof normalizePostgresUrl>;
+  } | null = null;
+
+  for (const key of keys) {
+    const val = process.env[key];
+    if (!val || !val.trim()) continue;
+    const normalized = normalizePostgresUrl(val);
+    if (normalized.url) {
+      return { envVarName: key, normalized };
+    }
+    if (!firstErrorResult) {
+      firstErrorResult = { envVarName: key, result: normalized };
+    }
+  }
+
+  if (firstErrorResult) {
+    return { envVarName: firstErrorResult.envVarName, normalized: firstErrorResult.result };
+  }
+  return { envVarName: null as string | null, normalized: normalizePostgresUrl(undefined) };
+}
+
+const resolvedPg = resolvePgConnectionFromEnv();
+const normalizedPg = resolvedPg.normalized;
 
 let pgPool: pg.Pool | null = null;
 let sqliteInstance: NodeDatabaseSync | null = null;
@@ -83,6 +126,28 @@ export function isUsingSupabase(): boolean {
 
 export function isEphemeralVercelStorage(): boolean {
   return Boolean(process.env.VERCEL && !pgPool);
+}
+
+export function getPostgresConfigDiagnostic(): {
+  reason: 'connected' | 'placeholder_password' | 'invalid_format' | 'supabase_rest_only' | 'missing_env';
+  envVarName: string | null;
+} {
+  if (pgPool) {
+    return { reason: 'connected', envVarName: resolvedPg.envVarName };
+  }
+  if (normalizedPg.reason === 'placeholder_password' || normalizedPg.reason === 'invalid_format') {
+    return { reason: normalizedPg.reason, envVarName: resolvedPg.envVarName };
+  }
+  const restUrlKey =
+    process.env.SUPABASE_URL
+      ? 'SUPABASE_URL'
+      : process.env.NEXT_PUBLIC_SUPABASE_URL
+      ? 'NEXT_PUBLIC_SUPABASE_URL'
+      : null;
+  if (restUrlKey) {
+    return { reason: 'supabase_rest_only', envVarName: restUrlKey };
+  }
+  return { reason: 'missing_env', envVarName: null };
 }
 
 export async function getOrCreatePersistentAuthSecret(): Promise<string> {
@@ -981,22 +1046,23 @@ export async function getDatabaseStatusSummary(): Promise<{
     tables.push({ name: table, exists, rowCount });
   }
 
+  const diag = getPostgresConfigDiagnostic();
   let connectionNote =
     engine === 'supabase'
-      ? `Connected to Supabase PostgreSQL (${normalizedPg.hostname || 'postgres'}).`
+      ? `Connected to Supabase PostgreSQL (${normalizedPg.hostname || 'postgres'} via ${resolvedPg.envVarName || 'env'}).`
       : process.env.VERCEL
-      ? 'WARNING: Running on Vercel temporary /tmp storage without SUPABASE_DB_URL. Set SUPABASE_DB_URL in Vercel Environment Variables so logins and saved records persist permanently.'
+      ? diag.reason === 'supabase_rest_only'
+        ? `Only ${diag.envVarName} is set on Vercel. Add SUPABASE_DB_URL (PostgreSQL connection string) in Vercel Environment Variables and redeploy for permanent storage.`
+        : 'Running on Vercel temporary /tmp storage without a PostgreSQL connection string. Add SUPABASE_DB_URL (or connect Supabase integration) in Vercel Environment Variables and redeploy.'
       : 'Running on local persistent SQLite (data/rsa_studio.db). Configure SUPABASE_DB_URL for cloud PostgreSQL.';
 
   if (engine === 'sqlite') {
     if (lastPgConnectionError) {
       connectionNote = `Supabase connection fallback: ${lastPgConnectionError}`;
     } else if (normalizedPg.reason === 'placeholder_password') {
-      connectionNote =
-        'SUPABASE_DB_URL still contains a placeholder password ([YOUR-PASSWORD]). Using local SQLite fallback.';
+      connectionNote = `${resolvedPg.envVarName || 'SUPABASE_DB_URL'} still contains a placeholder password ([YOUR-PASSWORD]). Replace it with your real Supabase database password.`;
     } else if (normalizedPg.reason === 'invalid_format') {
-      connectionNote =
-        'SUPABASE_DB_URL format is invalid. Using local SQLite fallback.';
+      connectionNote = `${resolvedPg.envVarName || 'SUPABASE_DB_URL'} format is invalid (must start with postgresql:// or postgres://).`;
     }
   }
 

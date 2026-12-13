@@ -68,6 +68,9 @@ export function normalizePostgresUrl(rawUrl?: string | null): NormalizedPostgres
   if (!rawUrl) return { url: null, reason: 'empty' };
 
   let trimmed = rawUrl.trim();
+  if (/^psql\s+/i.test(trimmed)) {
+    trimmed = trimmed.replace(/^psql\s+/i, '').trim();
+  }
   if (
     (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
     (trimmed.startsWith("'") && trimmed.endsWith("'"))
@@ -125,8 +128,12 @@ export function normalizePostgresUrl(rawUrl?: string | null): NormalizedPostgres
   try {
     const parsed = new URL(trimmed);
     if (!parsed.hostname) return { url: null, reason: 'invalid_format' };
+    // Strip sslmode/uselibpqcompat so pg Pool's `ssl: { rejectUnauthorized: false }` is not overridden
+    // into strict CA verification by pg-connection-string on Supabase/Vercel Pooler URLs.
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('uselibpqcompat');
     return {
-      url: trimmed,
+      url: parsed.toString(),
       username: parsed.username || undefined,
       hostname: parsed.hostname,
       port: parsed.port || undefined,

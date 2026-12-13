@@ -78,6 +78,14 @@ test('normalizePostgresUrl rejects placeholder passwords and encodes special cha
     alreadyEncoded.url,
     'postgresql://postgres:already%40encoded@db.xyz.supabase.co:5432/postgres'
   );
+
+  const vercelPooler = normalizePostgresUrl(
+    "psql 'postgres://postgres.xyz:secret@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x'"
+  );
+  assert.equal(
+    vercelPooler.url,
+    'postgres://postgres.xyz:secret@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?supa=base-pooler.x'
+  );
 });
 
 test('getSafePostgresErrorHint highlights pooler username mismatch without leaking secrets', () => {

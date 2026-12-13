@@ -60,6 +60,10 @@ export default function App() {
   const [authStatusLoading, setAuthStatusLoading] = React.useState<boolean>(false);
   const [authStatusError, setAuthStatusError] = React.useState<string>('');
   const [ephemeralWarning, setEphemeralWarning] = React.useState<boolean>(false);
+  const [storageDiagnostic, setStorageDiagnostic] = React.useState<{
+    reason: 'connected' | 'placeholder_password' | 'invalid_format' | 'supabase_rest_only' | 'missing_env';
+    envVarName: string | null;
+  } | null>(null);
   const [adminData, setAdminData] = React.useState<AdminBootstrapPayload | null>(null);
   const [adminLoading, setAdminLoading] = React.useState(false);
 
@@ -194,6 +198,7 @@ export default function App() {
           } else {
             setSetupRequired(Boolean(d.setupRequired));
             setEphemeralWarning(Boolean(d.ephemeralWarning));
+            setStorageDiagnostic(d.storageDiagnostic || null);
           }
         })
         .catch(() => {
@@ -237,6 +242,7 @@ export default function App() {
               <AdminAuthView
                 setupRequired={setupRequired}
                 ephemeralWarning={ephemeralWarning}
+                storageDiagnostic={storageDiagnostic}
                 statusError={authStatusError}
                 onAuthenticated={handleAuthenticated}
                 onBackToSite={() => navigateTo('public')}

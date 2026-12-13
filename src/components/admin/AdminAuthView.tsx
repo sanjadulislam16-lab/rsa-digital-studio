@@ -5,6 +5,10 @@ import type { AuthUser } from '../../types/studio';
 interface AdminAuthViewProps {
   setupRequired: boolean;
   ephemeralWarning?: boolean;
+  storageDiagnostic?: {
+    reason: 'connected' | 'placeholder_password' | 'invalid_format' | 'supabase_rest_only' | 'missing_env';
+    envVarName: string | null;
+  } | null;
   statusError?: string;
   onAuthenticated: (token: string, user: AuthUser) => void;
   onBackToSite: () => void;
@@ -21,6 +25,7 @@ function getInitialAdminEmail(): string {
 export function AdminAuthView({
   setupRequired,
   ephemeralWarning = false,
+  storageDiagnostic = null,
   statusError = '',
   onAuthenticated,
   onBackToSite,
@@ -97,6 +102,21 @@ export function AdminAuthView({
     }
   }
 
+  const ephemeralMessage = React.useMemo(() => {
+    if (!ephemeralWarning) return '';
+    const envName = storageDiagnostic?.envVarName;
+    if (storageDiagnostic?.reason === 'placeholder_password') {
+      return `Vercel এ ${envName || 'SUPABASE_DB_URL'}-এ আসল পাসওয়ার্ডের বদলে [YOUR-PASSWORD] রয়েছে—আসল Supabase ডাটাবেজ পাসওয়ার্ড বসিয়ে Redeploy করুন।`;
+    }
+    if (storageDiagnostic?.reason === 'invalid_format') {
+      return `Vercel এ ${envName || 'SUPABASE_DB_URL'}-এর ফরম্যাট সঠিক নয় (postgresql:// দিয়ে শুরু হতে হবে)। সঠিক Connection String দিয়ে Redeploy করুন।`;
+    }
+    if (storageDiagnostic?.reason === 'supabase_rest_only') {
+      return `Vercel এ শুধু ${envName} পাওয়া গেছে—ডাটাবেজ টেবিল ও স্থায়ী সেভের জন্য SUPABASE_DB_URL (Supabase Connect -> Pooler URI) যোগ করে Redeploy করুন।`;
+    }
+    return 'Vercel এ এখনো SUPABASE_DB_URL বা PostgreSQL কানেকশন সেট করা হয়নি। Vercel Project Settings → Environment Variables এ SUPABASE_DB_URL যোগ করে Redeploy করুন, তাহলে ডাটা স্থায়ীভাবে সেভ থাকবে।';
+  }, [ephemeralWarning, storageDiagnostic]);
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0E071B] px-6 py-12 text-white">
       <div className="w-full max-w-md">
@@ -128,7 +148,7 @@ export function AdminAuthView({
 
           {ephemeralWarning && (
             <div className="mt-5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
-              Vercel এ স্থায়ীভাবে ডাটা সেভ রাখতে Environment Variables এ <span className="font-mono">SUPABASE_DB_URL</span> সেট করুন—নাহলে সার্ভার রিস্টার্ট হলে টেম্পোরারি ডাটা মুছে যেতে পারে।
+              {ephemeralMessage}
             </div>
           )}
 
