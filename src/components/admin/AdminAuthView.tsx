@@ -8,6 +8,7 @@ import {
   MagneticShimmerButton,
   PREMIUM_EASE,
 } from '../public/Motion3DPrimitives';
+import { Spinner } from '../common/LoadingSpinner';
 
 interface AdminAuthViewProps {
   setupRequired: boolean;
@@ -125,25 +126,25 @@ export function AdminAuthView({
   }, [ephemeralWarning, storageDiagnostic]);
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] px-6 py-12 text-white">
-      {/* Ambient Cosmic Glow Orbs & 3D Floating Spheres */}
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#111111] via-[#181715] to-[#1E1D1A] px-6 py-12 text-[#F2EFE9]">
+      {/* Ambient Retro Glow Orbs & 3D Floating Spheres */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-8 h-96 w-96 rounded-full bg-[#7C3AED]/25 blur-[130px]"
+        className="pointer-events-none absolute -left-24 top-8 h-96 w-96 rounded-full bg-[#5C9688]/22 blur-[130px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-20 bottom-6 h-96 w-96 rounded-full bg-[#06B6D4]/20 blur-[130px]"
+        className="pointer-events-none absolute -right-20 bottom-6 h-96 w-96 rounded-full bg-[#D6522C]/20 blur-[130px]"
       />
       <Floating3DSphere
         className="absolute left-[12%] top-[20%] hidden h-14 w-14 opacity-80 lg:block"
-        gradient="from-[#67E8F9] via-[#06B6D4] to-[#0E7490]"
+        gradient="from-[#7DB3A6] via-[#5C9688] to-[#28473F]"
         duration={7}
         amplitude={12}
       />
       <Floating3DSphere
         className="absolute bottom-[18%] right-[14%] hidden h-16 w-16 opacity-80 lg:block"
-        gradient="from-[#F9A8D4] via-[#EC4899] to-[#831843]"
+        gradient="from-[#E8704D] via-[#D6522C] to-[#7D2912]"
         delay={1.2}
         duration={8}
         amplitude={14}
@@ -160,22 +161,22 @@ export function AdminAuthView({
           <button
             type="button"
             onClick={onBackToSite}
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-[#CBD5E1] transition-all hover:border-[#22D3EE]/50 hover:bg-white/10 hover:text-white"
+            className="inline-flex items-center gap-2 rounded-full border border-[#A6A290]/25 bg-[#F2EFE9]/[0.04] px-3.5 py-2 text-xs font-medium text-[#C2BEB0] transition-all hover:border-[#5C9688]/60 hover:bg-[#F2EFE9]/10 hover:text-[#FAF8F3]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Public Site</span>
           </button>
         </div>
 
-        {/* Glowing Cosmic Gradient Frame */}
-        <div className="rounded-3xl bg-gradient-to-br from-[#22D3EE]/35 via-[#A855F7]/30 to-[#EC4899]/35 p-[1px] shadow-[0_32px_90px_-24px_rgba(124,58,237,0.55)]">
-          <div className="rounded-[23px] bg-[#120A2A]/90 p-8 backdrop-blur-2xl">
+        {/* Retro Chamfered Gradient Frame */}
+        <div className="rounded-3xl bg-gradient-to-br from-[#5C9688]/40 via-[#A6A290]/30 to-[#D6522C]/40 p-[1px] shadow-[0_32px_90px_-24px_rgba(0,0,0,0.65)]">
+          <div className="rounded-[23px] bg-[#181715]/95 p-8 backdrop-blur-2xl">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#22D3EE]/35 bg-gradient-to-br from-[#A855F7]/25 to-[#22D3EE]/15 text-[#22D3EE] shadow-[0_0_24px_rgba(34,211,238,0.25)]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#5C9688]/40 bg-gradient-to-br from-[#5C9688]/25 to-[#D6522C]/15 text-[#7DB3A6] shadow-[0_0_24px_rgba(92,150,136,0.22)]">
                 {setupRequired ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
               </div>
               <div>
-                <h1 className="font-display text-xl font-bold text-white">
+                <h1 className="font-display text-xl font-bold text-[#FAF8F3]">
                   {setupRequired ? (
                     <>
                       Claim <span className="rsa-gradient-text">Super Admin</span>
@@ -186,7 +187,7 @@ export function AdminAuthView({
                     </>
                   )}
                 </h1>
-                <p className="mt-0.5 text-xs text-[#B8B2D1]">
+                <p className="mt-0.5 text-xs text-[#A6A290]">
                   {setupRequired
                     ? 'First-run setup: create your encrypted Super Admin credentials'
                     : 'Business, finance & content control studio'}
@@ -219,7 +220,7 @@ export function AdminAuthView({
             {setupRequired ? (
               <form onSubmit={handleSetupSubmit} className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="setup-name" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+                  <label htmlFor="setup-name" className="mb-1.5 block text-xs font-medium text-[#C2BEB0]">
                     Administrator Name
                   </label>
                   <input
@@ -228,11 +229,11 @@ export function AdminAuthView({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-[#22D3EE] focus:outline-none"
+                    className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] transition-colors focus:border-[#5C9688] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="setup-email" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+                  <label htmlFor="setup-email" className="mb-1.5 block text-xs font-medium text-[#C2BEB0]">
                     Super Admin Email
                   </label>
                   <input
@@ -241,11 +242,11 @@ export function AdminAuthView({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-[#22D3EE] focus:outline-none"
+                    className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] transition-colors focus:border-[#5C9688] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="setup-pass" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+                  <label htmlFor="setup-pass" className="mb-1.5 block text-xs font-medium text-[#C2BEB0]">
                     Create Password (min 8 chars)
                   </label>
                   <input
@@ -256,11 +257,11 @@ export function AdminAuthView({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter a strong password"
-                    className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 transition-colors focus:border-[#22D3EE] focus:outline-none"
+                    className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 transition-colors focus:border-[#5C9688] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="setup-confirm" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+                  <label htmlFor="setup-confirm" className="mb-1.5 block text-xs font-medium text-[#C2BEB0]">
                     Confirm Password
                   </label>
                   <input
@@ -271,22 +272,28 @@ export function AdminAuthView({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 transition-colors focus:border-[#22D3EE] focus:outline-none"
+                    className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 transition-colors focus:border-[#5C9688] focus:outline-none"
                   />
                 </div>
                 <MagneticShimmerButton
                   type="submit"
                   disabled={loading}
-                  className="rsa-cta-gradient inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_32px_-8px_rgba(168,85,247,0.55)] disabled:opacity-60"
+                  className="rsa-cta-gradient inline-flex w-full items-center justify-center px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  <KeyRound className="h-4 w-4" />
-                  <span>{loading ? 'Securing Workspace...' : 'Claim Admin Workspace'}</span>
+                  {loading ? (
+                    <Spinner size="xs" label="Securing Workspace..." />
+                  ) : (
+                    <>
+                      <KeyRound className="h-4 w-4" />
+                      <span>Claim Admin Workspace</span>
+                    </>
+                  )}
                 </MagneticShimmerButton>
               </form>
             ) : (
               <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+                  <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-[#C2BEB0]">
                     Staff Email
                   </label>
                   <input
@@ -295,11 +302,11 @@ export function AdminAuthView({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-[#22D3EE] focus:outline-none"
+                    className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] transition-colors focus:border-[#5C9688] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="login-password" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+                  <label htmlFor="login-password" className="mb-1.5 block text-xs font-medium text-[#C2BEB0]">
                     Password
                   </label>
                   <input
@@ -308,15 +315,15 @@ export function AdminAuthView({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-[#22D3EE] focus:outline-none"
+                    className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] transition-colors focus:border-[#5C9688] focus:outline-none"
                   />
                 </div>
                 <MagneticShimmerButton
                   type="submit"
                   disabled={loading}
-                  className="rsa-cta-gradient inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_32px_-8px_rgba(168,85,247,0.55)] disabled:opacity-60"
+                  className="rsa-cta-gradient inline-flex w-full items-center justify-center px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  <span>{loading ? 'Signing In...' : 'Sign In to Dashboard'}</span>
+                  {loading ? <Spinner size="xs" label="Signing In..." /> : <span>Sign In to Dashboard</span>}
                 </MagneticShimmerButton>
               </form>
             )}

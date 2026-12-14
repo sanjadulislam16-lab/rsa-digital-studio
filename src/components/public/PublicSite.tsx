@@ -48,6 +48,7 @@ import {
   PREMIUM_EASE,
   Tilt3DCard,
 } from './Motion3DPrimitives';
+import { Spinner } from '../common/LoadingSpinner';
 
 interface PublicSiteProps {
   settings: WebsiteSettings;
@@ -77,8 +78,8 @@ const SHOWCASE_SERVICES: ShowcaseServiceCard[] = [
     title: 'Digital Marketing',
     description: 'Grow your online presence with data-driven strategies.',
     artwork: SERVICE_3D_ARTWORKS.marketing,
-    arrowBg: 'bg-[#F3E8FF] group-hover:bg-[#7C3AED]',
-    arrowText: 'text-[#7C3AED] group-hover:text-white',
+    arrowBg: 'bg-[#5C9688]/15 group-hover:bg-[#5C9688]',
+    arrowText: 'text-[#3B6B5F] group-hover:text-[#FAF8F3]',
     matchTokens: ['marketing', 'মার্কেটিং'],
     fallbackTagline: 'Performance Campaigns & Conversion Funnels',
     fallbackFeatures: [
@@ -93,8 +94,8 @@ const SHOWCASE_SERVICES: ShowcaseServiceCard[] = [
     title: 'Graphics Design',
     description: 'Create stunning visuals that leave a lasting impression.',
     artwork: SERVICE_3D_ARTWORKS.graphics,
-    arrowBg: 'bg-[#FCE7F3] group-hover:bg-[#DB2777]',
-    arrowText: 'text-[#DB2777] group-hover:text-white',
+    arrowBg: 'bg-[#D6522C]/15 group-hover:bg-[#D6522C]',
+    arrowText: 'text-[#B83D1B] group-hover:text-[#FAF8F3]',
     matchTokens: ['graphics', 'graphic', 'design', 'গ্রাফিক্স'],
     fallbackTagline: 'Brand Identity, UI Visuals & Print Craft',
     fallbackFeatures: [
@@ -109,8 +110,8 @@ const SHOWCASE_SERVICES: ShowcaseServiceCard[] = [
     title: 'Video Editing',
     description: 'Turn ideas into engaging visual stories.',
     artwork: SERVICE_3D_ARTWORKS.video,
-    arrowBg: 'bg-[#E0F2FE] group-hover:bg-[#0284C7]',
-    arrowText: 'text-[#0284C7] group-hover:text-white',
+    arrowBg: 'bg-[#111111]/10 group-hover:bg-[#111111]',
+    arrowText: 'text-[#111111] group-hover:text-[#FAF8F3]',
     matchTokens: ['video', 'motion', 'ভিডিও', 'মোশন'],
     fallbackTagline: 'Commercial Reels, Motion Graphics & Sound',
     fallbackFeatures: [
@@ -125,8 +126,8 @@ const SHOWCASE_SERVICES: ShowcaseServiceCard[] = [
     title: 'Full Stack Development',
     description: 'Build powerful, scalable and modern web solutions.',
     artwork: SERVICE_3D_ARTWORKS.fullstack,
-    arrowBg: 'bg-[#ECFCCB] group-hover:bg-[#65A30D]',
-    arrowText: 'text-[#65A30D] group-hover:text-white',
+    arrowBg: 'bg-[#A6A290]/25 group-hover:bg-[#6E6F6B]',
+    arrowText: 'text-[#4E4F4B] group-hover:text-[#FAF8F3]',
     matchTokens: ['web', 'full stack', 'fullstack', 'development', 'ওয়েব'],
     fallbackTagline: 'React, Node.js, APIs & Custom Admin Portals',
     fallbackFeatures: [
@@ -223,7 +224,7 @@ export function PublicSite({
       tagline: card.fallbackTagline,
       description: card.description,
       features: card.fallbackFeatures,
-      accentColor: '#A855F7',
+      accentColor: '#5C9688',
       imageUrl: card.artwork,
       displayOrder: idx + 1,
     };
@@ -396,36 +397,36 @@ export function PublicSite({
   const orbFastY = useTransform(heroScrollProgress, [0, 1], [0, -60]);
 
   return (
-    <div className="min-h-screen bg-[#0A071A] text-white">
+    <div className="min-h-screen bg-[#111111] text-[#F2EFE9]">
       <ScrollProgressBar />
 
-      {/* Top Cosmic Hero Wrapper (Navbar + Hero Canvas) */}
+      {/* Top Retro Studio Hero Wrapper (Navbar + Hero Canvas) */}
       <div
         ref={heroSectionRef}
-        className="relative overflow-hidden bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C]"
+        className="relative overflow-hidden bg-gradient-to-br from-[#111111] via-[#181715] to-[#1D1C19]"
       >
-        {/* Scroll-linked parallax ambient cosmic 3D spheres & glow orbs */}
+        {/* Scroll-linked parallax ambient 3D spheres & glow orbs */}
         <motion.div
           aria-hidden="true"
           style={{ y: orbSlowY }}
-          className="pointer-events-none absolute -left-28 top-12 h-80 w-80 rounded-full bg-[#6D28D9]/25 blur-[110px]"
+          className="pointer-events-none absolute -left-28 top-12 h-80 w-80 rounded-full bg-[#5C9688]/22 blur-[110px]"
         />
         <motion.div
           aria-hidden="true"
           style={{ y: orbFastY }}
-          className="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-[#06B6D4]/20 blur-[120px]"
+          className="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-[#D6522C]/18 blur-[120px]"
         />
         <motion.div style={{ y: orbSlowY }} className="pointer-events-none">
           <Floating3DSphere
             className="absolute -bottom-12 -left-12 h-36 w-36 opacity-80"
-            gradient="from-[#C084FC] via-[#8B5CF6] to-[#4C1D95]"
+            gradient="from-[#A6A290] via-[#6E6F6B] to-[#181715]"
             duration={8}
             amplitude={10}
           />
         </motion.div>
 
         {/* Sticky 3-Zone Top Navigation Bar */}
-        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#0B081D]/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 border-b border-[#A6A290]/15 bg-[#111111]/85 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-8 px-6 py-3.5">
             {/* Left Zone: RSA DIGITAL STUDIO Brand Logo (5s press-and-hold opens Admin Portal) */}
             <LogoHoldAdminTrigger
@@ -433,7 +434,7 @@ export function PublicSite({
               holdDurationMs={5000}
               onUnlockAdmin={onNavigateAdmin}
               onNormalClick={() => scrollToSection('home', 'home')}
-              className="shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+              className="shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5C9688]"
             >
               <RsaBrandLogo
                 logoText="RSA"
@@ -463,7 +464,7 @@ export function PublicSite({
                       scrollToSection(item.id, item.key);
                     }}
                     className={`relative shrink-0 whitespace-nowrap rounded-full px-5 py-2 transition-colors ${
-                      isActive ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
+                      isActive ? 'text-[#FAF8F3]' : 'text-[#C2BEB0] hover:text-[#F2EFE9]'
                     }`}
                   >
                     {isActive && (
@@ -484,15 +485,15 @@ export function PublicSite({
                   onClick={() => setServicesDropdownOpen((prev) => !prev)}
                   onBlur={() => window.setTimeout(() => setServicesDropdownOpen(false), 180)}
                   aria-expanded={servicesDropdownOpen}
-                  className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 transition-colors ${
-                    activeNav === 'services' ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
+                    className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 transition-colors ${
+                    activeNav === 'services' ? 'text-[#FAF8F3]' : 'text-[#C2BEB0] hover:text-[#F2EFE9]'
                   }`}
                 >
                   {activeNav === 'services' && (
                     <motion.span
                       layoutId="navActivePill"
                       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      className="absolute inset-0 rounded-full border border-[#A6A290]/25 bg-[#F2EFE9]/[0.09] shadow-[inset_0_1px_0_rgba(242,239,233,0.14)]"
                     />
                   )}
                   <span className="relative z-10">Services</span>
@@ -509,7 +510,7 @@ export function PublicSite({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 6, scale: 0.96 }}
                       transition={{ duration: 0.18, ease: PREMIUM_EASE }}
-                      className="absolute left-0 top-full mt-2 w-60 rounded-2xl border border-white/15 bg-[#130D31]/95 p-2 shadow-2xl backdrop-blur-xl"
+                      className="absolute left-0 top-full mt-2 w-60 rounded-2xl border border-[#A6A290]/25 bg-[#181715]/95 p-2 shadow-2xl backdrop-blur-xl"
                     >
                       {SHOWCASE_SERVICES.map((svc, idx) => (
                         <button
@@ -521,10 +522,10 @@ export function PublicSite({
                             scrollToSection('services', 'services');
                             setSelectedService(resolveServiceItem(svc, idx));
                           }}
-                          className="group/item flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/10 hover:text-white"
+                          className="group/item flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-[#F2EFE9] transition-colors hover:bg-[#F2EFE9]/10 hover:text-[#FAF8F3]"
                         >
                           <span>{svc.title}</span>
-                          <ArrowRight className="h-3.5 w-3.5 text-[#22D3EE] transition-transform group-hover/item:translate-x-0.5" />
+                          <ArrowRight className="h-3.5 w-3.5 text-[#7DB3A6] transition-transform group-hover/item:translate-x-0.5" />
                         </button>
                       ))}
                     </motion.div>
@@ -548,14 +549,14 @@ export function PublicSite({
                       scrollToSection(item.id, item.key);
                     }}
                     className={`relative shrink-0 whitespace-nowrap rounded-full px-4 py-2 transition-colors ${
-                      isActive ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
+                      isActive ? 'text-[#FAF8F3]' : 'text-[#C2BEB0] hover:text-[#F2EFE9]'
                     }`}
                   >
                     {isActive && (
                       <motion.span
                         layoutId="navActivePill"
                         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                        className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                        className="absolute inset-0 rounded-full border border-[#A6A290]/25 bg-[#F2EFE9]/[0.09] shadow-[inset_0_1px_0_rgba(242,239,233,0.14)]"
                       />
                     )}
                     <span className="relative z-10">{item.label}</span>
@@ -564,13 +565,15 @@ export function PublicSite({
               })}
             </nav>
 
-            {/* Right Zone: Magnetic Shimmer Book a Meeting CTA */}
+            {/* Right Zone: Sculpted 3D Gem Book a Meeting CTA */}
             <div className="flex shrink-0 items-center gap-3">
               <MagneticShimmerButton
                 onClick={() => scrollToSection('contact', 'contact')}
-                className="rsa-cta-gradient hidden shrink-0 items-center whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_26px_rgba(168,85,247,0.45)] hover:shadow-[0_0_36px_rgba(34,211,238,0.55)] sm:inline-flex"
+                className="rsa-cta-gradient hidden shrink-0 items-center whitespace-nowrap px-5 py-2.5 text-sm font-semibold text-[#FAF8F3] sm:inline-flex"
               >
-                <Calendar className="h-4 w-4" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-[8px_3px_8px_3px] bg-[#FAF8F3]/18 shadow-[inset_0_1px_0_rgba(250,248,243,0.45)]">
+                  <Calendar className="h-3.5 w-3.5" />
+                </span>
                 <span>Book a Meeting</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </MagneticShimmerButton>
@@ -579,7 +582,7 @@ export function PublicSite({
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileMenuOpen}
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-white lg:hidden"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#A6A290]/25 bg-[#F2EFE9]/[0.04] text-[#F2EFE9] lg:hidden"
               >
                 {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
@@ -594,7 +597,7 @@ export function PublicSite({
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
                 aria-label="Mobile Navigation"
-                className="border-t border-white/10 bg-[#120B2B]/95 px-6 py-4 backdrop-blur-xl lg:hidden"
+                className="border-t border-[#A6A290]/15 bg-[#181715]/95 px-6 py-4 backdrop-blur-xl lg:hidden"
               >
                 <div className="flex flex-col gap-1.5">
                   {[
@@ -611,7 +614,7 @@ export function PublicSite({
                         e.preventDefault();
                         scrollToSection(item.id, item.key);
                       }}
-                      className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#CBD5E1] hover:bg-white/10 hover:text-white"
+                      className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#C2BEB0] hover:bg-[#F2EFE9]/10 hover:text-[#FAF8F3]"
                     >
                       {item.label}
                     </a>
@@ -619,7 +622,7 @@ export function PublicSite({
                   <button
                     type="button"
                     onClick={() => scrollToSection('contact', 'contact')}
-                    className="rsa-cta-gradient mt-2 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+                    className="rsa-cta-gradient mt-2 inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white"
                   >
                     <Calendar className="h-4 w-4" />
                     <span>Book a Meeting</span>
@@ -641,13 +644,13 @@ export function PublicSite({
                   initial={{ opacity: 0, y: 12, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ duration: 0.45, ease: PREMIUM_EASE }}
-                  className="inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/35 bg-white/[0.05] px-4 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#E2E8F0] shadow-[0_0_20px_rgba(34,211,238,0.16)] backdrop-blur-sm"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#5C9688]/45 bg-[#F2EFE9]/[0.05] px-4 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#F2EFE9] shadow-[0_0_20px_rgba(92,150,136,0.18)] backdrop-blur-sm"
                 >
                   <motion.span
                     animate={{ rotate: [0, 15, -10, 0], scale: [1, 1.15, 1] }}
                     transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#E8704D]" />
                   </motion.span>
                   <span>CREATIVE DIGITAL AGENCY</span>
                 </motion.span>
@@ -656,7 +659,7 @@ export function PublicSite({
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.55, delay: 0.08, ease: PREMIUM_EASE }}
-                  className="mt-6 font-display font-bold tracking-tight text-white"
+                  className="mt-6 font-display font-bold tracking-tight text-[#FAF8F3]"
                   style={{
                     fontSize: 'clamp(2.85rem, 5.2vw, 4.6rem)',
                     lineHeight: 1.05,
@@ -664,7 +667,7 @@ export function PublicSite({
                   }}
                 >
                   <span className="block">Ideas into</span>
-                  <span className="rsa-gradient-text block pb-1 drop-shadow-[0_12px_36px_rgba(236,72,153,0.34)]">
+                  <span className="rsa-gradient-text block pb-1 drop-shadow-[0_12px_36px_rgba(214,82,44,0.34)]">
                     Impact.
                   </span>
                 </motion.h1>
@@ -673,7 +676,7 @@ export function PublicSite({
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.16, ease: PREMIUM_EASE }}
-                  className="mt-5 max-w-[500px] text-base leading-relaxed text-[#CBD5E1] sm:text-[17px]"
+                  className="mt-5 max-w-[500px] text-base leading-relaxed text-[#C2BEB0] sm:text-[17px]"
                 >
                   We build brands, create experiences, and grow businesses through creative digital
                   solutions.
@@ -687,7 +690,7 @@ export function PublicSite({
                 >
                   <MagneticShimmerButton
                     onClick={() => scrollToSection('services', 'services')}
-                    className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-gradient-to-r from-[#FB7185] via-[#A855F7] to-[#22D3EE] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_12px_34px_-6px_rgba(236,72,153,0.6)] hover:shadow-[0_18px_42px_-6px_rgba(34,211,238,0.65)]"
+                    className="rsa-cta-gradient inline-flex shrink-0 items-center whitespace-nowrap px-7 py-3.5 text-sm font-semibold text-[#FAF8F3]"
                   >
                     <span>Explore Our Services</span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -696,11 +699,13 @@ export function PublicSite({
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.03, y: -2 }}
-                    whileTap={{ scale: 0.97 }}
+                    whileTap={{ scale: 0.98, y: 3 }}
                     onClick={() => scrollToSection('contact', 'contact')}
-                    className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/25 bg-[#120D2C]/80 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:border-[#22D3EE]/60 hover:bg-white/[0.1]"
+                    className="rsa-btn-3d-glass inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-7 py-3.5 text-sm font-semibold text-[#F2EFE9]"
                   >
-                    <Play className="h-3.5 w-3.5 fill-white text-white" />
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F2EFE9]/10">
+                      <Play className="h-3 w-3 fill-[#7DB3A6] text-[#7DB3A6]" />
+                    </span>
                     <span>Let&apos;s Talk</span>
                   </motion.button>
                 </motion.div>
@@ -709,15 +714,15 @@ export function PublicSite({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.6, delay: 0.34 }}
-                  className="mt-8 flex items-center gap-2.5 text-sm font-medium text-[#B8B2D1]"
+                  className="mt-8 flex items-center gap-2.5 text-sm font-medium text-[#A6A290]"
                 >
-                  <Zap className="h-4 w-4 fill-[#A855F7] text-[#A855F7]" />
+                  <Zap className="h-4 w-4 fill-[#D6522C] text-[#D6522C]" />
                   <span>Design</span>
-                  <span aria-hidden="true" className="text-white/40">
+                  <span aria-hidden="true" className="text-[#A6A290]/50">
                     •
                   </span>
                   <span>Strategy</span>
-                  <span aria-hidden="true" className="text-white/40">
+                  <span aria-hidden="true" className="text-[#A6A290]/50">
                     •
                   </span>
                   <span>Technology</span>
@@ -734,36 +739,42 @@ export function PublicSite({
       </div>
 
       <main>
-        {/* Lower Section: OUR SERVICES / What We Do (Soft Off-White / Lavender Background) */}
+        {/* Lower Section: OUR SERVICES / What We Do (Warm Vintage Cream Background) */}
         <section
           id="services"
-          className="relative bg-gradient-to-b from-[#F4F5FB] via-[#F7F6FC] to-[#FFFFFF] py-16 text-[#0F0C29] lg:py-20"
+          className="relative bg-gradient-to-b from-[#F2EFE9] via-[#FAF8F3] to-[#F2EFE9] py-16 text-[#111111] lg:py-20"
         >
           <div className="mx-auto max-w-[1280px] px-6">
-            <div className="mx-auto max-w-2xl text-center">
-              <span className="inline-flex items-center rounded-full bg-[#EDE9FE] px-4 py-1.5 text-[11px] font-bold tracking-[0.16em] text-[#6D28D9]">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.5, ease: PREMIUM_EASE }}
+              className="mx-auto max-w-2xl text-center"
+            >
+              <span className="inline-flex items-center rounded-full bg-[#111111] px-4 py-1.5 text-[11px] font-bold tracking-[0.16em] text-[#F2EFE9]">
                 OUR SERVICES
               </span>
               <h2
-                className="mt-4 font-display font-bold tracking-tight text-[#0F0C29]"
+                className="mt-4 font-display font-bold tracking-tight text-[#111111]"
                 style={{ fontSize: 'clamp(2rem, 3.6vw, 3rem)', lineHeight: 1.12 }}
               >
                 What We <span className="rsa-gradient-text">Do</span>
               </h2>
-              <p className="mt-3 text-base text-[#52506B]">
+              <p className="mt-3 text-base text-[#4E4F4B]">
                 Comprehensive digital solutions to grow your brand in the digital world.
               </p>
-            </div>
+            </motion.div>
 
-            {/* 4 Minimalist White 3D Tilt Service Cards */}
+            {/* 4 Minimalist White/Cream 3D Tilt Service Cards */}
             <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {SHOWCASE_SERVICES.map((card, idx) => {
                 const resolvedService = resolveServiceItem(card, idx);
                 const glareColors: Record<ShowcaseServiceCard['key'], string> = {
-                  marketing: 'rgba(139, 92, 246, 0.16)',
-                  graphics: 'rgba(236, 72, 153, 0.16)',
-                  video: 'rgba(6, 182, 212, 0.16)',
-                  fullstack: 'rgba(132, 204, 22, 0.18)',
+                  marketing: 'rgba(92, 150, 136, 0.16)',
+                  graphics: 'rgba(214, 82, 44, 0.16)',
+                  video: 'rgba(17, 17, 17, 0.12)',
+                  fullstack: 'rgba(166, 162, 144, 0.18)',
                 };
                 return (
                   <Tilt3DCard
@@ -772,7 +783,7 @@ export function PublicSite({
                     maxTilt={11}
                     glareColor={glareColors[card.key]}
                     onClick={() => setSelectedService(resolvedService)}
-                    className="group flex cursor-pointer flex-col justify-between rounded-[26px] border border-[#E9E7F4] bg-white p-6 shadow-[0_18px_42px_-16px_rgba(24,20,66,0.12)] transition-shadow hover:border-[#C4B5FD] hover:shadow-[0_28px_56px_-14px_rgba(124,58,237,0.22)]"
+                    className="group flex cursor-pointer flex-col justify-between rounded-[26px] border border-[#A6A290]/35 bg-white p-6 shadow-[0_18px_42px_-16px_rgba(17,17,17,0.12)] transition-shadow hover:border-[#5C9688] hover:shadow-[0_28px_56px_-14px_rgba(92,150,136,0.22)]"
                   >
                     <div>
                       <motion.div
@@ -790,19 +801,19 @@ export function PublicSite({
                           src={card.artwork}
                           alt={card.title}
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 group-active:scale-105"
                         />
                       </motion.div>
 
                       <h3
                         style={{ transform: 'translateZ(20px)' }}
-                        className="mt-4 font-display text-lg font-bold tracking-tight text-[#0F0C29]"
+                        className="mt-4 font-display text-lg font-bold tracking-tight text-[#111111]"
                       >
                         {card.title}
                       </h3>
                       <p
                         style={{ transform: 'translateZ(12px)' }}
-                        className="mt-1.5 text-sm leading-relaxed text-[#52506B]"
+                        className="mt-1.5 text-sm leading-relaxed text-[#4E4F4B]"
                       >
                         {card.description}
                       </p>
@@ -816,9 +827,9 @@ export function PublicSite({
                           e.stopPropagation();
                           setSelectedService(resolvedService);
                         }}
-                        className={`flex h-9 w-9 items-center justify-center rounded-full transition-all group-hover:scale-110 ${card.arrowBg} ${card.arrowText}`}
+                        className={`flex h-9 w-9 items-center justify-center rounded-full transition-all group-hover:scale-110 group-active:scale-110 ${card.arrowBg} ${card.arrowText}`}
                       >
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-active:translate-x-0.5" />
                       </button>
                     </div>
                   </Tilt3DCard>
@@ -828,15 +839,15 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* About & Interactive Studio Pillars (Crisp Light Canvas) */}
-        <section id="about" className="border-t border-[#ECEAF6] bg-white py-20 text-[#0F0C29]">
+        {/* About & Interactive Studio Pillars (Warm Parchment Canvas) */}
+        <section id="about" className="border-t border-[#A6A290]/35 bg-[#FAF8F3] py-20 text-[#111111]">
           <div className="mx-auto max-w-[1280px] px-6">
             <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-12">
               <div className="lg:col-span-5">
                 <Tilt3DCard
                   maxTilt={7}
-                  glareColor="rgba(34, 211, 238, 0.16)"
-                  className="group relative h-full min-h-[300px] overflow-hidden rounded-[26px] border border-[#E7E5F4] bg-[#120B2A] shadow-[0_24px_54px_-16px_rgba(17,14,46,0.22)]"
+                  glareColor="rgba(92, 150, 136, 0.16)"
+                  className="group relative h-full min-h-[300px] overflow-hidden rounded-[26px] border border-[#A6A290]/35 bg-[#181715] shadow-[0_24px_54px_-16px_rgba(17,17,17,0.22)]"
                 >
                   <SafeMediaImage
                     src={settings.aboutImageUrl}
@@ -854,13 +865,13 @@ export function PublicSite({
                 transition={{ duration: 0.45, delay: 0.08, ease: PREMIUM_EASE }}
                 className="flex flex-col justify-center lg:col-span-7"
               >
-                <span className="w-fit rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#6D28D9]">
+                <span className="w-fit rounded-full bg-[#5C9688]/15 px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#2F594E]">
                   ABOUT RSA STUDIO
                 </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#111111]">
                   Your trusted partner for creative craft &amp; sustainable digital growth
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#52506B]">
+                <p className="mt-4 text-base leading-relaxed text-[#4E4F4B]">
                   {settings.aboutIntro}
                 </p>
 
@@ -870,34 +881,46 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* Interactive 4-Step Workflow Pipeline (Cosmic Dark Section) */}
+        {/* Interactive 4-Step Workflow Pipeline (Obsidian Charcoal Dark Section) */}
         <section
           id="process"
-          className="relative overflow-hidden bg-gradient-to-b from-[#0C0820] to-[#110A2B] py-20 text-white"
+          className="relative overflow-hidden bg-gradient-to-b from-[#111111] to-[#181715] py-20 text-[#F2EFE9]"
         >
           <div className="mx-auto max-w-[1280px] px-6">
-            <div className="max-w-2xl">
-              <span className="inline-flex rounded-full border border-[#22D3EE]/30 bg-white/[0.04] px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#22D3EE]">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.45, ease: PREMIUM_EASE }}
+              className="max-w-2xl"
+            >
+              <span className="inline-flex rounded-full border border-[#5C9688]/40 bg-[#F2EFE9]/[0.04] px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#7DB3A6]">
                 OUR WORKFLOW
               </span>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#FAF8F3]">
                 Four steps from first idea to live impact
               </h2>
-            </div>
+            </motion.div>
 
             <InteractiveProcessPipeline />
           </div>
         </section>
 
-        {/* Projects / Portfolio Showcase (Soft Lavender Light Canvas) */}
-        <section id="portfolio" className="bg-[#F6F7FC] py-20 text-[#0F0C29]">
+        {/* Projects / Portfolio Showcase (Warm Vintage Cream Canvas) */}
+        <section id="portfolio" className="bg-[#F2EFE9] py-20 text-[#111111]">
           <div className="mx-auto max-w-[1280px] px-6">
-            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.45, ease: PREMIUM_EASE }}
+              className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"
+            >
               <div>
-                <span className="inline-flex rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#6D28D9]">
+                <span className="inline-flex rounded-full bg-[#D6522C]/15 px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#B83D1B]">
                   SELECTED WORK
                 </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#111111]">
                   Projects &amp; Case Studies
                 </h2>
               </div>
@@ -905,38 +928,39 @@ export function PublicSite({
               <div
                 role="tablist"
                 aria-label="Filter projects by category"
-                className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E5E3F1] bg-white p-1.5 shadow-sm"
+                className="flex flex-wrap gap-1.5 rounded-2xl border border-[#A6A290]/35 bg-[#FAF8F3] p-1.5 shadow-sm"
               >
                 {PORTFOLIO_CATEGORIES.map((category) => {
                   const active = activeCategory === category.value;
                   return (
-                    <button
+                    <motion.button
                       key={category.value}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => setActiveCategory(category.value)}
                       className={`relative shrink-0 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                        active ? 'text-white' : 'text-[#52506B] hover:text-[#0F0C29]'
+                        active ? 'text-[#FAF8F3]' : 'text-[#4E4F4B] hover:text-[#111111]'
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="portfolioFilterHighlight"
                           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                          className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1]"
+                          className="rsa-nav-active absolute inset-0 rounded-xl"
                         />
                       )}
                       <span className="relative z-10">{category.label}</span>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
 
             {filteredPortfolio.length === 0 ? (
-              <div className="mt-10 rounded-[26px] border border-[#E8E6F4] bg-white p-12 text-center shadow-sm">
-                <p className="text-base font-medium text-[#52506B]">
+              <div className="mt-10 rounded-[26px] border border-[#A6A290]/35 bg-[#FAF8F3] p-12 text-center shadow-sm">
+                <p className="text-base font-medium text-[#4E4F4B]">
                   No published projects in {activeCategory} yet.
                 </p>
               </div>
@@ -950,15 +974,15 @@ export function PublicSite({
                     key={project.id}
                     delay={(idx % 3) * 0.06}
                     maxTilt={8}
-                    glareColor="rgba(124, 58, 237, 0.14)"
-                    className="group flex flex-col overflow-hidden rounded-[24px] border border-[#E9E7F4] bg-white shadow-[0_14px_36px_-14px_rgba(24,20,66,0.10)] transition-shadow hover:border-[#C4B5FD] hover:shadow-[0_24px_48px_-14px_rgba(124,58,237,0.18)]"
+                    glareColor="rgba(92, 150, 136, 0.16)"
+                    className="group flex flex-col overflow-hidden rounded-[24px] border border-[#A6A290]/35 bg-[#FAF8F3] shadow-[0_14px_36px_-14px_rgba(17,17,17,0.10)] transition-shadow hover:border-[#5C9688] hover:shadow-[0_24px_48px_-14px_rgba(92,150,136,0.22)]"
                   >
                     <button
                       type="button"
                       onClick={() => setSelectedProject(project)}
                       aria-label={`View ${project.title} details`}
                       style={{ transform: 'translateZ(20px)' }}
-                      className="relative block aspect-[16/10] w-full overflow-hidden bg-[#120B2A] text-left"
+                      className="relative block aspect-[16/10] w-full overflow-hidden bg-[#181715] text-left"
                     >
                       <SafeMediaImage
                         src={project.thumbnail}
@@ -967,8 +991,8 @@ export function PublicSite({
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                       />
                       {project.videoUrl && (
-                        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#0C0820]/85 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                          <Play className="h-3 w-3 fill-[#22D3EE] text-[#22D3EE]" />
+                        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#111111]/85 px-3 py-1 text-[11px] font-medium text-[#F2EFE9] backdrop-blur-sm">
+                          <Play className="h-3 w-3 fill-[#7DB3A6] text-[#7DB3A6]" />
                           <span>Video Preview</span>
                         </span>
                       )}
@@ -976,8 +1000,8 @@ export function PublicSite({
 
                     <div className="flex flex-1 flex-col justify-between p-6">
                       <div>
-                        <div className="flex items-center gap-2 text-xs font-medium text-[#6B6785]">
-                          <span className="text-[#7C3AED]">{project.category}</span>
+                        <div className="flex items-center gap-2 text-xs font-medium text-[#6E6F6B]">
+                          <span className="text-[#3B6B5F]">{project.category}</span>
                           {project.completionDate && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -987,26 +1011,26 @@ export function PublicSite({
                           {project.isFeatured && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#DB2777]">Featured</span>
+                              <span className="text-[#D6522C]">Featured</span>
                             </>
                           )}
                         </div>
-                        <h3 className="mt-2 font-display text-xl font-bold text-[#0F0C29]">
+                        <h3 className="mt-2 font-display text-xl font-bold text-[#111111]">
                           {project.title}
                         </h3>
-                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#52506B]">
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#4E4F4B]">
                           {project.description}
                         </p>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-[#EFEDF7] pt-4">
-                        <span className="truncate text-xs text-[#6B6785]">
+                      <div className="mt-5 flex items-center justify-between border-t border-[#A6A290]/25 pt-4">
+                        <span className="truncate text-xs text-[#6E6F6B]">
                           {project.tools.slice(0, 3).join(' · ')}
                         </span>
                         <button
                           type="button"
                           onClick={() => setSelectedProject(project)}
-                          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#7C3AED] hover:text-[#5B21B6]"
+                          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#D6522C] hover:text-[#B83D1B]"
                         >
                           <span>Preview</span>
                           <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -1020,25 +1044,31 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* Studio Team & Verified Client Testimonials (Crisp White Canvas) */}
-        <section id="team" className="border-t border-[#ECEAF6] bg-white py-20 text-[#0F0C29]">
+        {/* Studio Team & Verified Client Testimonials (Warm Ivory Canvas) */}
+        <section id="team" className="border-t border-[#A6A290]/35 bg-[#FAF8F3] py-20 text-[#111111]">
           <div className="mx-auto max-w-[1280px] px-6">
-            <div className="max-w-2xl">
-              <span className="inline-flex rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#6D28D9]">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.45, ease: PREMIUM_EASE }}
+              className="max-w-2xl"
+            >
+              <span className="inline-flex rounded-full border border-[#5C9688]/30 bg-[#5C9688]/12 px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#2F594E]">
                 STUDIO TEAM
               </span>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#111111]">
                 Meet the specialists behind every launch
               </h2>
-              <p className="mt-3 text-base text-[#52506B]">
+              <p className="mt-3 text-base text-[#4E4F4B]">
                 Every campaign, visual identity, video edit, and software build is led directly by our
                 in-house creative and engineering team.
               </p>
-            </div>
+            </motion.div>
 
             {team.length === 0 ? (
-              <div className="mt-10 rounded-[24px] border border-[#E8E6F4] bg-[#F8F7FD] p-10 text-center">
-                <p className="text-sm font-medium text-[#52506B]">
+              <div className="mt-10 rounded-[24px] border border-[#A6A290]/35 bg-[#F2EFE9] p-10 text-center">
+                <p className="text-sm font-medium text-[#4E4F4B]">
                   Team profiles added in the Admin Portal appear here automatically.
                 </p>
               </div>
@@ -1049,28 +1079,28 @@ export function PublicSite({
                     key={member.id}
                     delay={(index % 4) * 0.06}
                     maxTilt={10}
-                    glareColor="rgba(168, 85, 247, 0.14)"
-                    className="group flex flex-col justify-between rounded-[24px] border border-[#E8E6F4] bg-[#FAF9FE] p-6 transition-all hover:border-[#C4B5FD] hover:bg-white hover:shadow-xl"
+                    glareColor="rgba(92, 150, 136, 0.16)"
+                    className="group flex flex-col justify-between rounded-[24px] border border-[#A6A290]/35 bg-[#F2EFE9] p-6 transition-all hover:border-[#5C9688] hover:bg-white hover:shadow-xl"
                   >
                     <div>
                       <div style={{ transform: 'translateZ(28px)' }}>
                         <TeamAvatarVisual member={member} />
                       </div>
-                      <h3 className="mt-5 font-display text-lg font-bold text-[#0F0C29]">
+                      <h3 className="mt-5 font-display text-lg font-bold text-[#111111]">
                         {member.name}
                       </h3>
-                      <p className="mt-0.5 text-sm font-medium text-[#7C3AED]">{member.designation}</p>
-                      <p className="mt-3 text-sm leading-relaxed text-[#52506B]">{member.bio}</p>
+                      <p className="mt-0.5 text-sm font-medium text-[#3B6B5F]">{member.designation}</p>
+                      <p className="mt-3 text-sm leading-relaxed text-[#4E4F4B]">{member.bio}</p>
                     </div>
 
-                    <div className="mt-5 border-t border-[#EAE8F5] pt-4">
-                      <p className="text-xs leading-relaxed text-[#6B6785]">
+                    <div className="mt-5 border-t border-[#A6A290]/25 pt-4">
+                      <p className="text-xs leading-relaxed text-[#6E6F6B]">
                         {member.skills.join(' · ')}
                       </p>
                       <button
                         type="button"
                         onClick={() => setSelectedMember(member)}
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#7C3AED] hover:underline"
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#D6522C] hover:underline"
                       >
                         <span>View Profile</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1082,33 +1112,39 @@ export function PublicSite({
             )}
 
             {/* Verified Client Feedback Block */}
-            <div className="mt-20 border-t border-[#ECEAF6] pt-16">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="mt-20 border-t border-[#A6A290]/35 pt-16">
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.45, ease: PREMIUM_EASE }}
+                className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+              >
                 <div>
-                  <span className="inline-flex rounded-full bg-[#FCE7F3] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#BE185D]">
+                  <span className="inline-flex rounded-full bg-[#D6522C]/15 px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#B83D1B]">
                     CLIENT FEEDBACK
                   </span>
-                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#111111]">
                     Verified Client Testimonials
                   </h2>
                 </div>
                 <motion.button
                   type="button"
                   whileHover={{ scale: 1.03, y: -2 }}
-                  whileTap={{ scale: 0.97 }}
+                  whileTap={{ scale: 0.96, y: 2 }}
                   onClick={() => setTestimonialModalOpen(true)}
-                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-5 py-2.5 text-sm font-semibold text-[#6D28D9] transition-colors hover:bg-[#EDE9FE]"
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-tl-2xl rounded-br-2xl rounded-tr-[6px] rounded-bl-[6px] border border-[#5C9688] bg-gradient-to-b from-[#FAF8F3] to-[#E6EFEA] px-5 py-2.5 text-sm font-semibold text-[#28473F] shadow-[0_4px_0_#5C9688,0_12px_22px_-8px_rgba(92,150,136,0.28)] transition-all hover:border-[#3B6B5F] hover:text-[#111111]"
                 >
                   <span>Share Project Feedback</span>
                 </motion.button>
-              </div>
+              </motion.div>
 
               {testimonials.length === 0 ? (
-                <div className="mt-8 rounded-[24px] border border-[#E8E6F4] bg-[#F8F7FD] p-10 text-center">
-                  <p className="text-base font-semibold text-[#0F0C29]">
+                <div className="mt-8 rounded-[24px] border border-[#A6A290]/35 bg-[#F2EFE9] p-10 text-center">
+                  <p className="text-base font-semibold text-[#111111]">
                     Approved client reviews appear here after team verification.
                   </p>
-                  <p className="mt-1.5 text-sm text-[#52506B]">
+                  <p className="mt-1.5 text-sm text-[#4E4F4B]">
                     Worked with RSA Digital Studio? Click &ldquo;Share Project Feedback&rdquo; to submit your experience.
                   </p>
                 </div>
@@ -1119,15 +1155,15 @@ export function PublicSite({
                       key={t.id}
                       delay={idx * 0.06}
                       maxTilt={7}
-                      glareColor="rgba(236, 72, 153, 0.14)"
-                      className="group flex flex-col justify-between rounded-[24px] border border-[#E8E6F4] bg-white p-6 shadow-sm hover:shadow-lg"
+                      glareColor="rgba(214, 82, 44, 0.14)"
+                      className="group flex flex-col justify-between rounded-[24px] border border-[#A6A290]/35 bg-white p-6 shadow-sm hover:border-[#5C9688] hover:shadow-lg"
                     >
-                      <p className="text-sm leading-relaxed text-[#33304A]">&ldquo;{t.feedback}&rdquo;</p>
-                      <footer className="mt-6 border-t border-[#F0EEF8] pt-4">
-                        <p className="font-display text-sm font-bold text-[#0F0C29]">
+                      <p className="text-sm leading-relaxed text-[#2D2E2B]">&ldquo;{t.feedback}&rdquo;</p>
+                      <footer className="mt-6 border-t border-[#A6A290]/25 pt-4">
+                        <p className="font-display text-sm font-bold text-[#111111]">
                           {t.clientName}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#6B6785]">
+                        <p className="mt-0.5 text-xs text-[#6E6F6B]">
                           {[t.company, t.projectCategory].filter(Boolean).join(' · ')}
                         </p>
                       </footer>
@@ -1139,37 +1175,43 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* Contact, Callback & Meeting Booking (Cosmic Navy Section) */}
+        {/* Contact, Callback & Meeting Booking (Obsidian Charcoal Section) */}
         <section
           id="contact"
-          className="relative overflow-hidden bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#0B112B] py-20 text-white"
+          className="relative overflow-hidden bg-gradient-to-br from-[#111111] via-[#181715] to-[#1E1D1A] py-20 text-[#F2EFE9]"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#A855F7]/20 blur-[110px]"
+            className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#D6522C]/20 blur-[110px]"
           />
           <Floating3DSphere
-            className="absolute right-10 top-12 hidden h-14 w-14 opacity-70 lg:block"
-            gradient="from-[#67E8F9] via-[#06B6D4] to-[#164E63]"
+            className="absolute right-4 top-8 h-9 w-9 opacity-60 sm:right-10 sm:top-12 sm:h-14 sm:w-14 sm:opacity-75"
+            gradient="from-[#7DB3A6] via-[#5C9688] to-[#28473F]"
             duration={7.2}
             amplitude={12}
           />
           <div className="mx-auto max-w-[1280px] px-6">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <span className="inline-flex rounded-full border border-[#22D3EE]/30 bg-white/[0.05] px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#22D3EE]">
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.45, ease: PREMIUM_EASE }}
+                className="lg:col-span-5"
+              >
+                <span className="inline-flex rounded-full border border-[#5C9688]/40 bg-[#F2EFE9]/[0.05] px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#7DB3A6]">
                   BOOK A MEETING
                 </span>
-                <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white">
+                <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#FAF8F3]">
                   Let&apos;s build something remarkable together.
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#CBD5E1]">
+                <p className="mt-4 text-base leading-relaxed text-[#C2BEB0]">
                   Share your project goals and preferred schedule. Every meeting request is reviewed by our
                   studio lead to confirm your Google Meet link and scope.
                 </p>
 
-                <div className="mt-8 space-y-3 border-t border-white/10 pt-6">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <div className="mt-8 space-y-3 border-t border-[#A6A290]/20 pt-6">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#A6A290]">
                     Direct Channels
                   </p>
                   <div className="flex flex-wrap gap-3">
@@ -1179,18 +1221,18 @@ export function PublicSite({
                       href={`https://wa.me/${whatsappDigits}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#22D3EE] hover:bg-white/[0.09]"
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#A6A290]/25 bg-[#F2EFE9]/[0.05] px-4 py-2.5 text-sm font-medium text-[#F2EFE9] transition-colors hover:border-[#5C9688] hover:bg-[#F2EFE9]/[0.09]"
                     >
-                      <MessageCircle className="h-4 w-4 text-[#22D3EE]" />
+                      <MessageCircle className="h-4 w-4 text-[#7DB3A6]" />
                       <span>WhatsApp · {displayWhatsapp}</span>
                     </motion.a>
                     <motion.a
                       whileHover={{ y: -3, scale: 1.03 }}
                       whileTap={{ scale: 0.97 }}
                       href={`mailto:${displayEmail}`}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#A855F7] hover:bg-white/[0.09]"
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#A6A290]/25 bg-[#F2EFE9]/[0.05] px-4 py-2.5 text-sm font-medium text-[#F2EFE9] transition-colors hover:border-[#A6A290] hover:bg-[#F2EFE9]/[0.09]"
                     >
-                      <Mail className="h-4 w-4 text-[#C084FC]" />
+                      <Mail className="h-4 w-4 text-[#A6A290]" />
                       <span>{displayEmail}</span>
                     </motion.a>
                     <motion.a
@@ -1199,18 +1241,18 @@ export function PublicSite({
                       href={facebookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#EC4899] hover:bg-white/[0.09]"
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#A6A290]/25 bg-[#F2EFE9]/[0.05] px-4 py-2.5 text-sm font-medium text-[#F2EFE9] transition-colors hover:border-[#D6522C] hover:bg-[#F2EFE9]/[0.09]"
                     >
-                      <Send className="h-4 w-4 text-[#F472B6]" />
+                      <Send className="h-4 w-4 text-[#E8704D]" />
                       <span>Facebook</span>
                     </motion.a>
                   </div>
                 </div>
 
                 {/* Quick Visitor Callback Card */}
-                <div className="mt-8 rounded-2xl border border-white/15 bg-white/[0.04] p-5 backdrop-blur-md">
-                  <p className="text-sm font-semibold text-white">Quick Callback Request</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
+                <div className="mt-8 rounded-2xl border border-[#A6A290]/20 bg-[#F2EFE9]/[0.04] p-5 backdrop-blur-md">
+                  <p className="text-sm font-semibold text-[#FAF8F3]">Quick Callback Request</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#C2BEB0]">
                     Leave your name, Gmail, and phone number and our team will call you back.
                   </p>
                   <form onSubmit={handleQuickCallbackSubmit} className="mt-4 space-y-2.5">
@@ -1220,7 +1262,7 @@ export function PublicSite({
                       </div>
                     )}
                     {cbSuccess && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                      <div className="rounded-xl border border-[#5C9688]/40 bg-[#5C9688]/15 px-3 py-2 text-xs text-[#F2EFE9]">
                         {cbSuccess}
                       </div>
                     )}
@@ -1231,7 +1273,7 @@ export function PublicSite({
                       value={cbName}
                       onChange={(e) => setCbName(e.target.value)}
                       placeholder="Your Name *"
-                      className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
+                      className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2 text-xs text-[#F2EFE9] placeholder:text-[#A6A290]/60 focus:border-[#5C9688] focus:outline-none"
                     />
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <input
@@ -1239,7 +1281,7 @@ export function PublicSite({
                         value={cbEmail}
                         onChange={(e) => setCbEmail(e.target.value)}
                         placeholder="Gmail / Email (Optional)"
-                        className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
+                        className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2 text-xs text-[#F2EFE9] placeholder:text-[#A6A290]/60 focus:border-[#5C9688] focus:outline-none"
                       />
                       <input
                         type="tel"
@@ -1248,7 +1290,7 @@ export function PublicSite({
                         value={cbPhone}
                         onChange={(e) => setCbPhone(e.target.value)}
                         placeholder="Phone / WhatsApp *"
-                        className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
+                        className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2 text-xs text-[#F2EFE9] placeholder:text-[#A6A290]/60 focus:border-[#5C9688] focus:outline-none"
                       />
                     </div>
                     <div className="flex gap-2">
@@ -1257,45 +1299,45 @@ export function PublicSite({
                         value={cbNotes}
                         onChange={(e) => setCbNotes(e.target.value)}
                         placeholder="Topic or brief note (Optional)"
-                        className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
+                        className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2 text-xs text-[#F2EFE9] placeholder:text-[#A6A290]/60 focus:border-[#5C9688] focus:outline-none"
                       />
                       <MagneticShimmerButton
                         type="submit"
                         disabled={cbSending}
-                        className="rsa-cta-gradient shrink-0 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                        className="rsa-cta-gradient shrink-0 px-4 py-2 text-xs font-semibold text-[#FAF8F3] disabled:opacity-60"
                       >
-                        {cbSending ? 'Sending...' : 'Request Call'}
+                        {cbSending ? <Spinner size="xs" label="Sending..." /> : 'Request Call'}
                       </MagneticShimmerButton>
                     </div>
                   </form>
                 </div>
-              </div>
+              </motion.div>
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
+                viewport={{ once: true, amount: 0.08 }}
                 transition={{ duration: 0.5, ease: PREMIUM_EASE }}
                 className="lg:col-span-7"
               >
-                <div className="rounded-[28px] bg-gradient-to-br from-[#EC4899]/40 via-[#A855F7]/25 to-[#22D3EE]/40 p-[1.5px] shadow-[0_24px_70px_-15px_rgba(124,58,237,0.35)]">
-                  <div className="rounded-[26px] bg-[#0F0A26]/95 p-6 backdrop-blur-xl sm:p-8">
+                <div className="rounded-[28px] bg-gradient-to-br from-[#D6522C]/45 via-[#A6A290]/30 to-[#5C9688]/45 p-[1.5px] shadow-[0_24px_70px_-15px_rgba(0,0,0,0.55)]">
+                  <div className="rounded-[26px] bg-[#141412]/95 p-6 backdrop-blur-xl sm:p-8">
                   {inquiryResult ? (
                     <div className="py-10 text-center">
-                      <CheckCircle2 className="mx-auto h-12 w-12 text-[#22D3EE]" />
-                      <h3 className="mt-4 font-display text-2xl font-bold text-white">
+                      <CheckCircle2 className="mx-auto h-12 w-12 text-[#7DB3A6]" />
+                      <h3 className="mt-4 font-display text-2xl font-bold text-[#FAF8F3]">
                         Meeting Request Received
                       </h3>
-                      <p className="mt-2 font-mono text-sm text-[#22D3EE] tabular-nums">
+                      <p className="mt-2 font-mono text-sm text-[#7DB3A6] tabular-nums">
                         Reference Code: {inquiryResult.inquiryCode}
                       </p>
-                      <p className="mx-auto mt-3 max-w-md text-sm text-[#CBD5E1]">
+                      <p className="mx-auto mt-3 max-w-md text-sm text-[#C2BEB0]">
                         {inquiryResult.message}
                       </p>
                       <button
                         type="button"
                         onClick={() => setInquiryResult(null)}
-                        className="rsa-cta-gradient mt-6 rounded-full px-6 py-2.5 text-sm font-semibold text-white"
+                        className="rsa-cta-gradient mt-6 px-6 py-2.5 text-sm font-semibold text-white"
                       >
                         Submit Another Inquiry
                       </button>
@@ -1312,7 +1354,7 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-name"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Full Name *
                           </label>
@@ -1323,13 +1365,13 @@ export function PublicSite({
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
                             placeholder="Your full name"
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 focus:border-[#5C9688] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label
                             htmlFor="inq-email"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Email Address *
                           </label>
@@ -1340,7 +1382,7 @@ export function PublicSite({
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="name@company.com"
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 focus:border-[#5C9688] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1349,7 +1391,7 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-whatsapp"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             WhatsApp / Phone Number *
                           </label>
@@ -1361,13 +1403,13 @@ export function PublicSite({
                             value={whatsapp}
                             onChange={(e) => setWhatsapp(e.target.value)}
                             placeholder="+880 1XXX-XXXXXX"
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 focus:border-[#5C9688] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label
                             htmlFor="inq-company"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Company / Brand (Optional)
                           </label>
@@ -1377,7 +1419,7 @@ export function PublicSite({
                             value={companyName}
                             onChange={(e) => setCompanyName(e.target.value)}
                             placeholder="Your brand or organization"
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 focus:border-[#5C9688] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1386,7 +1428,7 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-service"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Service Needed *
                           </label>
@@ -1394,7 +1436,7 @@ export function PublicSite({
                             id="inq-service"
                             value={requiredService}
                             onChange={(e) => setRequiredService(e.target.value)}
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] focus:border-[#5C9688] focus:outline-none"
                           >
                             {SHOWCASE_SERVICES.map((svc) => (
                               <option key={svc.key} value={svc.title}>
@@ -1421,7 +1463,7 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-contact-method"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Preferred Channel *
                           </label>
@@ -1437,7 +1479,7 @@ export function PublicSite({
                                   | 'Facebook Messenger'
                               )
                             }
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] focus:border-[#5C9688] focus:outline-none"
                           >
                             <option value="Google Meet">Google Meet</option>
                             <option value="WhatsApp">WhatsApp</option>
@@ -1450,7 +1492,7 @@ export function PublicSite({
                       <div>
                         <label
                           htmlFor="inq-description"
-                          className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                          className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                         >
                           Project Details *
                         </label>
@@ -1462,7 +1504,7 @@ export function PublicSite({
                           value={projectDescription}
                           onChange={(e) => setProjectDescription(e.target.value)}
                           placeholder="Tell us about your project goals, deliverables, and timeline..."
-                          className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
+                          className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 focus:border-[#5C9688] focus:outline-none"
                         />
                       </div>
 
@@ -1470,7 +1512,7 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-date"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Preferred Meeting Date
                           </label>
@@ -1479,13 +1521,13 @@ export function PublicSite({
                             type="date"
                             value={preferredDate}
                             onChange={(e) => setPreferredDate(e.target.value)}
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] focus:border-[#5C9688] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label
                             htmlFor="inq-time"
-                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                            className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                           >
                             Preferred Meeting Time
                           </label>
@@ -1494,7 +1536,7 @@ export function PublicSite({
                             type="time"
                             value={preferredTime}
                             onChange={(e) => setPreferredTime(e.target.value)}
-                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
+                            className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] focus:border-[#5C9688] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1502,7 +1544,7 @@ export function PublicSite({
                       <div>
                         <label
                           htmlFor="inq-notes"
-                          className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
+                          className="mb-1.5 block text-xs font-medium text-[#C2BEB0]"
                         >
                           Additional Notes
                         </label>
@@ -1512,7 +1554,7 @@ export function PublicSite({
                           value={additionalNotes}
                           onChange={(e) => setAdditionalNotes(e.target.value)}
                           placeholder="Reference links or timezone details"
-                          className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
+                          className="w-full rounded-xl border border-[#A6A290]/25 bg-[#111111]/90 px-3.5 py-2.5 text-sm text-[#F2EFE9] placeholder:text-[#A6A290]/55 focus:border-[#5C9688] focus:outline-none"
                         />
                       </div>
 
@@ -1520,14 +1562,16 @@ export function PublicSite({
                         <MagneticShimmerButton
                           type="submit"
                           disabled={submittingInquiry}
-                          className="rsa-cta-gradient inline-flex w-full items-center justify-center rounded-full px-6 py-3.5 text-sm font-semibold text-white shadow-[0_12px_32px_-8px_rgba(168,85,247,0.5)] disabled:opacity-60"
+                          className="rsa-cta-gradient inline-flex w-full items-center justify-center px-6 py-3.5 text-sm font-semibold text-[#FAF8F3] disabled:opacity-60"
                         >
-                          <span>
-                            {submittingInquiry
-                              ? 'Submitting Request...'
-                              : 'Send Project Inquiry & Book Meeting'}
-                          </span>
-                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                          {submittingInquiry ? (
+                            <Spinner size="xs" label="Submitting Request..." />
+                          ) : (
+                            <>
+                              <span>Send Project Inquiry & Book Meeting</span>
+                              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                            </>
+                          )}
                         </MagneticShimmerButton>
                       </div>
                     </form>
@@ -1541,7 +1585,7 @@ export function PublicSite({
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-white/10 bg-[#070514] text-white">
+      <footer className="border-t border-[#A6A290]/15 bg-[#0D0D0C] text-[#F2EFE9]">
         <div className="mx-auto max-w-[1280px] px-6 py-14">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-5">
@@ -1550,7 +1594,7 @@ export function PublicSite({
                 holdDurationMs={5000}
                 onUnlockAdmin={onNavigateAdmin}
                 onNormalClick={() => scrollToSection('home', 'home')}
-                className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5C9688]"
               >
                 <RsaBrandLogo
                   logoText="RSA"
@@ -1558,37 +1602,37 @@ export function PublicSite({
                   customLogoUrl={settings.logoImageUrl}
                 />
               </LogoHoldAdminTrigger>
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#B8B2D1]">
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#A6A290]">
                 {settings.footerDescription}
               </p>
-              <p className="mt-4 text-xs text-[#94A3B8]">{settings.locationText}</p>
+              <p className="mt-4 text-xs text-[#6E6F6B]">{settings.locationText}</p>
             </div>
 
             <div className="md:col-span-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-white">Navigation</p>
-              <ul className="mt-3 space-y-2 text-sm text-[#B8B2D1]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#FAF8F3]">Navigation</p>
+              <ul className="mt-3 space-y-2 text-sm text-[#A6A290]">
                 <li>
-                  <a href="#home" className="hover:text-white">
+                  <a href="#home" className="hover:text-[#F2EFE9]">
                     Home
                   </a>
                 </li>
                 <li>
-                  <a href="#about" className="hover:text-white">
+                  <a href="#about" className="hover:text-[#F2EFE9]">
                     About
                   </a>
                 </li>
                 <li>
-                  <a href="#services" className="hover:text-white">
+                  <a href="#services" className="hover:text-[#F2EFE9]">
                     Services
                   </a>
                 </li>
                 <li>
-                  <a href="#portfolio" className="hover:text-white">
+                  <a href="#portfolio" className="hover:text-[#F2EFE9]">
                     Projects
                   </a>
                 </li>
                 <li>
-                  <a href="#team" className="hover:text-white">
+                  <a href="#team" className="hover:text-[#F2EFE9]">
                     Team
                   </a>
                 </li>
@@ -1596,11 +1640,11 @@ export function PublicSite({
             </div>
 
             <div className="md:col-span-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-white">Services</p>
-              <ul className="mt-3 space-y-2 text-sm text-[#B8B2D1]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#FAF8F3]">Services</p>
+              <ul className="mt-3 space-y-2 text-sm text-[#A6A290]">
                 {SHOWCASE_SERVICES.map((svc) => (
                   <li key={svc.key}>
-                    <a href="#services" className="hover:text-white">
+                    <a href="#services" className="hover:text-[#F2EFE9]">
                       {svc.title}
                     </a>
                   </li>
@@ -1609,10 +1653,10 @@ export function PublicSite({
             </div>
 
             <div className="md:col-span-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-white">Connect</p>
-              <ul className="mt-3 space-y-2 text-sm text-[#B8B2D1]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#FAF8F3]">Connect</p>
+              <ul className="mt-3 space-y-2 text-sm text-[#A6A290]">
                 <li>
-                  <a href={`mailto:${displayEmail}`} className="break-all hover:text-white">
+                  <a href={`mailto:${displayEmail}`} className="break-all hover:text-[#F2EFE9]">
                     {displayEmail}
                   </a>
                 </li>
@@ -1621,7 +1665,7 @@ export function PublicSite({
                     href={`https://wa.me/${whatsappDigits}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-white"
+                    className="hover:text-[#F2EFE9]"
                   >
                     WhatsApp · {displayWhatsapp}
                   </a>
@@ -1631,7 +1675,7 @@ export function PublicSite({
                     href={facebookUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 hover:text-white"
+                    className="inline-flex items-center gap-1 hover:text-[#F2EFE9]"
                   >
                     <span>Facebook</span>
                     <ExternalLink className="h-3 w-3" />
@@ -1645,7 +1689,7 @@ export function PublicSite({
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 capitalize hover:text-white"
+                        className="inline-flex items-center gap-1 capitalize hover:text-[#F2EFE9]"
                       >
                         <span>{name}</span>
                         <ExternalLink className="h-3 w-3" />
@@ -1656,9 +1700,9 @@ export function PublicSite({
             </div>
           </div>
 
-          <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
-            <p className="text-xs text-[#94A3B8]">{settings.copyrightText}</p>
-            <p className="text-xs text-[#64748B]">Design • Strategy • Technology</p>
+          <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#A6A290]/15 pt-6 sm:flex-row sm:items-center">
+            <p className="text-xs text-[#A6A290]">{settings.copyrightText}</p>
+            <p className="text-xs text-[#6E6F6B]">Design • Strategy • Technology</p>
           </div>
         </div>
       </footer>

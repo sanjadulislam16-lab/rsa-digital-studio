@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
-import hero3dStageImg from '../../assets/images/hero_3d_glass_stage_1797242239901.jpg';
+import hero3dStageImg from '../../assets/images/hero_retro_glass_stage_1797252170339.jpg';
 import marketing3dImg from '../../assets/images/service_3d_digital_marketing_1797242241055.jpg';
 import graphics3dImg from '../../assets/images/service_3d_graphics_design_1797242241504.jpg';
 import video3dImg from '../../assets/images/service_3d_video_editing_1797242241197.jpg';
@@ -29,14 +29,14 @@ export function RsaBrandEmblem({ className = 'h-10 w-10' }: { className?: string
     >
       <defs>
         <linearGradient id={gradPrimary} x1="20" y1="16" x2="100" y2="104" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#22D3EE" />
-          <stop offset="52%" stopColor="#A855F7" />
-          <stop offset="100%" stopColor="#EC4899" />
+          <stop offset="0%" stopColor="#7DB3A6" />
+          <stop offset="52%" stopColor="#5C9688" />
+          <stop offset="100%" stopColor="#3B6B5F" />
         </linearGradient>
         <linearGradient id={gradAccent} x1="48" y1="26" x2="76" y2="62" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FB7185" />
-          <stop offset="55%" stopColor="#FB923C" />
-          <stop offset="100%" stopColor="#FBBF24" />
+          <stop offset="0%" stopColor="#E8704D" />
+          <stop offset="60%" stopColor="#D6522C" />
+          <stop offset="100%" stopColor="#A83B1D" />
         </linearGradient>
       </defs>
 
@@ -67,7 +67,7 @@ export function RsaBrandEmblem({ className = 'h-10 w-10' }: { className?: string
         strokeLinejoin="miter"
       />
 
-      {/* Inner coral horizontal accent bar */}
+      {/* Inner terracotta horizontal accent bar */}
       <path
         d="M58 29H75"
         stroke={`url(#${gradAccent})`}
@@ -81,11 +81,11 @@ export function RsaBrandEmblem({ className = 'h-10 w-10' }: { className?: string
         stroke={`url(#${gradPrimary})`}
         strokeWidth="5"
         strokeLinejoin="miter"
-        fill="#0D0821"
-        fillOpacity="0.45"
+        fill="#111111"
+        fillOpacity="0.55"
       />
 
-      {/* Inner coral open play / triangle wedge */}
+      {/* Inner terracotta open play / triangle wedge */}
       <path
         d="M53.5 39V57.5L70.5 48.5"
         stroke={`url(#${gradAccent})`}
@@ -104,7 +104,7 @@ export function RsaBrandEmblem({ className = 'h-10 w-10' }: { className?: string
         strokeWidth="4.6"
         strokeLinecap="round"
       />
-      <circle cx="60" cy="71" r="4.5" fill="#22D3EE" />
+      <circle cx="60" cy="71" r="4.5" fill="#D6522C" />
     </svg>
   );
 }
@@ -123,6 +123,7 @@ export function RsaBrandLogo({
   return (
     <motion.span
       whileHover={{ scale: 1.05, rotateX: 6, rotateY: -6 }}
+      whileTap={{ scale: 0.96, rotateX: -4, rotateY: 6 }}
       transition={{ duration: 0.22, ease: PREMIUM_EASE }}
       style={{ perspective: 700, transformStyle: 'preserve-3d' }}
       className="group inline-flex select-none items-center gap-3"
@@ -135,21 +136,21 @@ export function RsaBrandLogo({
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           style={{ transform: 'translateZ(12px)' }}
-          className="pointer-events-none h-10 w-10 rounded-xl object-contain drop-shadow-[0_6px_16px_rgba(34,211,238,0.5)] transition-transform duration-300 group-hover:rotate-[-4deg]"
+          className="pointer-events-none h-10 w-10 rounded-xl object-contain drop-shadow-[0_6px_16px_rgba(92,150,136,0.45)] transition-transform duration-300 group-hover:rotate-[-4deg]"
         />
       ) : (
         <span
           style={{ transform: 'translateZ(14px)' }}
           className="pointer-events-none transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-110"
         >
-          <RsaBrandEmblem className="h-10 w-10 shrink-0 [filter:drop-shadow(0_2px_0_rgba(124,58,237,0.85))_drop-shadow(0_6px_16px_rgba(34,211,238,0.55))]" />
+          <RsaBrandEmblem className="h-10 w-10 shrink-0 [filter:drop-shadow(0_2px_0_rgba(40,71,63,0.9))_drop-shadow(0_6px_14px_rgba(92,150,136,0.42))]" />
         </span>
       )}
       <span style={{ transform: 'translateZ(10px)' }} className="flex flex-col leading-none">
-        <span className="font-display text-xl font-extrabold tracking-[0.08em] text-white [text-shadow:0_1px_0_#A855F7,0_2px_0_#7C3AED,0_3px_0_#4C1D95,0_6px_14px_rgba(34,211,238,0.5)]">
+        <span className="font-display text-xl font-extrabold tracking-[0.08em] text-[#F2EFE9] [text-shadow:0_1px_0_#5C9688,0_2px_0_#3B6B5F,0_3px_0_#111111,0_6px_14px_rgba(214,82,44,0.35)]">
           {logoText || 'RSA'}
         </span>
-        <span className="mt-0.5 text-[10.5px] font-bold tracking-[0.24em] text-[#67E8F9] [text-shadow:0_1px_0_rgba(15,23,42,0.95),0_2px_8px_rgba(34,211,238,0.45)]">
+        <span className="mt-0.5 text-[10.5px] font-bold tracking-[0.24em] text-[#A6A290] [text-shadow:0_1px_0_rgba(17,17,17,0.95),0_2px_8px_rgba(92,150,136,0.35)]">
           {subtitle}
         </span>
       </span>
@@ -259,14 +260,14 @@ export function LogoHoldAdminTrigger({
     <svg
       aria-hidden="true"
       viewBox="0 0 48 48"
-      className="pointer-events-none absolute -left-1 top-1/2 h-12 w-12 -translate-y-1/2 -rotate-90 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]"
+      className="pointer-events-none absolute -left-1 top-1/2 h-12 w-12 -translate-y-1/2 -rotate-90 drop-shadow-[0_0_10px_rgba(214,82,44,0.75)]"
     >
       <circle
         cx="24"
         cy="24"
         r="20"
         fill="none"
-        stroke="rgba(255,255,255,0.16)"
+        stroke="rgba(242,239,233,0.18)"
         strokeWidth="2.5"
       />
       <circle
@@ -274,7 +275,7 @@ export function LogoHoldAdminTrigger({
         cy="24"
         r="20"
         fill="none"
-        stroke="#22D3EE"
+        stroke="#D6522C"
         strokeWidth="2.75"
         strokeLinecap="round"
         strokeDasharray={ringCircumference}
@@ -306,30 +307,78 @@ export function HeroGlassStageVisual({
   customHeroUrl?: string;
 }) {
   const [failed, setFailed] = React.useState(false);
+  const [touchDragging, setTouchDragging] = React.useState(false);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
+  const resetTimerRef = React.useRef<number | null>(null);
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
 
   const smoothX = useSpring(mx, { stiffness: 160, damping: 22 });
   const smoothY = useSpring(my, { stiffness: 160, damping: 22 });
 
-  const rotateY = useTransform(smoothX, [0, 1], [-10, 10]);
-  const rotateX = useTransform(smoothY, [0, 1], [8, -8]);
+  const rotateY = useTransform(smoothX, [0, 1], [-11, 11]);
+  const rotateX = useTransform(smoothY, [0, 1], [9, -9]);
   const floatOffsetX = useTransform(smoothX, [0, 1], [-12, 12]);
   const floatOffsetY = useTransform(smoothY, [0, 1], [-10, 10]);
 
-  function handlePointerMove(e: React.MouseEvent<HTMLDivElement>) {
+  React.useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  function updateCoords(clientX: number, clientY: number) {
     const el = stageRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    mx.set(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
-    my.set(Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)));
+    mx.set(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)));
+    my.set(Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)));
   }
 
-  function handlePointerLeave() {
-    mx.set(0.5);
-    my.set(0.5);
+  function scheduleTouchReset() {
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+    }
+    resetTimerRef.current = window.setTimeout(() => {
+      mx.set(0.5);
+      my.set(0.5);
+      setTouchDragging(false);
+    }, 340);
+  }
+
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+    }
+    updateCoords(e.clientX, e.clientY);
+    if (e.pointerType !== 'mouse') {
+      setTouchDragging(true);
+    }
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'mouse' || touchDragging) {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+      updateCoords(e.clientX, e.clientY);
+    }
+  }
+
+  function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== 'mouse') {
+      scheduleTouchReset();
+    }
+  }
+
+  function handlePointerLeave(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'mouse') {
+      mx.set(0.5);
+      my.set(0.5);
+    }
   }
 
   const srcToRender =
@@ -342,41 +391,44 @@ export function HeroGlassStageVisual({
   return (
     <div
       ref={stageRef}
-      onMouseMove={handlePointerMove}
-      onMouseLeave={handlePointerLeave}
-      style={{ perspective: 1300 }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={scheduleTouchReset}
+      onPointerLeave={handlePointerLeave}
+      style={{ perspective: 1300, touchAction: 'pan-y' }}
       className="relative flex w-full items-center justify-center py-4"
     >
-      {/* Animated cosmic orb glows behind the 3D scene */}
+      {/* Animated retro sage teal & terracotta glow orbs behind the 3D scene */}
       <motion.div
         aria-hidden="true"
-        animate={{ scale: [1, 1.12, 1], opacity: [0.32, 0.48, 0.32] }}
+        animate={{ scale: [1, 1.12, 1], opacity: [0.3, 0.45, 0.3] }}
         transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none absolute -left-8 top-4 h-60 w-60 rounded-full bg-[#7C3AED]/35 blur-[78px]"
+        className="pointer-events-none absolute -left-8 top-4 h-60 w-60 rounded-full bg-[#5C9688]/35 blur-[78px]"
       />
       <motion.div
         aria-hidden="true"
-        animate={{ scale: [1.05, 0.95, 1.05], opacity: [0.25, 0.4, 0.25] }}
+        animate={{ scale: [1.05, 0.95, 1.05], opacity: [0.24, 0.38, 0.24] }}
         transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none absolute -right-4 bottom-6 h-56 w-56 rounded-full bg-[#06B6D4]/30 blur-[78px]"
+        className="pointer-events-none absolute -right-4 bottom-6 h-56 w-56 rounded-full bg-[#D6522C]/30 blur-[78px]"
       />
       <motion.div
         aria-hidden="true"
-        animate={{ scale: [1, 1.14, 1], opacity: [0.24, 0.38, 0.24] }}
+        animate={{ scale: [1, 1.14, 1], opacity: [0.22, 0.35, 0.22] }}
         transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none absolute bottom-0 left-1/3 h-44 w-48 rounded-full bg-[#EC4899]/30 blur-[70px]"
+        className="pointer-events-none absolute bottom-0 left-1/3 h-44 w-48 rounded-full bg-[#A6A290]/25 blur-[70px]"
       />
 
-      {/* Floating 3D glass spheres & orbiting badge in foreground/background */}
+      {/* Floating 3D retro spheres (Sage Teal & Burnt Terracotta) - visible on both mobile and desktop */}
       <Floating3DSphere
-        className="absolute -left-2 top-8 z-20 hidden h-10 w-10 sm:block"
-        gradient="from-[#67E8F9] via-[#06B6D4] to-[#0E7490]"
+        className="absolute left-1 top-6 z-20 h-7 w-7 sm:-left-2 sm:top-8 sm:h-10 sm:w-10"
+        gradient="from-[#8BC4B6] via-[#5C9688] to-[#28473F]"
         duration={6}
         amplitude={10}
       />
       <Floating3DSphere
-        className="absolute bottom-10 right-2 z-20 hidden h-12 w-12 sm:block"
-        gradient="from-[#F9A8D4] via-[#EC4899] to-[#831843]"
+        className="absolute bottom-6 right-1 z-20 h-8 w-8 sm:bottom-10 sm:right-2 sm:h-12 sm:w-12"
+        gradient="from-[#F29679] via-[#D6522C] to-[#6E230E]"
         delay={1.2}
         duration={7.5}
         amplitude={13}
@@ -386,6 +438,7 @@ export function HeroGlassStageVisual({
       <motion.div
         initial={{ opacity: 0, scale: 0.92, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        whileTap={{ scale: 0.985 }}
         transition={{ duration: 0.75, ease: PREMIUM_EASE }}
         style={{
           rotateX,
@@ -394,13 +447,13 @@ export function HeroGlassStageVisual({
         }}
         className="relative w-full max-w-[600px] will-change-transform"
       >
-        {/* Slowly orbiting outer 3D neon ring halo */}
+        {/* Slowly orbiting outer 3D dashed ring halo */}
         <motion.div
           aria-hidden="true"
           animate={{ rotate: 360 }}
           transition={{ duration: 24, repeat: Infinity, ease: 'linear' }}
           style={{ transform: 'translateZ(-24px)' }}
-          className="pointer-events-none absolute inset-6 rounded-full border border-dashed border-[#22D3EE]/25"
+          className="pointer-events-none absolute inset-6 rounded-full border border-dashed border-[#5C9688]/35"
         />
 
         {/* Levitating main 3D glassmorphic render */}
@@ -424,22 +477,22 @@ export function HeroGlassStageVisual({
                 alt="RSA Digital Studio 3D Glassmorphic Showcase"
                 referrerPolicy="no-referrer"
                 onError={() => setFailed(true)}
-                className="aspect-[4/3] w-full object-cover mix-blend-lighten drop-shadow-[0_28px_68px_rgba(124,58,237,0.45)]"
+                className="aspect-[4/3] w-full object-cover mix-blend-lighten drop-shadow-[0_28px_68px_rgba(92,150,136,0.35)]"
               />
             </div>
           ) : (
             <div className="relative flex aspect-[4/3] w-full max-w-[560px] items-center justify-center">
-              <div className="relative flex h-64 w-80 items-center justify-center rounded-3xl border border-white/25 bg-white/[0.08] shadow-[0_25px_70px_-15px_rgba(168,85,247,0.55)] backdrop-blur-xl">
+              <div className="relative flex h-64 w-80 items-center justify-center rounded-3xl border border-[#A6A290]/30 bg-[#1B1A17]/80 shadow-[0_25px_70px_-15px_rgba(92,150,136,0.45)] backdrop-blur-xl">
                 <div className="absolute left-4 top-4 flex gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#FB7185]" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#FBBF24]" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#22D3EE]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D6522C]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#A6A290]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#5C9688]" />
                 </div>
-                <RsaBrandEmblem className="h-32 w-32 drop-shadow-[0_0_24px_rgba(34,211,238,0.5)]" />
+                <RsaBrandEmblem className="h-32 w-32 drop-shadow-[0_0_24px_rgba(92,150,136,0.45)]" />
               </div>
               <div
                 aria-hidden="true"
-                className="absolute bottom-4 h-7 w-72 rounded-full border border-cyan-300/45 bg-gradient-to-r from-[#A855F7]/50 via-[#EC4899]/35 to-[#22D3EE]/50 shadow-[0_0_35px_rgba(34,211,238,0.4)]"
+                className="absolute bottom-4 h-7 w-72 rounded-full border border-[#5C9688]/45 bg-gradient-to-r from-[#5C9688]/45 via-[#A6A290]/30 to-[#D6522C]/45 shadow-[0_0_35px_rgba(92,150,136,0.35)]"
               />
             </div>
           )}
@@ -454,12 +507,12 @@ export function HeroGlassStageVisual({
           }}
           animate={{ rotate: [-2, 2, -2] }}
           transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -left-2 bottom-12 hidden items-center gap-2.5 rounded-2xl border border-white/20 bg-[#140B34]/75 px-3.5 py-2.5 shadow-[0_18px_40px_-10px_rgba(34,211,238,0.4)] backdrop-blur-xl sm:flex"
+          className="pointer-events-none absolute bottom-3 left-1 flex items-center gap-2 rounded-2xl border border-[#A6A290]/30 bg-[#181715]/88 px-3 py-2 shadow-[0_18px_40px_-10px_rgba(17,17,17,0.75)] backdrop-blur-xl sm:bottom-12 sm:-left-2 sm:gap-2.5 sm:px-3.5 sm:py-2.5"
         >
-          <RsaBrandEmblem className="h-8 w-8 shrink-0" />
+          <RsaBrandEmblem className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
           <div className="leading-tight">
-            <p className="font-display text-xs font-bold tracking-wide text-white">RSA Studio</p>
-            <p className="text-[10px] font-medium text-[#22D3EE]">Design · Code · Motion</p>
+            <p className="font-display text-[11px] font-bold tracking-wide text-[#F2EFE9] sm:text-xs">RSA Studio</p>
+            <p className="text-[9px] font-medium text-[#7DB3A6] sm:text-[10px]">Design · Code · Motion</p>
           </div>
         </motion.div>
       </motion.div>

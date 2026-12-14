@@ -20,6 +20,7 @@ import {
   validateDistributionPercentages,
 } from '../../lib/finance';
 import { formatMoney } from './OverviewModule';
+import { Spinner } from '../common/LoadingSpinner';
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'Marketing Expenses',
@@ -165,40 +166,40 @@ export function IncomeModule({
     <div className="space-y-6">
       {/* Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-emerald-400/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#BEB4D6]">Received Income (Paid)</span>
+        <div className="rounded-xl border border-emerald-400/20 bg-[#181715]/85 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#A6A290]">Received Income (Paid)</span>
           <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
             {formatMoney(totalPaid, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-amber-400/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#BEB4D6]">
+        <div className="rounded-xl border border-amber-400/20 bg-[#181715]/85 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#A6A290]">
             Pending Invoices ({pendingTxList.length})
           </span>
           <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
             {formatMoney(totalPending, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#BEB4D6]">Total Income Entries</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#22D3EE] tabular-nums">
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#A6A290]">Total Income Entries</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#7DB3A6] tabular-nums">
             {incomeTransactions.length}
           </p>
         </div>
       </div>
 
       {/* Quick Add Income Card */}
-      <div className="rounded-2xl border border-[#22D3EE]/25 bg-gradient-to-br from-[#130C2E]/90 via-[#150E35]/85 to-[#0D1A34]/80 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-[#5C9688]/35 bg-gradient-to-br from-[#181715]/95 via-[#1C1E1B]/90 to-[#14201D]/85 p-5 backdrop-blur-xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#22D3EE]/15 text-[#22D3EE]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#5C9688]/20 text-[#7DB3A6]">
               <Zap className="h-4 w-4" />
             </span>
             <div>
               <h3 className="font-display text-sm font-semibold text-white">
                 Quick Add Income (সহজে পেমেন্ট যোগ করুন)
               </h3>
-              <p className="text-xs text-[#BEB4D6]">
+              <p className="text-xs text-[#A6A290]">
                 অর্ডার সিলেক্ট করে টাকা লিখুন — অথবা “Fill Due” চাপে বাকি টাকা অটো বসিয়ে দিন।
               </p>
             </div>
@@ -209,7 +210,7 @@ export function IncomeModule({
               setOrderId(orders[0]?.id || 0);
               setShowAdd(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:border-[#22D3EE]/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#A6A290]/25 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:border-[#5C9688]/50"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Detailed + Notes</span>
@@ -234,13 +235,13 @@ export function IncomeModule({
             )}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
               <div className="md:col-span-4">
-                <label className="mb-1 block text-[11px] text-[#BEB4D6]">Select Order *</label>
+                <label className="mb-1 block text-[11px] text-[#A6A290]">Select Order *</label>
                 <select
                   required
                   aria-label="Quick select order"
                   value={orderId}
                   onChange={(e) => setOrderId(Number(e.target.value))}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-xs text-white"
                 >
                   {orders.map((o) => {
                     const due = Math.max(
@@ -258,12 +259,12 @@ export function IncomeModule({
 
               <div className="md:col-span-3">
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-[11px] text-[#BEB4D6]">Amount ({currency}) *</label>
+                  <label className="text-[11px] text-[#A6A290]">Amount ({currency}) *</label>
                   {selectedOrderDue > 0 && (
                     <button
                       type="button"
                       onClick={() => setAmount(String(selectedOrderDue))}
-                      className="rounded bg-[#22D3EE]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#22D3EE] hover:bg-[#22D3EE]/25"
+                      className="rounded bg-[#5C9688]/20 px-1.5 py-0.5 text-[10px] font-medium text-[#7DB3A6] hover:bg-[#5C9688]/30"
                     >
                       Fill Due ({formatMoney(selectedOrderDue, currency)})
                     </button>
@@ -277,17 +278,17 @@ export function IncomeModule({
                   placeholder={`e.g. ${selectedOrderDue || 5000}`}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-xs text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 font-mono text-xs text-white"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="mb-1 block text-[11px] text-[#BEB4D6]">Method</label>
+                <label className="mb-1 block text-[11px] text-[#A6A290]">Method</label>
                 <select
                   aria-label="Quick payment method"
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-2.5 py-2 text-xs text-white"
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
@@ -299,22 +300,28 @@ export function IncomeModule({
 
               <div className="md:col-span-3 flex items-end gap-2">
                 <div className="flex-1">
-                  <label className="mb-1 block text-[11px] text-[#BEB4D6]">Date</label>
+                  <label className="mb-1 block text-[11px] text-[#A6A290]">Date</label>
                   <input
                     type="date"
                     required
                     value={transactionDate}
                     onChange={(e) => setTransactionDate(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                    className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-2.5 py-2 text-xs text-white"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg rsa-cta-gradient px-4 text-xs font-semibold text-white shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] disabled:opacity-50"
+                  className="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rsa-cta-gradient px-4 text-xs font-semibold text-white disabled:opacity-50"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{saving ? 'Saving...' : 'Add Income'}</span>
+                  {saving ? (
+                    <Spinner size="xs" label="Saving..." />
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Income</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -322,9 +329,9 @@ export function IncomeModule({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
+      <div className="overflow-x-auto rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
+          <thead className="border-b border-[#A6A290]/20 text-xs text-[#A6A290]">
             <tr>
               <th className="px-4 py-3 font-medium">Transaction ID</th>
               <th className="px-4 py-3 font-medium">Order & Client</th>
@@ -335,18 +342,18 @@ export function IncomeModule({
               <th className="px-4 py-3 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/8">
+          <tbody className="divide-y divide-[#A6A290]/12">
             {incomeTransactions.map((tx) => (
               <tr key={tx.id} className="hover:bg-white/[0.02]">
-                <td className="px-4 py-3 font-mono text-xs text-[#22D3EE] tabular-nums">
+                <td className="px-4 py-3 font-mono text-xs text-[#7DB3A6] tabular-nums">
                   {tx.transactionCode}
                 </td>
                 <td className="px-4 py-3">
                   <p className="font-medium text-white">{tx.orderNumber}</p>
-                  <p className="text-xs text-[#BEB4D6]">{tx.clientName}</p>
+                  <p className="text-xs text-[#A6A290]">{tx.clientName}</p>
                 </td>
-                <td className="px-4 py-3 text-xs text-[#BEB4D6]">{tx.paymentMethod}</td>
-                <td className="px-4 py-3 font-mono text-xs text-[#BEB4D6] tabular-nums">
+                <td className="px-4 py-3 text-xs text-[#A6A290]">{tx.paymentMethod}</td>
+                <td className="px-4 py-3 font-mono text-xs text-[#A6A290] tabular-nums">
                   {tx.transactionDate}
                 </td>
                 <td className="px-4 py-3 text-right font-mono text-xs font-medium text-white tabular-nums">
@@ -357,7 +364,7 @@ export function IncomeModule({
                     aria-label={`Payment status for ${tx.transactionCode}`}
                     value={tx.paymentStatus}
                     onChange={(e) => handleStatusToggle(tx, e.target.value as PaymentStatus)}
-                    className={`rounded-md border border-white/10 bg-[#0A071A]/85 px-2 py-1 text-xs ${
+                    className={`rounded-md border border-[#A6A290]/20 bg-[#111111]/90 px-2 py-1 text-xs ${
                       tx.paymentStatus === 'Paid' ? 'text-emerald-400' : 'text-amber-400'
                     }`}
                   >
@@ -372,7 +379,7 @@ export function IncomeModule({
                     type="button"
                     aria-label={`Delete transaction ${tx.transactionCode}`}
                     onClick={() => handleDelete(tx.id)}
-                    className="rounded-md border border-white/10 p-1.5 text-red-400 hover:bg-red-500/10"
+                    className="rounded-md border border-[#A6A290]/20 p-1.5 text-red-400 hover:bg-red-500/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -381,7 +388,7 @@ export function IncomeModule({
             ))}
             {incomeTransactions.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#A6A290]">
                   এখনো কোনো পেমেন্ট যোগ করা হয়নি। উপরের Quick Add Income ফর্ম দিয়ে সহজেই পেমেন্ট যোগ করুন।
                 </td>
               </tr>
@@ -392,12 +399,12 @@ export function IncomeModule({
 
       {showAdd && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/95 backdrop-blur-xl p-6">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="w-full max-w-lg rounded-2xl border border-[#A6A290]/20 bg-[#181715]/95 backdrop-blur-xl p-6">
+            <div className="flex items-center justify-between border-b border-[#A6A290]/20 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 Record Client Payment (Detailed)
               </h3>
-              <button type="button" onClick={() => setShowAdd(false)} className="text-[#BEB4D6]">
+              <button type="button" onClick={() => setShowAdd(false)} className="text-[#A6A290]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -408,13 +415,13 @@ export function IncomeModule({
                 </div>
               )}
               <div>
-                <label className="mb-1 block text-xs text-[#BEB4D6]">Order *</label>
+                <label className="mb-1 block text-xs text-[#A6A290]">Order *</label>
                 <select
                   required
                   value={orders.length > 0 ? orderId : ''}
                   onChange={(e) => setOrderId(Number(e.target.value))}
                   disabled={orders.length === 0}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white disabled:opacity-60"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white disabled:opacity-60"
                 >
                   {orders.length === 0 ? (
                     <option value="">No orders yet — create an order first</option>
@@ -430,12 +437,12 @@ export function IncomeModule({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="mb-1 flex items-center justify-between">
-                    <label className="text-xs text-[#BEB4D6]">Amount ({currency}) *</label>
+                    <label className="text-xs text-[#A6A290]">Amount ({currency}) *</label>
                     {selectedOrderDue > 0 && (
                       <button
                         type="button"
                         onClick={() => setAmount(String(selectedOrderDue))}
-                        className="text-[11px] text-[#22D3EE] hover:underline"
+                        className="text-[11px] text-[#7DB3A6] hover:underline"
                       >
                         Fill Due
                       </button>
@@ -448,27 +455,27 @@ export function IncomeModule({
                     required
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white"
+                    className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 font-mono text-sm text-white"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Date *</label>
+                  <label className="mb-1 block text-xs text-[#A6A290]">Date *</label>
                   <input
                     type="date"
                     required
                     value={transactionDate}
                     onChange={(e) => setTransactionDate(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Payment Method</label>
+                  <label className="mb-1 block text-xs text-[#A6A290]">Payment Method</label>
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                   >
                     {PAYMENT_METHODS.map((m) => (
                       <option key={m} value={m}>
@@ -478,11 +485,11 @@ export function IncomeModule({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Payment Status</label>
+                  <label className="mb-1 block text-xs text-[#A6A290]">Payment Status</label>
                   <select
                     value={paymentStatus}
                     onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                   >
                     <option value="Paid">Paid (Counted as Received)</option>
                     <option value="Pending">Pending (Unpaid Invoice)</option>
@@ -494,18 +501,18 @@ export function IncomeModule({
                 placeholder="Notes (milestone, reference)"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               />
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">
+                <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-[#A6A290]/20 px-4 py-2 text-sm text-[#A6A290]">
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={orders.length === 0 || saving}
-                  className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="rsa-cta-gradient inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : 'Save Payment'}
+                  {saving ? <Spinner size="xs" label="Saving..." /> : 'Save Payment'}
                 </button>
               </div>
             </form>
@@ -653,38 +660,38 @@ export function ExpenseModule({
     <div className="space-y-6">
       {/* Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-amber-400/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#BEB4D6]">Total Expenses ({expenses.length})</span>
+        <div className="rounded-xl border border-amber-400/20 bg-[#181715]/85 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#A6A290]">Total Expenses ({expenses.length})</span>
           <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
             {formatMoney(totalExpenses, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-[#EC4899]/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#BEB4D6]">Marketing & Ads</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-pink-400 tabular-nums">
+        <div className="rounded-xl border border-[#D6522C]/25 bg-[#181715]/85 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#A6A290]">Marketing & Ads</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#E8704D] tabular-nums">
             {formatMoney(marketingExpenses, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#BEB4D6]">Studio & Project Costs</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#22D3EE] tabular-nums">
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#A6A290]">Studio & Project Costs</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#7DB3A6] tabular-nums">
             {formatMoney(studioProjectExpenses, currency)}
           </p>
         </div>
       </div>
 
       {/* Quick Add Expense Card */}
-      <div className="rounded-2xl border border-[#A855F7]/25 bg-gradient-to-br from-[#130C2E]/90 via-[#190D35]/85 to-[#220E36]/80 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-[#D6522C]/35 bg-gradient-to-br from-[#181715]/95 via-[#1E1916]/90 to-[#241612]/85 p-5 backdrop-blur-xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#A855F7]/20 text-[#E879F9]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#D6522C]/20 text-[#E8704D]">
               <Zap className="h-4 w-4" />
             </span>
             <div>
               <h3 className="font-display text-sm font-semibold text-white">
                 Quick Add Expense (১ ক্লিকে খরচ যোগ করুন)
               </h3>
-              <p className="text-xs text-[#BEB4D6]">
+              <p className="text-xs text-[#A6A290]">
                 নিচের বাটনে ক্লিক করলে টাইটেল ও ক্যাটাগরি অটো বসে যাবে — শুধু টাকা লিখে সেভ করুন।
               </p>
             </div>
@@ -692,7 +699,7 @@ export function ExpenseModule({
           <button
             type="button"
             onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:border-[#A855F7]/50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#A6A290]/25 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:border-[#D6522C]/50"
           >
             <Receipt className="h-3.5 w-3.5" />
             <span>Detailed + Receipt</span>
@@ -701,7 +708,7 @@ export function ExpenseModule({
 
         {/* 1-Click Presets */}
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium text-[#BEB4D6]">Quick Presets:</span>
+          <span className="text-[11px] font-medium text-[#A6A290]">Quick Presets:</span>
           {QUICK_EXPENSE_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -711,7 +718,7 @@ export function ExpenseModule({
                 setCategory(preset.category);
                 setQuickSuccess('');
               }}
-              className="rounded-lg border border-white/10 bg-[#0A071A]/75 px-2.5 py-1 text-[11px] text-[#E6E0F4] transition hover:border-[#22D3EE]/45 hover:text-[#22D3EE]"
+              className="rounded-lg border border-[#A6A290]/20 bg-[#111111]/85 px-2.5 py-1 text-[11px] text-[#F2EFE9] transition hover:border-[#5C9688]/55 hover:text-[#7DB3A6]"
             >
               + {preset.label}
             </button>
@@ -731,7 +738,7 @@ export function ExpenseModule({
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
             <div className="md:col-span-3">
-              <label className="mb-1 block text-[11px] text-[#BEB4D6]">What was spent? *</label>
+              <label className="mb-1 block text-[11px] text-[#A6A290]">What was spent? *</label>
               <input
                 type="text"
                 required
@@ -739,17 +746,17 @@ export function ExpenseModule({
                 placeholder="e.g. Facebook Ad Boost"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-xs text-white"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-1 block text-[11px] text-[#BEB4D6]">Category</label>
+              <label className="mb-1 block text-[11px] text-[#A6A290]">Category</label>
               <select
                 aria-label="Quick expense category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-2.5 py-2 text-xs text-white"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -760,7 +767,7 @@ export function ExpenseModule({
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-1 block text-[11px] text-[#BEB4D6]">Amount ({currency}) *</label>
+              <label className="mb-1 block text-[11px] text-[#A6A290]">Amount ({currency}) *</label>
               <input
                 type="number"
                 min="0"
@@ -769,17 +776,17 @@ export function ExpenseModule({
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-xs text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 font-mono text-xs text-white"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-1 block text-[11px] text-[#BEB4D6]">For Order / Office</label>
+              <label className="mb-1 block text-[11px] text-[#A6A290]">For Order / Office</label>
               <select
                 aria-label="Quick expense linked order"
                 value={orderId}
                 onChange={(e) => setOrderId(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-2.5 py-2 text-xs text-white"
               >
                 <option value="">Studio Overhead</option>
                 {orders.map((o) => (
@@ -792,22 +799,28 @@ export function ExpenseModule({
 
             <div className="md:col-span-3 flex items-end gap-2">
               <div className="flex-1">
-                <label className="mb-1 block text-[11px] text-[#BEB4D6]">Date</label>
+                <label className="mb-1 block text-[11px] text-[#A6A290]">Date</label>
                 <input
                   type="date"
                   required
                   value={expenseDate}
                   onChange={(e) => setExpenseDate(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-2.5 py-2 text-xs text-white"
                 />
               </div>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg rsa-cta-gradient px-4 text-xs font-semibold text-white shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] disabled:opacity-50"
+                className="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rsa-cta-gradient px-4 text-xs font-semibold text-white disabled:opacity-50"
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{saving ? 'Saving...' : 'Add Expense'}</span>
+                {saving ? (
+                  <Spinner size="xs" label="Saving..." />
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Expense</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -822,13 +835,13 @@ export function ExpenseModule({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search expense, code, order..."
-            className="w-60 rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-3 py-2 text-sm text-white"
+            className="w-60 rounded-lg border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl px-3 py-2 text-sm text-white"
           />
           <select
             aria-label="Filter expenses by category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl px-3 py-2 text-sm text-white"
           >
             <option value="All">All 10 Categories</option>
             {EXPENSE_CATEGORIES.map((c) => (
@@ -840,9 +853,9 @@ export function ExpenseModule({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
+      <div className="overflow-x-auto rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
+          <thead className="border-b border-[#A6A290]/20 text-xs text-[#A6A290]">
             <tr>
               <th className="px-4 py-3 font-medium">Expense ID</th>
               <th className="px-4 py-3 font-medium">Title & Description</th>
@@ -853,24 +866,24 @@ export function ExpenseModule({
               <th className="px-4 py-3 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/8">
+          <tbody className="divide-y divide-[#A6A290]/12">
             {filtered.map((exp) => (
               <tr key={exp.id} className="hover:bg-white/[0.02]">
-                <td className="px-4 py-3 font-mono text-xs text-[#22D3EE] tabular-nums">
+                <td className="px-4 py-3 font-mono text-xs text-[#7DB3A6] tabular-nums">
                   {exp.expenseCode}
                 </td>
                 <td className="px-4 py-3">
                   <p className="font-medium text-white">{exp.title}</p>
-                  <p className="text-xs text-[#BEB4D6]">
+                  <p className="text-xs text-[#A6A290]">
                     {exp.description || exp.paymentMethod}
                     {exp.receiptName ? ` · Receipt: ${exp.receiptName}` : ''}
                   </p>
                 </td>
-                <td className="px-4 py-3 text-xs text-[#BEB4D6]">{exp.category}</td>
+                <td className="px-4 py-3 text-xs text-[#A6A290]">{exp.category}</td>
                 <td className="px-4 py-3 font-mono text-xs text-white/80">
                   {exp.orderNumber || 'Studio Overhead'}
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-[#BEB4D6] tabular-nums">
+                <td className="px-4 py-3 font-mono text-xs text-[#A6A290] tabular-nums">
                   {exp.expenseDate}
                 </td>
                 <td className="px-4 py-3 text-right font-mono text-xs font-medium text-amber-400 tabular-nums">
@@ -881,7 +894,7 @@ export function ExpenseModule({
                     type="button"
                     aria-label={`Delete expense ${exp.expenseCode}`}
                     onClick={() => handleDelete(exp.id)}
-                    className="rounded-md border border-white/10 p-1.5 text-red-400 hover:bg-red-500/10"
+                    className="rounded-md border border-[#A6A290]/20 p-1.5 text-red-400 hover:bg-red-500/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -890,7 +903,7 @@ export function ExpenseModule({
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#A6A290]">
                   {expenses.length === 0
                     ? 'এখনো কোনো খরচ যোগ করা হয়নি। উপরের Quick Add Expense থেকে সহজেই খরচ যোগ করুন।'
                     : 'No expenses match your search or category filter.'}
@@ -903,10 +916,10 @@ export function ExpenseModule({
 
       {showAdd && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/95 backdrop-blur-xl p-6">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="w-full max-w-lg rounded-2xl border border-[#A6A290]/20 bg-[#181715]/95 backdrop-blur-xl p-6">
+            <div className="flex items-center justify-between border-b border-[#A6A290]/20 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">Record Business Expense (Detailed)</h3>
-              <button type="button" onClick={() => setShowAdd(false)} className="text-[#BEB4D6]">
+              <button type="button" onClick={() => setShowAdd(false)} className="text-[#A6A290]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -923,13 +936,13 @@ export function ExpenseModule({
                 placeholder="Expense Title *"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               />
               <div className="grid grid-cols-2 gap-3">
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                 >
                   {EXPENSE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -945,7 +958,7 @@ export function ExpenseModule({
                   placeholder={`Amount (${currency}) *`}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 font-mono text-sm text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -954,12 +967,12 @@ export function ExpenseModule({
                   required
                   value={expenseDate}
                   onChange={(e) => setExpenseDate(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                 />
                 <select
                   value={orderId}
                   onChange={(e) => setOrderId(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                 >
                   <option value="">Studio Overhead (No Order)</option>
                   {orders.map((o) => (
@@ -972,7 +985,7 @@ export function ExpenseModule({
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               >
                 {PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
@@ -985,10 +998,10 @@ export function ExpenseModule({
                 placeholder="Description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               />
               <div>
-                <label className="mb-1 flex items-center gap-1.5 text-xs text-[#BEB4D6]">
+                <label className="mb-1 flex items-center gap-1.5 text-xs text-[#A6A290]">
                   <Receipt className="h-3.5 w-3.5" />
                   <span>Receipt Attachment (Optional)</span>
                 </label>
@@ -996,19 +1009,19 @@ export function ExpenseModule({
                   type="file"
                   accept="image/*,application/pdf"
                   onChange={handleReceiptUpload}
-                  className="w-full text-xs text-[#BEB4D6]"
+                  className="w-full text-xs text-[#A6A290]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">
+                <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-[#A6A290]/20 px-4 py-2 text-sm text-[#A6A290]">
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="rsa-cta-gradient inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : 'Save Expense'}
+                  {saving ? <Spinner size="xs" label="Saving..." /> : 'Save Expense'}
                 </button>
               </div>
             </form>
@@ -1052,12 +1065,12 @@ export function FinancialOverviewModule({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-4">
         <div>
           <h2 className="font-display text-base font-semibold text-white">
             Financial Ledger Summary
           </h2>
-          <p className="text-xs text-[#BEB4D6]">
+          <p className="text-xs text-[#A6A290]">
             Net Business Profit = Total Received Revenue − Total Business Expenses (Unpaid invoices excluded)
           </p>
         </div>
@@ -1067,15 +1080,15 @@ export function FinancialOverviewModule({
             aria-label="From date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-1.5 text-xs text-white"
+            className="rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-1.5 text-xs text-white"
           />
-          <span className="text-xs text-[#BEB4D6]">to</span>
+          <span className="text-xs text-[#A6A290]">to</span>
           <input
             type="date"
             aria-label="To date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-1.5 text-xs text-white"
+            className="rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-1.5 text-xs text-white"
           />
           {(fromDate || toDate) && (
             <button
@@ -1084,7 +1097,7 @@ export function FinancialOverviewModule({
                 setFromDate('');
                 setToDate('');
               }}
-              className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-[#BEB4D6] hover:text-white"
+              className="rounded-lg border border-[#A6A290]/20 px-2.5 py-1.5 text-xs text-[#A6A290] hover:text-white"
             >
               Reset
             </button>
@@ -1093,38 +1106,38 @@ export function FinancialOverviewModule({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#BEB4D6]">Total Agreed Project Value</p>
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
+          <p className="text-xs text-[#A6A290]">Total Agreed Project Value</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
             {formatMoney(summary.totalProjectValue, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#BEB4D6]">Total Received Revenue</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#22D3EE] tabular-nums">
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
+          <p className="text-xs text-[#A6A290]">Total Received Revenue</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#7DB3A6] tabular-nums">
             {formatMoney(summary.totalReceivedRevenue, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#BEB4D6]">Outstanding Client Payments</p>
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
+          <p className="text-xs text-[#A6A290]">Outstanding Client Payments</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
             {formatMoney(summary.outstandingPayments, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#BEB4D6]">Total Business Expenses</p>
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
+          <p className="text-xs text-[#A6A290]">Total Business Expenses</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
             {formatMoney(summary.totalBusinessExpenses, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#BEB4D6]">Total Marketing & Ad Expenses</p>
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
+          <p className="text-xs text-[#A6A290]">Total Marketing & Ad Expenses</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
             {formatMoney(summary.totalMarketingExpenses, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#BEB4D6]">Net Business Profit</p>
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
+          <p className="text-xs text-[#A6A290]">Net Business Profit</p>
           <p
             className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
               summary.netBusinessProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
@@ -1135,12 +1148,12 @@ export function FinancialOverviewModule({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
-        <div className="border-b border-white/10 px-5 py-3">
+      <div className="overflow-x-auto rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl">
+        <div className="border-b border-[#A6A290]/20 px-5 py-3">
           <h3 className="font-display text-sm font-semibold text-white">Project-Wise Profit Ledger</h3>
         </div>
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
+          <thead className="border-b border-[#A6A290]/20 text-xs text-[#A6A290]">
             <tr>
               <th className="px-4 py-3 font-medium">Order #</th>
               <th className="px-4 py-3 font-medium">Project</th>
@@ -1150,16 +1163,16 @@ export function FinancialOverviewModule({
               <th className="px-4 py-3 text-right font-medium">Project Net Profit</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/8">
+          <tbody className="divide-y divide-[#A6A290]/12">
             {orders.map((o) => {
               const recv = o.amountReceived || 0;
               const exp = o.applicableExpenses || 0;
               const net = recv - exp;
               return (
                 <tr key={o.id}>
-                  <td className="px-4 py-3 font-mono text-xs text-[#22D3EE]">{o.orderNumber}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-[#7DB3A6]">{o.orderNumber}</td>
                   <td className="px-4 py-3 text-white">{o.projectName}</td>
-                  <td className="px-4 py-3 text-right font-mono text-xs text-[#BEB4D6] tabular-nums">
+                  <td className="px-4 py-3 text-right font-mono text-xs text-[#A6A290] tabular-nums">
                     {formatMoney(o.agreedAmount, currency)}
                   </td>
                   <td className="px-4 py-3 text-right font-mono text-xs text-white tabular-nums">
@@ -1180,7 +1193,7 @@ export function FinancialOverviewModule({
             })}
             {orders.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
+                <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#A6A290]">
                   No project orders recorded yet.
                 </td>
               </tr>
@@ -1223,12 +1236,14 @@ export function RevenueDistributionModule({
   const [defaultDraft, setDefaultDraft] = React.useState<DistributionShare[]>(defaultDistribution);
   const [defaultMsg, setDefaultMsg] = React.useState('');
   const [defaultErr, setDefaultErr] = React.useState('');
+  const [defaultSaving, setDefaultSaving] = React.useState(false);
 
   const [selectedOrderId, setSelectedOrderId] = React.useState<number>(orders[0]?.id || 0);
   const [orderMode, setOrderMode] = React.useState<'default' | 'custom'>('default');
   const [orderDraft, setOrderDraft] = React.useState<DistributionShare[]>(defaultDistribution);
   const [orderMsg, setOrderMsg] = React.useState('');
   const [orderErr, setOrderErr] = React.useState('');
+  const [orderSaving, setOrderSaving] = React.useState(false);
 
   // Payout modal
   const [showPayoutModal, setShowPayoutModal] = React.useState(false);
@@ -1239,6 +1254,7 @@ export function RevenueDistributionModule({
   const [payoutDate, setPayoutDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [payoutNotes, setPayoutNotes] = React.useState('');
   const [payoutErr, setPayoutErr] = React.useState('');
+  const [payoutSaving, setPayoutSaving] = React.useState(false);
 
   React.useEffect(() => {
     setDefaultDraft(defaultDistribution);
@@ -1313,21 +1329,26 @@ export function RevenueDistributionModule({
       setDefaultErr(defaultValidation.error || 'Invalid percentages.');
       return;
     }
-    const res = await apiFetch('/api/admin/distribution/defaults', {
-      method: 'PUT',
-      body: JSON.stringify({
-        shares: defaultDraft.map((s) => ({
-          memberId: s.memberId,
-          percentage: Number(s.percentage),
-        })),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setDefaultErr(data.error || 'Could not update default percentages.');
-    } else {
-      setDefaultMsg('Default percentages updated. Existing historical projects remain unchanged.');
-      await onReload();
+    setDefaultSaving(true);
+    try {
+      const res = await apiFetch('/api/admin/distribution/defaults', {
+        method: 'PUT',
+        body: JSON.stringify({
+          shares: defaultDraft.map((s) => ({
+            memberId: s.memberId,
+            percentage: Number(s.percentage),
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDefaultErr(data.error || 'Could not update default percentages.');
+      } else {
+        setDefaultMsg('Default percentages updated. Existing historical projects remain unchanged.');
+        await onReload();
+      }
+    } finally {
+      setDefaultSaving(false);
     }
   }
 
@@ -1340,22 +1361,27 @@ export function RevenueDistributionModule({
       setOrderErr(orderValidation.error || 'Invalid percentage total.');
       return;
     }
-    const res = await apiFetch(`/api/admin/distribution/order/${selectedOrder.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        mode: orderMode,
-        shares: (orderMode === 'default' ? defaultDistribution : orderDraft).map((s) => ({
-          memberId: s.memberId,
-          percentage: Number(s.percentage),
-        })),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setOrderErr(data.error || 'Could not update project distribution.');
-    } else {
-      setOrderMsg(`Net-profit distribution saved for ${selectedOrder.orderNumber}.`);
-      await onReload();
+    setOrderSaving(true);
+    try {
+      const res = await apiFetch(`/api/admin/distribution/order/${selectedOrder.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          mode: orderMode,
+          shares: (orderMode === 'default' ? defaultDistribution : orderDraft).map((s) => ({
+            memberId: s.memberId,
+            percentage: Number(s.percentage),
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOrderErr(data.error || 'Could not update project distribution.');
+      } else {
+        setOrderMsg(`Net-profit distribution saved for ${selectedOrder.orderNumber}.`);
+        await onReload();
+      }
+    } finally {
+      setOrderSaving(false);
     }
   }
 
@@ -1384,25 +1410,30 @@ export function RevenueDistributionModule({
       return;
     }
 
-    const res = await apiFetch('/api/admin/payouts', {
-      method: 'POST',
-      body: JSON.stringify({
-        memberId: resolvedMemberId,
-        orderId: payoutOrderId ? Number(payoutOrderId) : null,
-        amount: numericAmount,
-        paymentMethod: payoutMethod,
-        payoutDate,
-        notes: payoutNotes.trim(),
-      }),
-    });
-    if (res.ok) {
-      setShowPayoutModal(false);
-      setPayoutAmount('');
-      setPayoutNotes('');
-      await onReload();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setPayoutErr(data.error || 'Could not record payout.');
+    setPayoutSaving(true);
+    try {
+      const res = await apiFetch('/api/admin/payouts', {
+        method: 'POST',
+        body: JSON.stringify({
+          memberId: resolvedMemberId,
+          orderId: payoutOrderId ? Number(payoutOrderId) : null,
+          amount: numericAmount,
+          paymentMethod: payoutMethod,
+          payoutDate,
+          notes: payoutNotes.trim(),
+        }),
+      });
+      if (res.ok) {
+        setShowPayoutModal(false);
+        setPayoutAmount('');
+        setPayoutNotes('');
+        await onReload();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setPayoutErr(data.error || 'Could not record payout.');
+      }
+    } finally {
+      setPayoutSaving(false);
     }
   }
 
@@ -1441,7 +1472,7 @@ export function RevenueDistributionModule({
           <h2 className="font-display text-lg font-semibold text-white">
             Team Profit Split & Payouts (সহজ লাভ বণ্টন)
           </h2>
-          <p className="text-xs text-[#BEB4D6]">
+          <p className="text-xs text-[#A6A290]">
             Net Profit = Client Received − Project Expenses · প্রত্যেকের শেয়ার % অনুযায়ী অটো হিসাব হয়।
           </p>
         </div>
@@ -1454,7 +1485,7 @@ export function RevenueDistributionModule({
               setPayoutErr('');
               setShowPayoutModal(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
+            className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(214,82,44,0.40)] px-4 py-2 text-sm font-medium text-white"
           >
             <Wallet className="h-4 w-4" />
             <span>Record Member Payout</span>
@@ -1463,71 +1494,71 @@ export function RevenueDistributionModule({
       </div>
 
       {/* Plain-Language 3-Step Profit Split Guide */}
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-[#130C2E]/70 p-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-white/8 bg-[#0A071A]/55 p-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#22D3EE]">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#A6A290]/20 bg-[#181715]/80 p-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-[#A6A290]/14 bg-[#111111]/70 p-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7DB3A6]">
             Step 1 · Net Profit
           </span>
-          <p className="mt-1 text-xs text-[#E6E0F4]">
+          <p className="mt-1 text-xs text-[#F2EFE9]">
             ক্লায়েন্টের পেমেন্ট থেকে প্রজেক্ট খরচ বাদ দিয়ে আসল লাভ (Net Profit) বের হয়।
           </p>
         </div>
-        <div className="rounded-xl border border-white/8 bg-[#0A071A]/55 p-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E879F9]">
+        <div className="rounded-xl border border-[#A6A290]/14 bg-[#111111]/70 p-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E8704D]">
             Step 2 · Member Share %
           </span>
-          <p className="mt-1 text-xs text-[#E6E0F4]">
+          <p className="mt-1 text-xs text-[#F2EFE9]">
             নিচে ডিফল্ট % সেট করুন বা “Equal Split” চাপে সব মেম্বারে সমান ভাগ করে দিন।
           </p>
         </div>
-        <div className="rounded-xl border border-white/8 bg-[#0A071A]/55 p-3">
+        <div className="rounded-xl border border-[#A6A290]/14 bg-[#111111]/70 p-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
             Step 3 · Pay Due
           </span>
-          <p className="mt-1 text-xs text-[#E6E0F4]">
+          <p className="mt-1 text-xs text-[#F2EFE9]">
             টাকা বুঝিয়ে দিলে কার্ডের “Pay Due” বাটনে ক্লিক করে Payout এন্ট্রি দিন।
           </p>
         </div>
       </div>
 
       {memberSummaries.length === 0 ? (
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-8 text-center text-xs text-[#BEB4D6]">
+        <div className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-8 text-center text-xs text-[#A6A290]">
           এখনো কোনো টিম মেম্বার যোগ করা হয়নি। <span className="text-white font-medium">Team Management</span> থেকে মেম্বার যোগ করলে এখানে শেয়ার % সেট করতে পারবেন।
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {memberSummaries.map((s) => (
-            <div key={s.member.id} className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
+            <div key={s.member.id} className="flex flex-col justify-between rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-5">
               <div>
                 <p className="font-display text-base font-semibold text-white">{s.member.name}</p>
-                <p className="text-xs text-[#22D3EE]">{s.member.designation}</p>
-                <div className="mt-4 space-y-1.5 border-t border-white/8 pt-3 text-xs">
+                <p className="text-xs text-[#7DB3A6]">{s.member.designation}</p>
+                <div className="mt-4 space-y-1.5 border-t border-[#A6A290]/14 pt-3 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-[#BEB4D6]">Earned Share</span>
+                    <span className="text-[#A6A290]">Earned Share</span>
                     <span className="font-mono font-semibold text-white tabular-nums">
                       {formatMoney(s.totalEarned, currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#BEB4D6]">Confirmed (Full Paid)</span>
+                    <span className="text-[#A6A290]">Confirmed (Full Paid)</span>
                     <span className="font-mono text-white/90 tabular-nums">
                       {formatMoney(s.finalizedEarned, currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#BEB4D6]">In Progress (Partial)</span>
-                    <span className="font-mono text-[#BEB4D6] tabular-nums">
+                    <span className="text-[#A6A290]">In Progress (Partial)</span>
+                    <span className="font-mono text-[#A6A290] tabular-nums">
                       {formatMoney(s.provisionalEarned, currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#BEB4D6]">Already Paid</span>
+                    <span className="text-[#A6A290]">Already Paid</span>
                     <span className="font-mono text-emerald-400 tabular-nums">
                       {formatMoney(s.totalPaidOut, currency)}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-white/8 pt-1.5">
-                    <span className="text-[#BEB4D6]">Due to Pay</span>
+                  <div className="flex justify-between border-t border-[#A6A290]/14 pt-1.5">
+                    <span className="text-[#A6A290]">Due to Pay</span>
                     <span className="font-mono font-semibold text-amber-400 tabular-nums">
                       {formatMoney(s.pendingPayout, currency)}
                     </span>
@@ -1560,14 +1591,14 @@ export function RevenueDistributionModule({
           {/* Option 1: Fixed Default Percentages */}
           <form
             onSubmit={saveDefaultRules}
-            className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6 lg:col-span-5"
+            className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-6 lg:col-span-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="font-display text-base font-semibold text-white">
                   Default Team Share %
                 </h3>
-                <p className="mt-1 text-xs text-[#BEB4D6]">
+                <p className="mt-1 text-xs text-[#A6A290]">
                   নতুন অর্ডারের জন্য অটো ব্যবহার হবে (পুরোনো অর্ডার বদলাবে না)।
                 </p>
               </div>
@@ -1575,7 +1606,7 @@ export function RevenueDistributionModule({
                 <button
                   type="button"
                   onClick={() => setDefaultDraft((prev) => splitPercentagesEqually(prev))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-medium text-[#22D3EE] hover:bg-[#22D3EE]/20"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#5C9688]/40 bg-[#5C9688]/15 px-2.5 py-1 text-[11px] font-medium text-[#7DB3A6] hover:bg-[#5C9688]/25"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Equal Split</span>
@@ -1585,7 +1616,7 @@ export function RevenueDistributionModule({
 
             <div className="mt-4 space-y-3">
               {defaultDraft.length === 0 ? (
-                <p className="rounded-lg border border-white/8 bg-[#0A071A]/65 px-3 py-4 text-center text-xs text-[#BEB4D6]">
+                <p className="rounded-lg border border-[#A6A290]/14 bg-[#111111]/75 px-3 py-4 text-center text-xs text-[#A6A290]">
                   No team members configured yet.
                 </p>
               ) : (
@@ -1608,17 +1639,17 @@ export function RevenueDistributionModule({
                             prev.map((row, i) => (i === idx ? { ...row, percentage: val } : row))
                           );
                         }}
-                        className="w-24 rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-1.5 text-right font-mono text-sm text-white"
+                        className="w-24 rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-1.5 text-right font-mono text-sm text-white"
                       />
-                      <span className="text-xs text-[#BEB4D6]">%</span>
+                      <span className="text-xs text-[#A6A290]">%</span>
                     </div>
                   </div>
                 ))
               )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
-              <span className="text-[#BEB4D6]">Allocated / Studio Keep</span>
+            <div className="mt-4 flex items-center justify-between border-t border-[#A6A290]/20 pt-3 text-xs">
+              <span className="text-[#A6A290]">Allocated / Studio Keep</span>
               <span
                 className={`font-mono font-semibold tabular-nums ${
                   defaultValidation.valid ? 'text-emerald-400' : 'text-red-400'
@@ -1633,24 +1664,24 @@ export function RevenueDistributionModule({
 
             <button
               type="submit"
-              disabled={!defaultValidation.valid || defaultDraft.length === 0}
-              className="mt-4 w-full rounded-lg border border-white/15 bg-[#0A071A]/85 px-4 py-2 text-sm font-medium text-white hover:border-[#22D3EE]/50 disabled:opacity-50"
+              disabled={!defaultValidation.valid || defaultDraft.length === 0 || defaultSaving}
+              className="rsa-btn-3d-glass mt-4 inline-flex w-full items-center justify-center px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              Save Default Share %
+              {defaultSaving ? <Spinner size="xs" label="Saving..." /> : 'Save Default Share %'}
             </button>
           </form>
 
           {/* Option 2: Project-Specific Distribution Override */}
           <form
             onSubmit={saveOrderRules}
-            className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6 lg:col-span-7"
+            className="rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-6 lg:col-span-7"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-white">
                   Project Profit Calculator & Custom Split
                 </h3>
-                <p className="mt-0.5 text-xs text-[#BEB4D6]">
+                <p className="mt-0.5 text-xs text-[#A6A290]">
                   কোনো প্রজেক্টের জন্য আলাদা % দিতে চাইলে অর্ডার সিলেক্ট করে সেভ করুন।
                 </p>
               </div>
@@ -1659,7 +1690,7 @@ export function RevenueDistributionModule({
                 value={selectedOrder?.id || ''}
                 onChange={(e) => setSelectedOrderId(Number(e.target.value))}
                 disabled={orders.length === 0}
-                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white disabled:opacity-60"
+                className="rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-xs text-white disabled:opacity-60"
               >
                 {orders.length === 0 ? (
                   <option value="">No orders yet</option>
@@ -1699,8 +1730,8 @@ export function RevenueDistributionModule({
                   onClick={() => setOrderMode('default')}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                     orderMode === 'default'
-                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
-                      : 'border border-white/10 text-[#BEB4D6]'
+                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(214,82,44,0.40)] text-white'
+                      : 'border border-[#A6A290]/20 text-[#A6A290]'
                   }`}
                 >
                   Use Default Rules
@@ -1710,8 +1741,8 @@ export function RevenueDistributionModule({
                   onClick={() => setOrderMode('custom')}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                     orderMode === 'custom'
-                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
-                      : 'border border-white/10 text-[#BEB4D6]'
+                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(214,82,44,0.40)] text-white'
+                      : 'border border-[#A6A290]/20 text-[#A6A290]'
                   }`}
                 >
                   Custom Project Split
@@ -1721,7 +1752,7 @@ export function RevenueDistributionModule({
                 <button
                   type="button"
                   onClick={() => setOrderDraft((prev) => splitPercentagesEqually(prev))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-medium text-[#22D3EE] hover:bg-[#22D3EE]/20"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#5C9688]/40 bg-[#5C9688]/15 px-2.5 py-1 text-[11px] font-medium text-[#7DB3A6] hover:bg-[#5C9688]/25"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Equal Split</span>
@@ -1730,28 +1761,28 @@ export function RevenueDistributionModule({
             </div>
 
             {livePreview && (
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-[#0A071A]/85 p-4 sm:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#A6A290]/20 bg-[#111111]/90 p-4 sm:grid-cols-4">
                 <div>
-                  <span className="text-[11px] text-[#BEB4D6]">Received Revenue</span>
+                  <span className="text-[11px] text-[#A6A290]">Received Revenue</span>
                   <p className="font-mono text-sm font-semibold text-white tabular-nums">
                     {formatMoney(livePreview.receivedRevenue, currency)}
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-[#BEB4D6]">Project Expenses</span>
+                  <span className="text-[11px] text-[#A6A290]">Project Expenses</span>
                   <p className="font-mono text-sm font-semibold text-amber-400 tabular-nums">
                     {formatMoney(livePreview.applicableExpenses, currency)}
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-[#BEB4D6]">Net Profit</span>
+                  <span className="text-[11px] text-[#A6A290]">Net Profit</span>
                   <p className="font-mono text-sm font-semibold text-emerald-400 tabular-nums">
                     {formatMoney(livePreview.netProfit, currency)}
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-[#BEB4D6]">Status</span>
-                  <p className="font-mono text-sm font-semibold text-[#22D3EE]">
+                  <span className="text-[11px] text-[#A6A290]">Status</span>
+                  <p className="font-mono text-sm font-semibold text-[#7DB3A6]">
                     {livePreview.status}
                   </p>
                 </div>
@@ -1768,7 +1799,7 @@ export function RevenueDistributionModule({
                 return (
                   <div
                     key={item.memberId}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-white/8 bg-[#0A071A]/65 px-3.5 py-2"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[#A6A290]/14 bg-[#111111]/75 px-3.5 py-2"
                   >
                     <span className="text-sm text-white">{memberName}</span>
                     <div className="flex items-center gap-4">
@@ -1787,9 +1818,9 @@ export function RevenueDistributionModule({
                               prev.map((r, i) => (i === idx ? { ...r, percentage: val } : r))
                             );
                           }}
-                          className="w-20 rounded border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-2 py-1 text-right font-mono text-xs text-white disabled:opacity-60"
+                          className="w-20 rounded border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl px-2 py-1 text-right font-mono text-xs text-white disabled:opacity-60"
                         />
-                        <span className="text-xs text-[#BEB4D6]">%</span>
+                        <span className="text-xs text-[#A6A290]">%</span>
                       </div>
                       <span className="w-28 text-right font-mono text-xs font-semibold text-emerald-400 tabular-nums">
                         {formatMoney(earned, currency)}
@@ -1811,10 +1842,10 @@ export function RevenueDistributionModule({
 
             <button
               type="submit"
-              disabled={!orderValidation.valid || !selectedOrder || teamMembers.length === 0}
-              className="mt-4 w-full rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              disabled={!orderValidation.valid || !selectedOrder || teamMembers.length === 0 || orderSaving}
+              className="rsa-cta-gradient mt-4 inline-flex w-full items-center justify-center px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              Save & Apply Project Split
+              {orderSaving ? <Spinner size="xs" label="Saving..." /> : 'Save & Apply Project Split'}
             </button>
           </form>
         </div>
@@ -1822,14 +1853,14 @@ export function RevenueDistributionModule({
 
       {/* Project-Wise Member Earnings & Payout History */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
-          <div className="border-b border-white/10 px-5 py-3">
+        <div className="overflow-x-auto rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl">
+          <div className="border-b border-[#A6A290]/20 px-5 py-3">
             <h3 className="font-display text-sm font-semibold text-white">
               Project-Wise Earnings Ledger
             </h3>
           </div>
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-[#BEB4D6]">
+            <thead className="border-b border-[#A6A290]/20 text-[#A6A290]">
               <tr>
                 <th className="px-4 py-2.5">Order</th>
                 <th className="px-4 py-2.5">Member</th>
@@ -1839,15 +1870,15 @@ export function RevenueDistributionModule({
                 <th className="px-4 py-2.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/8">
+            <tbody className="divide-y divide-[#A6A290]/12">
               {teamEarnings.map((e) => (
                 <tr key={e.id}>
-                  <td className="px-4 py-2.5 font-mono text-[#22D3EE]">{e.orderNumber}</td>
+                  <td className="px-4 py-2.5 font-mono text-[#7DB3A6]">{e.orderNumber}</td>
                   <td className="px-4 py-2.5 text-white">{e.memberName}</td>
-                  <td className="px-4 py-2.5 text-right font-mono text-[#BEB4D6] tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-[#A6A290] tabular-nums">
                     {e.percentage}%
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-[#BEB4D6] tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-[#A6A290] tabular-nums">
                     {formatMoney(e.netProfitBasis, currency)}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono font-semibold text-emerald-400 tabular-nums">
@@ -1858,7 +1889,7 @@ export function RevenueDistributionModule({
               ))}
               {teamEarnings.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-[#BEB4D6]">
+                  <td colSpan={6} className="px-4 py-6 text-center text-[#A6A290]">
                     No earnings calculated yet.
                   </td>
                 </tr>
@@ -1867,14 +1898,14 @@ export function RevenueDistributionModule({
           </table>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
-          <div className="border-b border-white/10 px-5 py-3">
+        <div className="overflow-x-auto rounded-xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl">
+          <div className="border-b border-[#A6A290]/20 px-5 py-3">
             <h3 className="font-display text-sm font-semibold text-white">
               Member Payout History (Recorded Separately)
             </h3>
           </div>
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-[#BEB4D6]">
+            <thead className="border-b border-[#A6A290]/20 text-[#A6A290]">
               <tr>
                 <th className="px-4 py-2.5">Payout ID</th>
                 <th className="px-4 py-2.5">Member</th>
@@ -1883,15 +1914,15 @@ export function RevenueDistributionModule({
                 <th className="px-4 py-2.5 text-right">Amount</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/8">
+            <tbody className="divide-y divide-[#A6A290]/12">
               {teamPayouts.map((p) => (
                 <tr key={p.id}>
-                  <td className="px-4 py-2.5 font-mono text-[#22D3EE]">{p.payoutCode}</td>
+                  <td className="px-4 py-2.5 font-mono text-[#7DB3A6]">{p.payoutCode}</td>
                   <td className="px-4 py-2.5 text-white">{p.memberName}</td>
-                  <td className="px-4 py-2.5 font-mono text-[#BEB4D6] tabular-nums">
+                  <td className="px-4 py-2.5 font-mono text-[#A6A290] tabular-nums">
                     {p.payoutDate}
                   </td>
-                  <td className="px-4 py-2.5 text-[#BEB4D6]">{p.paymentMethod}</td>
+                  <td className="px-4 py-2.5 text-[#A6A290]">{p.paymentMethod}</td>
                   <td className="px-4 py-2.5 text-right font-mono font-semibold text-white tabular-nums">
                     {formatMoney(p.amount, currency)}
                   </td>
@@ -1899,7 +1930,7 @@ export function RevenueDistributionModule({
               ))}
               {teamPayouts.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-[#BEB4D6]">
+                  <td colSpan={5} className="px-4 py-6 text-center text-[#A6A290]">
                     No payouts recorded yet.
                   </td>
                 </tr>
@@ -1911,10 +1942,10 @@ export function RevenueDistributionModule({
 
       {showPayoutModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="w-full max-w-md rounded-2xl border border-[#A6A290]/20 bg-[#181715]/85 backdrop-blur-xl p-6">
+            <div className="flex items-center justify-between border-b border-[#A6A290]/20 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">Record Member Payout</h3>
-              <button type="button" onClick={() => setShowPayoutModal(false)} className="text-[#BEB4D6]">
+              <button type="button" onClick={() => setShowPayoutModal(false)} className="text-[#A6A290]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1927,7 +1958,7 @@ export function RevenueDistributionModule({
               <select
                 value={payoutMemberId}
                 onChange={(e) => setPayoutMemberId(Number(e.target.value))}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               >
                 {teamMembers.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -1938,7 +1969,7 @@ export function RevenueDistributionModule({
               <select
                 value={payoutOrderId}
                 onChange={(e) => setPayoutOrderId(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               >
                 <option value="">General Earnings Settlement</option>
                 {orders.map((o) => (
@@ -1955,13 +1986,13 @@ export function RevenueDistributionModule({
                 placeholder={`Payout Amount (${currency}) *`}
                 value={payoutAmount}
                 onChange={(e) => setPayoutAmount(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 font-mono text-sm text-white"
               />
               <div className="grid grid-cols-2 gap-3">
                 <select
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value as PaymentMethod)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
@@ -1974,7 +2005,7 @@ export function RevenueDistributionModule({
                   required
                   value={payoutDate}
                   onChange={(e) => setPayoutDate(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
                 />
               </div>
               <input
@@ -1982,14 +2013,18 @@ export function RevenueDistributionModule({
                 placeholder="Payout reference / notes"
                 value={payoutNotes}
                 onChange={(e) => setPayoutNotes(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-[#A6A290]/20 bg-[#111111]/90 px-3 py-2 text-sm text-white"
               />
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowPayoutModal(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">
+                <button type="button" onClick={() => setShowPayoutModal(false)} className="rounded-lg border border-[#A6A290]/20 px-4 py-2 text-sm text-[#A6A290]">
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">
-                  Record Payout
+                <button
+                  type="submit"
+                  disabled={payoutSaving}
+                  className="rsa-cta-gradient inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {payoutSaving ? <Spinner size="xs" label="Saving..." /> : 'Record Payout'}
                 </button>
               </div>
             </form>

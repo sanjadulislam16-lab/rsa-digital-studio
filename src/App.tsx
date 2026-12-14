@@ -10,6 +10,7 @@ import type {
 } from './types/studio';
 import { PublicSite } from './components/public/PublicSite';
 import type { AdminBootstrapPayload } from './components/admin/AdminShell';
+import { FullScreenLoader } from './components/common/LoadingSpinner';
 
 const AdminAuthView = React.lazy(() =>
   import('./components/admin/AdminAuthView').then((m) => ({ default: m.AdminAuthView }))
@@ -233,9 +234,10 @@ export default function App() {
 
   if (route === 'admin') {
     const adminFallback = (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] text-sm text-[#22D3EE]">
-        RSA Digital Studio ওয়ার্কস্পেস লোড হচ্ছে...
-      </div>
+      <FullScreenLoader
+        message="RSA Digital Studio ওয়ার্কস্পেস লোড হচ্ছে..."
+        submessage="অ্যাডমিন প্যানেল প্রস্তুত করা হচ্ছে"
+      />
     );
     return (
       <MotionConfig reducedMotion="user">
@@ -255,8 +257,8 @@ export default function App() {
             )
           ) : !adminData ? (
             authStatusError && !adminLoading ? (
-              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] p-6 text-center text-white">
-                <p className="text-sm text-red-300">{authStatusError}</p>
+              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#111111] via-[#181715] to-[#1D1C19] p-6 text-center text-[#F2EFE9]">
+                <p className="text-sm text-[#E8704D]">{authStatusError}</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
@@ -264,14 +266,14 @@ export default function App() {
                       setAuthStatusError('');
                       void loadAdminBootstrap();
                     }}
-                    className="rsa-cta-gradient rounded-full px-5 py-2 text-xs font-semibold text-white"
+                    className="rsa-cta-gradient px-5 py-2 text-xs font-semibold text-[#FAF8F3]"
                   >
                     Retry
                   </button>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="rounded-full border border-white/15 px-5 py-2 text-xs text-[#CBD5E1] hover:border-[#22D3EE]/50 hover:text-white"
+                    className="rounded-full border border-[#A6A290]/30 px-5 py-2 text-xs text-[#C2BEB0] hover:border-[#5C9688] hover:text-[#F2EFE9]"
                   >
                     Back to Sign In
                   </button>
@@ -296,7 +298,7 @@ export default function App() {
 
   if (publicError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] p-6 text-center text-sm text-red-300">
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#111111] via-[#181715] to-[#1D1C19] p-6 text-center text-sm text-[#E8704D]">
         {publicError}
       </div>
     );
@@ -304,9 +306,10 @@ export default function App() {
 
   if (!publicData) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] text-sm text-[#22D3EE]">
-        RSA Digital Studio লোড হচ্ছে...
-      </div>
+      <FullScreenLoader
+        message="RSA Digital Studio লোড হচ্ছে..."
+        submessage="ক্রিয়েটিভ ওয়েবসাইট চালু হচ্ছে"
+      />
     );
   }
 
