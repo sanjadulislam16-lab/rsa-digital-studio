@@ -233,13 +233,13 @@ export function VisitorsTrackingModule({
     <div className="space-y-6">
       {/* Top KPI Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-white/10 bg-[#190D30] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
           <p className="text-xs text-[#BEB4D6]">Employee Visits Logged</p>
           <p className="mt-1 font-display text-2xl font-semibold text-white tabular-nums">
             {employeeVisitLogs.length}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#190D30] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
           <p className="text-xs text-[#BEB4D6]">Employee Visits w/ Gmail or Phone</p>
           <p className="mt-1 font-display text-2xl font-semibold text-[#C084FC] tabular-nums">
             {employeeContactCount}
@@ -247,13 +247,13 @@ export function VisitorsTrackingModule({
         </div>
         {canManageAll && (
           <>
-            <div className="rounded-xl border border-white/10 bg-[#190D30] p-4">
+            <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
               <p className="text-xs text-[#BEB4D6]">Total Website Visitors Tracked</p>
               <p className="mt-1 font-display text-2xl font-semibold text-white tabular-nums">
                 {visitorLogs.length}
               </p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#190D30] p-4">
+            <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
               <p className="text-xs text-[#BEB4D6]">Visitors w/ Gmail or Number</p>
               <p className="mt-1 font-display text-2xl font-semibold text-emerald-400 tabular-nums">
                 {contactsCapturedCount}
@@ -265,13 +265,13 @@ export function VisitorsTrackingModule({
 
       {/* Tabs + Search */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#190D30] p-1">
+        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-1">
           <button
             type="button"
             onClick={() => setTab('employees')}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
               tab === 'employees'
-                ? 'bg-[#A855F7] text-white'
+                ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
                 : 'text-[#BEB4D6] hover:text-white'
             }`}
           >
@@ -284,7 +284,7 @@ export function VisitorsTrackingModule({
               onClick={() => setTab('visitors')}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
                 tab === 'visitors'
-                  ? 'bg-[#A855F7] text-white'
+                  ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
                   : 'text-[#BEB4D6] hover:text-white'
               }`}
             >
@@ -302,7 +302,7 @@ export function VisitorsTrackingModule({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, Gmail, phone..."
-              className="w-64 rounded-lg border border-white/10 bg-[#190D30] py-2 pl-9 pr-3 text-xs text-white focus:border-[#A855F7] focus:outline-none"
+              className="w-64 rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl py-2 pl-9 pr-3 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
             />
           </div>
 
@@ -310,7 +310,7 @@ export function VisitorsTrackingModule({
             <button
               type="button"
               onClick={openNewVisitorModal}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white hover:bg-[#9333EA]"
+              className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-xs font-medium text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Add Visitor Contact</span>
@@ -324,7 +324,7 @@ export function VisitorsTrackingModule({
         <div className="space-y-6">
           <form
             onSubmit={handleRecordEmployeeVisit}
-            className="rounded-xl border border-white/10 bg-[#190D30] p-5"
+            className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div>
@@ -355,7 +355,7 @@ export function VisitorsTrackingModule({
                   aria-label="Select existing employee"
                   value={selectedMemberId}
                   onChange={(e) => handleSelectTeamMember(e.target.value)}
-                  className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
                 >
                   <option value="">Select Employee (optional)...</option>
                   {teamMembers.map((m) => (
@@ -373,33 +373,33 @@ export function VisitorsTrackingModule({
                 value={empName}
                 onChange={(e) => setEmpName(e.target.value)}
                 placeholder="Employee Name *"
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white disabled:opacity-70"
+                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white disabled:opacity-70"
               />
               <input
                 type="email"
                 value={empEmail}
                 onChange={(e) => setEmpEmail(e.target.value)}
                 placeholder="Gmail / Email"
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white"
+                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
               />
               <input
                 type="tel"
                 value={empPhone}
                 onChange={(e) => setEmpPhone(e.target.value)}
                 placeholder="Phone / WhatsApp Number"
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white"
+                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
                 value={empSection}
                 onChange={(e) => setEmpSection(e.target.value)}
                 placeholder="Section / Location"
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white"
+                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
               />
               <button
                 type="submit"
                 disabled={empSaving}
-                className="rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white hover:bg-[#9333EA] disabled:opacity-60"
+                className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-xs font-medium text-white disabled:opacity-60"
               >
                 {empSaving ? 'Saving...' : 'Save Visit'}
               </button>
@@ -411,19 +411,19 @@ export function VisitorsTrackingModule({
                 value={empRole}
                 onChange={(e) => setEmpRole(e.target.value)}
                 placeholder="Role / Designation"
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white disabled:opacity-70"
+                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white disabled:opacity-70"
               />
               <input
                 type="text"
                 value={empNotes}
                 onChange={(e) => setEmpNotes(e.target.value)}
                 placeholder="Visit notes (optional)"
-                className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white"
+                className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
               />
             </div>
           </form>
 
-          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 text-[#BEB4D6]">
                 <tr>
@@ -441,7 +441,7 @@ export function VisitorsTrackingModule({
                   <tr key={ev.id} className="hover:bg-white/[0.02]">
                     <td className="px-4 py-3">
                       <p className="font-medium text-white">{ev.employeeName}</p>
-                      <p className="text-[11px] text-[#A855F7]">{ev.role || 'Staff'}</p>
+                      <p className="text-[11px] text-[#22D3EE]">{ev.role || 'Staff'}</p>
                     </td>
                     <td className="px-4 py-3 text-[#BEB4D6]">
                       {ev.email ? (
@@ -524,8 +524,8 @@ export function VisitorsTrackingModule({
                 onClick={() => setVisitorTypeFilter(kind)}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                   visitorTypeFilter === kind
-                    ? 'border-[#A855F7] bg-[#A855F7]/20 text-white'
-                    : 'border-white/10 bg-[#190D30] text-[#BEB4D6] hover:text-white'
+                    ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-white'
+                    : 'border-white/10 bg-[#130C2E]/75 backdrop-blur-xl text-[#BEB4D6] hover:text-white'
                 }`}
               >
                 {kind}
@@ -533,7 +533,7 @@ export function VisitorsTrackingModule({
             ))}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 text-[#BEB4D6]">
                 <tr>
@@ -619,7 +619,7 @@ export function VisitorsTrackingModule({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 {editingVisitor ? 'Update Visitor Contact' : 'Add Visitor Contact'}
@@ -645,7 +645,7 @@ export function VisitorsTrackingModule({
                 value={visName}
                 onChange={(e) => setVisName(e.target.value)}
                 placeholder="Full Name *"
-                className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
@@ -653,14 +653,14 @@ export function VisitorsTrackingModule({
                   value={visEmail}
                   onChange={(e) => setVisEmail(e.target.value)}
                   placeholder="Gmail / Email"
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
                 <input
                   type="tel"
                   value={visPhone}
                   onChange={(e) => setVisPhone(e.target.value)}
                   placeholder="Phone / WhatsApp Number"
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -669,12 +669,12 @@ export function VisitorsTrackingModule({
                   value={visCompany}
                   onChange={(e) => setVisCompany(e.target.value)}
                   placeholder="Company / Brand"
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
                 <select
                   value={visType}
                   onChange={(e) => setVisType(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 >
                   <option value="Manual Entry">Manual Entry</option>
                   <option value="Callback Request">Callback Request</option>
@@ -688,14 +688,14 @@ export function VisitorsTrackingModule({
                 value={visSourcePage}
                 onChange={(e) => setVisSourcePage(e.target.value)}
                 placeholder="Source Page (e.g. / or /#contact)"
-                className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
               />
               <textarea
                 rows={3}
                 value={visNotes}
                 onChange={(e) => setVisNotes(e.target.value)}
                 placeholder="Notes or follow-up details"
-                className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -708,7 +708,7 @@ export function VisitorsTrackingModule({
                 <button
                   type="submit"
                   disabled={visSaving}
-                  className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+                  className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
                 >
                   {visSaving ? 'Saving...' : 'Save Visitor'}
                 </button>

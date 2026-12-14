@@ -130,7 +130,7 @@ export function BookingsModule({
     <div className="space-y-8">
       <div>
         <h2 className="font-display text-lg font-semibold text-white">Client Inquiries</h2>
-        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
               <tr>
@@ -145,7 +145,7 @@ export function BookingsModule({
             <tbody className="divide-y divide-white/8">
               {inquiries.map((inq) => (
                 <tr key={inq.id}>
-                  <td className="px-4 py-3 font-mono text-xs text-[#A855F7]">{inq.inquiryCode}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-[#22D3EE]">{inq.inquiryCode}</td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-white">{inq.fullName}</p>
                     <p className="text-xs text-[#BEB4D6]">
@@ -164,7 +164,7 @@ export function BookingsModule({
                       aria-label={`Status for ${inq.inquiryCode}`}
                       value={inq.status}
                       onChange={(e) => updateInquiryStatus(inq.id, e.target.value as InquiryStatus)}
-                      className="rounded border border-white/10 bg-[#0E071B] px-2 py-1 text-xs text-white"
+                      className="rounded border border-white/10 bg-[#0A071A]/85 px-2 py-1 text-xs text-white"
                     >
                       {[
                         'New',
@@ -185,7 +185,7 @@ export function BookingsModule({
                       <button
                         type="button"
                         onClick={() => setConverting(inq)}
-                        className="rounded-lg bg-[#A855F7] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9333EA]"
+                        className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-3 py-1.5 text-xs font-medium text-white"
                       >
                         Convert to Order
                       </button>
@@ -209,7 +209,7 @@ export function BookingsModule({
         <h2 className="font-display text-lg font-semibold text-white">
           Meeting Requests & Google Meet Scheduling
         </h2>
-        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
               <tr>
@@ -244,7 +244,7 @@ export function BookingsModule({
                         href={m.meetLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#A855F7] hover:underline"
+                        className="inline-flex items-center gap-1 text-[#22D3EE] hover:underline"
                       >
                         <span>Join Link</span>
                         <ExternalLink className="h-3 w-3" />
@@ -258,7 +258,7 @@ export function BookingsModule({
                     <button
                       type="button"
                       onClick={() => openMeetingEditor(m)}
-                      className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#A855F7]"
+                      className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#22D3EE]/50"
                     >
                       Schedule / Update
                     </button>
@@ -279,7 +279,7 @@ export function BookingsModule({
 
       {converting && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <h3 className="font-display text-lg font-semibold text-white">
               Convert {converting.inquiryCode} to Order
             </h3>
@@ -294,7 +294,7 @@ export function BookingsModule({
                   required
                   value={agreedAmount}
                   onChange={(e) => setAgreedAmount(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 font-mono text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white"
                 />
               </div>
               <div>
@@ -303,12 +303,12 @@ export function BookingsModule({
                   type="date"
                   value={deliveryDate}
                   onChange={(e) => setDeliveryDate(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setConverting(null)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
-                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">Create Order</button>
+                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">Create Order</button>
               </div>
             </form>
           </div>
@@ -317,7 +317,7 @@ export function BookingsModule({
 
       {editingMeeting && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 Manage Meeting — {editingMeeting.clientName}
@@ -328,7 +328,7 @@ export function BookingsModule({
               <select
                 value={meetStatus}
                 onChange={(e) => setMeetStatus(e.target.value as MeetingStatus)}
-                className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
               >
                 <option value="Requested">Requested</option>
                 <option value="Confirmed">Confirmed</option>
@@ -339,21 +339,21 @@ export function BookingsModule({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs text-[#BEB4D6]">Confirmed Date</label>
-                  <input type="date" value={confirmedDate} onChange={(e) => setConfirmedDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                  <input type="date" value={confirmedDate} onChange={(e) => setConfirmedDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-[#BEB4D6]">Confirmed Time</label>
-                  <input type="time" value={confirmedTime} onChange={(e) => setConfirmedTime(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                  <input type="time" value={confirmedTime} onChange={(e) => setConfirmedTime(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs text-[#BEB4D6]">Suggested Alt Date</label>
-                  <input type="date" value={suggestedDate} onChange={(e) => setSuggestedDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                  <input type="date" value={suggestedDate} onChange={(e) => setSuggestedDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-[#BEB4D6]">Suggested Alt Time</label>
-                  <input type="time" value={suggestedTime} onChange={(e) => setSuggestedTime(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                  <input type="time" value={suggestedTime} onChange={(e) => setSuggestedTime(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
                 </div>
               </div>
               <input
@@ -361,18 +361,18 @@ export function BookingsModule({
                 placeholder="Google Meet Link (https://meet.google.com/...)"
                 value={meetLink}
                 onChange={(e) => setMeetLink(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
               />
               <textarea
                 rows={2}
                 placeholder="Confirmation notes"
                 value={meetNotes}
                 onChange={(e) => setMeetNotes(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setEditingMeeting(null)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
-                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">Save Meeting</button>
+                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">Save Meeting</button>
               </div>
             </form>
           </div>
@@ -545,7 +545,7 @@ export function PortfolioAdminModule({
         <button
           type="button"
           onClick={openNew}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white"
+          className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
         >
           <Plus className="h-4 w-4" />
           <span>Add Project</span>
@@ -554,10 +554,10 @@ export function PortfolioAdminModule({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {portfolio.map((p) => (
-          <div key={p.id} className="rounded-xl border border-white/10 bg-[#190D30] p-4">
+          <div key={p.id} className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs text-[#A855F7]">{p.category}</p>
+                <p className="text-xs text-[#22D3EE]">{p.category}</p>
                 <h3 className="mt-0.5 font-display text-base font-semibold text-white">{p.title}</h3>
               </div>
               <button
@@ -585,7 +585,7 @@ export function PortfolioAdminModule({
                 {p.isPublished ? 'Published' : 'Draft'}
               </button>
               <div className="flex gap-2">
-                <button type="button" onClick={() => openEdit(p)} className="text-white hover:text-[#A855F7]">
+                <button type="button" onClick={() => openEdit(p)} className="text-white hover:text-[#22D3EE]">
                   Edit
                 </button>
                 <button type="button" onClick={() => handleDelete(p.id)} className="text-red-400">
@@ -597,14 +597,14 @@ export function PortfolioAdminModule({
         ))}
       </div>
       {portfolio.length === 0 && (
-        <div className="rounded-xl border border-white/10 bg-[#190D30] p-10 text-center text-xs text-[#BEB4D6]">
+        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-10 text-center text-xs text-[#BEB4D6]">
           No portfolio projects added yet. Click “Add Project” to showcase your studio work on the public website.
         </div>
       )}
 
       {showModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 {editing ? 'Edit Portfolio Project' : 'Add Portfolio Project'}
@@ -617,9 +617,9 @@ export function PortfolioAdminModule({
                   {formError}
                 </div>
               )}
-              <input type="text" required placeholder="Project Title *" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" required placeholder="Project Title *" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               <div className="grid grid-cols-2 gap-3">
-                <select value={category} onChange={(e) => setCategory(e.target.value as PortfolioProject['category'])} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white">
+                <select value={category} onChange={(e) => setCategory(e.target.value as PortfolioProject['category'])} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white">
                   <option value="Digital Marketing">Digital Marketing</option>
                   <option value="Graphics Design">Graphics Design</option>
                   <option value="Video Editing">Video Editing</option>
@@ -627,9 +627,9 @@ export function PortfolioAdminModule({
                   <option value="Web Development">Web Development</option>
                   <option value="Branding">Branding</option>
                 </select>
-                <input type="date" value={completionDate} onChange={(e) => setCompletionDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="date" value={completionDate} onChange={(e) => setCompletionDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#0E071B]/60 p-3">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#0A071A]/65 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-[#BEB4D6]">Thumbnail Image</span>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#C084FC] hover:underline">
@@ -644,9 +644,9 @@ export function PortfolioAdminModule({
                     />
                   </label>
                 </div>
-                <input type="text" placeholder="Thumbnail URL or uploaded path" value={thumbnail} onChange={(e) => setThumbnail(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="text" placeholder="Thumbnail URL or uploaded path" value={thumbnail} onChange={(e) => setThumbnail(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#0E071B]/60 p-3">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#0A071A]/65 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-[#BEB4D6]">Project Video (MP4/WebM/MOV or URL)</span>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#C084FC] hover:underline">
@@ -661,18 +661,18 @@ export function PortfolioAdminModule({
                     />
                   </label>
                 </div>
-                <input type="text" placeholder="Video URL (YouTube, Vimeo, MP4, or uploaded video)" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="text" placeholder="Video URL (YouTube, Vimeo, MP4, or uploaded video)" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
-              <textarea rows={3} required minLength={3} placeholder="Description * (min 3 characters)" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" placeholder="Tools Used (comma-separated)" value={toolsText} onChange={(e) => setToolsText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" placeholder="Live Project URL (optional)" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={3} required minLength={3} placeholder="Description * (min 3 characters)" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="text" placeholder="Tools Used (comma-separated)" value={toolsText} onChange={(e) => setToolsText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="text" placeholder="Live Project URL (optional)" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               <div className="flex gap-6 pt-1 text-xs text-white">
                 <label className="flex items-center gap-2"><input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} /> Published</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} /> Featured</label>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
-                <button type="submit" disabled={uploadingKind !== null} className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+                <button type="submit" disabled={uploadingKind !== null} className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
                   {uploadingKind ? 'Uploading...' : 'Save Project'}
                 </button>
               </div>
@@ -773,7 +773,7 @@ export function CmsModule({
 
   return (
     <div className="space-y-8">
-      <form onSubmit={saveSettings} className="space-y-4 rounded-xl border border-white/10 bg-[#190D30] p-6">
+      <form onSubmit={saveSettings} className="space-y-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
             <h2 className="font-display text-lg font-semibold text-white">
@@ -789,62 +789,62 @@ export function CmsModule({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs text-[#BEB4D6]">Logo / Brand Text</label>
-            <input type="text" value={draft.logoText} onChange={(e) => setDraft({ ...draft, logoText: e.target.value, brandName: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+            <input type="text" value={draft.logoText} onChange={(e) => setDraft({ ...draft, logoText: e.target.value, brandName: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
           </div>
           <div>
             <label className="mb-1 block text-xs text-[#BEB4D6]">Studio Tagline</label>
-            <input type="text" value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+            <input type="text" value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
           </div>
         </div>
 
         <div>
           <label className="mb-1 block text-xs text-[#BEB4D6]">Hero Headline</label>
-          <input type="text" value={draft.heroHeadline} onChange={(e) => setDraft({ ...draft, heroHeadline: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+          <input type="text" value={draft.heroHeadline} onChange={(e) => setDraft({ ...draft, heroHeadline: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
         </div>
 
         <div>
           <label className="mb-1 block text-xs text-[#BEB4D6]">Hero Description</label>
-          <textarea rows={2} value={draft.heroDescription} onChange={(e) => setDraft({ ...draft, heroDescription: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+          <textarea rows={2} value={draft.heroDescription} onChange={(e) => setDraft({ ...draft, heroDescription: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
         </div>
 
         <div>
           <label className="mb-1 block text-xs text-[#BEB4D6]">About Us Introduction</label>
-          <textarea rows={2} value={draft.aboutIntro} onChange={(e) => setDraft({ ...draft, aboutIntro: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+          <textarea rows={2} value={draft.aboutIntro} onChange={(e) => setDraft({ ...draft, aboutIntro: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs text-[#BEB4D6]">Contact Email</label>
-            <input type="email" value={draft.contactEmail} onChange={(e) => setDraft({ ...draft, contactEmail: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+            <input type="email" value={draft.contactEmail} onChange={(e) => setDraft({ ...draft, contactEmail: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
           </div>
           <div>
             <label className="mb-1 block text-xs text-[#BEB4D6]">WhatsApp Number</label>
-            <input type="text" value={draft.whatsappNumber} onChange={(e) => setDraft({ ...draft, whatsappNumber: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+            <input type="text" value={draft.whatsappNumber} onChange={(e) => setDraft({ ...draft, whatsappNumber: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
           </div>
           <div>
             <label className="mb-1 block text-xs text-[#BEB4D6]">Messenger URL</label>
-            <input type="url" value={draft.messengerUrl} onChange={(e) => setDraft({ ...draft, messengerUrl: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+            <input type="url" value={draft.messengerUrl} onChange={(e) => setDraft({ ...draft, messengerUrl: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
           </div>
         </div>
 
         <div>
           <label className="mb-1 block text-xs text-[#BEB4D6]">Footer Description</label>
-          <input type="text" value={draft.footerDescription} onChange={(e) => setDraft({ ...draft, footerDescription: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+          <input type="text" value={draft.footerDescription} onChange={(e) => setDraft({ ...draft, footerDescription: e.target.value })} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
         </div>
 
         <div className="flex justify-end">
-          <button type="submit" className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white hover:bg-[#9333EA]">
+          <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-5 py-2 text-sm font-medium text-white">
             Publish Website Changes
           </button>
         </div>
       </form>
 
       {/* Editable Published Services */}
-      <div className="rounded-xl border border-white/10 bg-[#190D30] p-6">
+      <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
         <h3 className="font-display text-base font-semibold text-white">Published Services ({services.length})</h3>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {services.map((s) => (
-            <div key={s.id} className="flex items-start justify-between gap-3 rounded-lg border border-white/8 bg-[#0E071B] p-3.5 text-xs">
+            <div key={s.id} className="flex items-start justify-between gap-3 rounded-lg border border-white/8 bg-[#0A071A]/85 p-3.5 text-xs">
               <div className="min-w-0">
                 <p className="font-medium text-white">{s.title}</p>
                 <p className="mt-0.5 text-[11px] text-[#C084FC]">{s.tagline}</p>
@@ -853,7 +853,7 @@ export function CmsModule({
               <button
                 type="button"
                 onClick={() => openServiceEditor(s)}
-                className="shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-[11px] text-white hover:border-[#A855F7]"
+                className="shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-[11px] text-white hover:border-[#22D3EE]/50"
               >
                 Edit
               </button>
@@ -864,7 +864,7 @@ export function CmsModule({
 
       {editingService && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 Edit Service — {editingService.title}
@@ -874,13 +874,13 @@ export function CmsModule({
               </button>
             </div>
             <form onSubmit={saveServiceEdit} className="mt-4 space-y-3">
-              <input type="text" required value={srvTitle} onChange={(e) => setSrvTitle(e.target.value)} placeholder="Service Title" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" required value={srvTagline} onChange={(e) => setSrvTagline(e.target.value)} placeholder="Tagline" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <textarea rows={3} required value={srvDesc} onChange={(e) => setSrvDesc(e.target.value)} placeholder="Description" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <textarea rows={2} value={srvFeatures} onChange={(e) => setSrvFeatures(e.target.value)} placeholder="Features (comma-separated)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" required value={srvTitle} onChange={(e) => setSrvTitle(e.target.value)} placeholder="Service Title" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="text" required value={srvTagline} onChange={(e) => setSrvTagline(e.target.value)} placeholder="Tagline" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <textarea rows={3} required value={srvDesc} onChange={(e) => setSrvDesc(e.target.value)} placeholder="Description" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <textarea rows={2} value={srvFeatures} onChange={(e) => setSrvFeatures(e.target.value)} placeholder="Features (comma-separated)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setEditingService(null)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
-                <button type="submit" disabled={srvSaving} className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">
+                <button type="submit" disabled={srvSaving} className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">
                   {srvSaving ? 'Saving...' : 'Save Service'}
                 </button>
               </div>
@@ -890,7 +890,7 @@ export function CmsModule({
       )}
 
       {/* Testimonials Moderation Queue */}
-      <div className="rounded-xl border border-white/10 bg-[#190D30] p-6">
+      <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
         <h3 className="font-display text-base font-semibold text-white">
           Testimonials Approval Queue
         </h3>
@@ -899,7 +899,7 @@ export function CmsModule({
         </p>
         <div className="mt-4 space-y-3">
           {testimonials.map((t) => (
-            <div key={t.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/8 bg-[#0E071B] p-4">
+            <div key={t.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/8 bg-[#0A071A]/85 p-4">
               <div>
                 <p className="text-sm font-medium text-white">
                   {t.clientName} · {t.company || t.projectCategory}
@@ -918,7 +918,7 @@ export function CmsModule({
                   className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
                     t.isApproved
                       ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-[#A855F7] text-white'
+                      : 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
                   }`}
                 >
                   <Check className="h-3.5 w-3.5" />
@@ -944,7 +944,7 @@ export function CmsModule({
       </div>
 
       {/* Uploaded Media Assets Ledger */}
-      <div className="rounded-xl border border-white/10 bg-[#190D30] p-6">
+      <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
         <h3 className="font-display text-base font-semibold text-white">
           Uploaded Media Library ({mediaAssets.length})
         </h3>
@@ -956,7 +956,7 @@ export function CmsModule({
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {mediaAssets.map((m) => (
-              <div key={m.id} className="rounded-lg border border-white/8 bg-[#0E071B] p-3 text-xs">
+              <div key={m.id} className="rounded-lg border border-white/8 bg-[#0A071A]/85 p-3 text-xs">
                 <p className="truncate font-medium text-white">{m.originalName || m.fileName}</p>
                 <p className="mt-1 font-mono text-[11px] text-[#C084FC]">
                   {m.mediaKind.toUpperCase()} · {Math.max(1, Math.round(m.fileSize / 1024))} KB
@@ -1149,13 +1149,13 @@ export function ReportsModule({
 
   return (
     <div className="space-y-6">
-      <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#190D30] p-4">
+      <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-4">
         <div className="flex flex-wrap items-center gap-3">
           <select
             aria-label="Report type"
             value={reportType}
             onChange={(e) => setReportType(e.target.value as any)}
-            className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
           >
             <option value="project-profit">Project-wise Profit</option>
             <option value="monthly-income">Income Transactions</option>
@@ -1166,15 +1166,15 @@ export function ReportsModule({
             <option value="clients">Client Financial Summary</option>
             <option value="annual-summary">Annual Financial Summary</option>
           </select>
-          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-2.5 py-2 text-xs text-white" />
-          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-2.5 py-2 text-xs text-white" />
+          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white" />
+          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white" />
         </div>
 
         <div className="flex gap-2">
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0E071B] px-4 py-2 text-xs font-medium text-white hover:border-[#A855F7]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0A071A]/85 px-4 py-2 text-xs font-medium text-white hover:border-[#22D3EE]/50"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export CSV</span>
@@ -1182,7 +1182,7 @@ export function ReportsModule({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white hover:bg-[#9333EA]"
+            className="inline-flex items-center gap-1.5 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-xs font-medium text-white"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Print / PDF</span>
@@ -1190,7 +1190,7 @@ export function ReportsModule({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
             <tr>
@@ -1297,36 +1297,36 @@ export function UsersPermissionsModule({
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleCreateUser} className="rounded-xl border border-white/10 bg-[#190D30] p-5">
+      <form onSubmit={handleCreateUser} className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
         <h3 className="flex items-center gap-2 font-display text-base font-semibold text-white">
-          <UserPlus className="h-4 w-4 text-[#A855F7]" />
+          <UserPlus className="h-4 w-4 text-[#22D3EE]" />
           <span>Add Staff Account</span>
         </h3>
         {err && <p className="mt-2 text-xs text-red-400">{err}</p>}
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-6">
-          <input type="text" required placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
-          <input type="email" required placeholder="Gmail / Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
-          <input type="tel" placeholder="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
-          <input type="password" required minLength={8} placeholder="Password (8+ chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs text-white" />
-          <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="rounded-lg border border-white/10 bg-[#0E071B] px-2.5 py-2 text-xs text-white">
+          <input type="text" required placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white" />
+          <input type="email" required placeholder="Gmail / Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white" />
+          <input type="tel" placeholder="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white" />
+          <input type="password" required minLength={8} placeholder="Password (8+ chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white" />
+          <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white">
             <option value="Super Admin">Super Admin</option>
             <option value="Admin / Manager">Admin / Manager</option>
             <option value="Finance Manager">Finance Manager</option>
             <option value="Team Member">Team Member</option>
           </select>
           <div className="flex gap-2">
-            <select value={teamMemberId} onChange={(e) => setTeamMemberId(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-2 py-2 text-xs text-white">
+            <select value={teamMemberId} onChange={(e) => setTeamMemberId(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2 py-2 text-xs text-white">
               <option value="">Link member...</option>
               {teamMembers.map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </select>
-            <button type="submit" className="rounded-lg bg-[#A855F7] px-3 py-2 text-xs font-medium text-white shrink-0">Add</button>
+            <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-3 py-2 text-xs font-medium text-white shrink-0">Add</button>
           </div>
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
             <tr>
@@ -1347,7 +1347,7 @@ export function UsersPermissionsModule({
                   <select
                     value={u.role}
                     onChange={(e) => updateUserRole(u.id, e.target.value as UserRole)}
-                    className="rounded border border-white/10 bg-[#0E071B] px-2.5 py-1 text-xs text-white"
+                    className="rounded border border-white/10 bg-[#0A071A]/85 px-2.5 py-1 text-xs text-white"
                   >
                     <option value="Super Admin">Super Admin</option>
                     <option value="Admin / Manager">Admin / Manager</option>
@@ -1504,28 +1504,28 @@ export function SettingsModule({
 
   return (
     <div className="max-w-3xl space-y-6">
-      <form onSubmit={save} className="max-w-xl space-y-4 rounded-xl border border-white/10 bg-[#190D30] p-6">
+      <form onSubmit={save} className="max-w-xl space-y-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
         <h2 className="font-display text-lg font-semibold text-white">Studio Financial & System Settings</h2>
         <div>
           <label className="mb-1 block text-xs text-[#BEB4D6]">Currency Symbol</label>
-          <input type="text" value={currencySymbol} onChange={(e) => setCurrencySymbol(e.target.value)} className="w-32 rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 font-mono text-sm text-white" />
+          <input type="text" value={currencySymbol} onChange={(e) => setCurrencySymbol(e.target.value)} className="w-32 rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white" />
         </div>
         <div>
           <label className="mb-1 block text-xs text-[#BEB4D6]">Studio Location Text</label>
-          <input type="text" value={locationText} onChange={(e) => setLocationText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+          <input type="text" value={locationText} onChange={(e) => setLocationText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
         </div>
         {msg && <p className="text-xs text-emerald-400">{msg}</p>}
-        <button type="submit" className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white">
+        <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-5 py-2 text-sm font-medium text-white">
           Save Settings
         </button>
       </form>
 
       {isSuperAdmin && (
-        <div className="space-y-4 rounded-xl border border-white/10 bg-[#190D30] p-6">
+        <div className="space-y-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 font-display text-base font-semibold text-white">
-                <Database className="h-4 w-4 text-[#A855F7]" />
+                <Database className="h-4 w-4 text-[#22D3EE]" />
                 <span>Database Tables & Schema (21 Required Tables)</span>
               </h3>
               <p className="mt-1 text-xs text-[#BEB4D6]">
@@ -1537,7 +1537,7 @@ export function SettingsModule({
                 type="button"
                 disabled={dbLoading}
                 onClick={handleEnsureTables}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A855F7] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#9333EA] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-3.5 py-2 text-xs font-medium text-white disabled:opacity-60"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
                 <span>Create / Verify All 21 Tables</span>
@@ -1546,7 +1546,7 @@ export function SettingsModule({
                 <button
                   type="button"
                   onClick={handleCopySql}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2 text-xs font-medium text-white hover:border-[#A855F7]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0A071A]/85 px-3.5 py-2 text-xs font-medium text-white hover:border-[#22D3EE]/50"
                 >
                   <Copy className="h-3.5 w-3.5 text-[#C084FC]" />
                   <span>{copiedSql ? 'Copied Supabase SQL' : 'Copy Supabase SQL'}</span>
@@ -1563,7 +1563,7 @@ export function SettingsModule({
               {dbStatus.tables.map((t) => (
                 <div
                   key={t.name}
-                  className="flex items-center justify-between rounded-lg border border-white/8 bg-[#0E071B] px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-white/8 bg-[#0A071A]/85 px-3 py-2 text-xs"
                 >
                   <span className="truncate font-mono text-white/90">{t.name}</span>
                   <span
@@ -1588,7 +1588,7 @@ export function SettingsModule({
                 {showSqlPreview ? 'Hide Supabase PostgreSQL SQL' : 'View Supabase PostgreSQL SQL Script'}
               </button>
               {showSqlPreview && (
-                <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-white/10 bg-[#0E071B] p-3 font-mono text-[11px] leading-relaxed text-[#BEB4D6]">
+                <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-white/10 bg-[#0A071A]/85 p-3 font-mono text-[11px] leading-relaxed text-[#BEB4D6]">
                   {dbStatus.postgresSchemaSql}
                 </pre>
               )}
@@ -1598,7 +1598,7 @@ export function SettingsModule({
       )}
 
       {isSuperAdmin && (
-        <div className="max-w-xl space-y-4 rounded-xl border border-red-500/30 bg-[#190D30] p-6">
+        <div className="max-w-xl space-y-4 rounded-xl border border-red-500/30 bg-[#130C2E]/75 backdrop-blur-xl p-6">
           <div>
             <h3 className="font-display text-base font-semibold text-white">
               Factory Reset Studio Data (Zero All Records)
@@ -1659,7 +1659,7 @@ export function SettingsModule({
 
 export function AuditLogsModule({ auditLogs }: { auditLogs: AuditLogRecord[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+    <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
       <table className="w-full text-left text-xs">
         <thead className="border-b border-white/10 text-[#BEB4D6]">
           <tr>
@@ -1677,7 +1677,7 @@ export function AuditLogsModule({ auditLogs }: { auditLogs: AuditLogRecord[] }) 
               <td className="px-4 py-2.5 text-white">
                 {log.actorEmail} <span className="text-[#BEB4D6]">({log.actorRole})</span>
               </td>
-              <td className="px-4 py-2.5 font-mono text-[#A855F7]">{log.action}</td>
+              <td className="px-4 py-2.5 font-mono text-[#22D3EE]">{log.action}</td>
               <td className="px-4 py-2.5 text-white">
                 {log.entityType} #{log.entityId}
               </td>

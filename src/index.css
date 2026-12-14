@@ -9,7 +9,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #0E071B;
+    background-color: #0A071A;
     color: #FFFFFF;
   }
 
@@ -20,6 +20,42 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  select option {
+    background-color: #120A2A;
+    color: #FFFFFF;
+  }
+}
+
+@keyframes rsa-gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.rsa-gradient-text {
+  background: linear-gradient(90deg, #9333EA 0%, #EC4899 30%, #FB923C 62%, #22D3EE 88%, #9333EA 100%);
+  background-size: 220% 220%;
+  animation: rsa-gradient-shift 7s ease-in-out infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.rsa-cta-gradient {
+  background: linear-gradient(90deg, #F472B6 0%, #A855F7 50%, #22D3EE 100%);
+  background-size: 180% 180%;
+  transition: background-position 0.45s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.rsa-cta-gradient:hover {
+  background-position: 100% 50%;
 }
 
 @keyframes studio-marquee {

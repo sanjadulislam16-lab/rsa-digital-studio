@@ -1,10 +1,12 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   BarChart3,
   Briefcase,
   CalendarClock,
   CreditCard,
+  ExternalLink,
   FileSpreadsheet,
   FolderKanban,
   Globe,
@@ -63,6 +65,12 @@ import {
   UsersPermissionsModule,
 } from './CmsReportsAdminModules';
 import { VisitorsTrackingModule } from './VisitorsTrackingModule';
+import { RsaBrandLogo } from '../public/RsaBrandMark';
+import {
+  Floating3DSphere,
+  MagneticShimmerButton,
+  PREMIUM_EASE,
+} from '../public/Motion3DPrimitives';
 
 export interface AdminBootstrapPayload {
   user: AuthUser;
@@ -209,7 +217,13 @@ export function AdminShell({
   onSignOut: () => void;
   onViewPublicSite: () => void;
 }) {
-  const [activeSection, setActiveSection] = React.useState('overview');
+  const [activeSection, setActiveSection] = React.useState(() => {
+    try {
+      return window.sessionStorage.getItem('rsa_admin_active_section') || 'overview';
+    } catch {
+      return 'overview';
+    }
+  });
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
 
   const allowedNav = React.useMemo(
@@ -229,19 +243,49 @@ export function AdminShell({
 
   function selectSection(id: string) {
     setActiveSection(id);
+    try {
+      window.sessionStorage.setItem('rsa_admin_active_section', id);
+    } catch {
+      // ignore storage restrictions
+    }
     setSidebarOpen(false);
   }
 
   return (
-    <div className="flex min-h-screen bg-[#0E071B] text-white">
+    <div className="relative flex min-h-screen overflow-x-clip bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] text-white">
+      {/* Ambient Cosmic Glow Orbs & Floating 3D Spheres */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-64 top-0 h-96 w-96 rounded-full bg-[#7C3AED]/20 blur-[140px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-0 right-10 h-96 w-96 rounded-full bg-[#06B6D4]/15 blur-[140px]"
+      />
+      <Floating3DSphere
+        className="pointer-events-none fixed right-8 top-24 z-0 hidden h-12 w-12 opacity-60 xl:block"
+        gradient="from-[#67E8F9] via-[#06B6D4] to-[#0E7490]"
+        duration={8}
+        amplitude={10}
+      />
+      <Floating3DSphere
+        className="pointer-events-none fixed bottom-10 right-[18%] z-0 hidden h-10 w-10 opacity-50 xl:block"
+        gradient="from-[#F9A8D4] via-[#EC4899] to-[#831843]"
+        delay={1.4}
+        duration={7}
+        amplitude={8}
+      />
+
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-68 shrink-0 flex-col border-r border-white/10 bg-[#130926] lg:flex">
+      <aside className="no-print relative z-20 hidden w-72 shrink-0 flex-col border-r border-white/10 bg-[#0B081D]/80 backdrop-blur-2xl lg:flex">
         <div className="border-b border-white/10 px-5 py-4">
-          <p className="font-display text-base font-bold text-white">
-            {data.settings.brandName}
-          </p>
-          <p className="text-xs text-[#BEB4D6]">Business & Finance Console</p>
+          <RsaBrandLogo
+            logoText="RSA"
+            subtitle="ADMIN STUDIO"
+            customLogoUrl={data.settings.logoImageUrl}
+          />
         </div>
+
         <nav aria-label="Admin sections" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {allowedNav.map((item) => {
             const Icon = item.icon;
@@ -251,92 +295,131 @@ export function AdminShell({
                 key={item.id}
                 type="button"
                 onClick={() => selectSection(item.id)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[#A855F7] text-white'
-                    : 'text-[#BEB4D6] hover:bg-white/5 hover:text-white'
+                className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors whitespace-nowrap ${
+                  active ? 'text-white' : 'text-[#B8B2D1] hover:bg-white/[0.06] hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="adminSidebarActivePill"
+                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                    className="rsa-cta-gradient absolute inset-0 rounded-xl shadow-[0_8px_24px_-6px_rgba(168,85,247,0.55)]"
+                  />
+                )}
+                <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                <span className="relative z-10 truncate">{item.label}</span>
               </button>
             );
           })}
         </nav>
-        <div className="border-t border-white/10 p-4">
-          <p className="truncate text-xs font-medium text-white">{data.user.name}</p>
-          <p className="truncate text-[11px] text-[#A855F7]">{data.user.role}</p>
+
+        <div className="border-t border-white/10 bg-white/[0.02] p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#A855F7] via-[#EC4899] to-[#22D3EE] text-xs font-bold text-white shadow-md">
+              {(data.user.name || 'A').charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-white">{data.user.name}</p>
+              <p className="truncate text-[11px] font-medium text-[#22D3EE]">{data.user.role}</p>
+            </div>
+          </div>
         </div>
       </aside>
 
       {/* Mobile Sidebar Drawer */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/70" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative z-10 flex w-72 flex-col border-r border-white/10 bg-[#130926]">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <span className="font-display text-base font-bold text-white">Studio Admin</span>
-              <button type="button" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>
-                <X className="h-5 w-5 text-white" />
-              </button>
-            </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-              {allowedNav.map((item) => {
-                const Icon = item.icon;
-                const active = currentNav?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => selectSection(item.id)}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs font-medium ${
-                      active ? 'bg-[#A855F7] text-white' : 'text-[#BEB4D6]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+              onClick={() => setSidebarOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ duration: 0.25, ease: PREMIUM_EASE }}
+              className="relative z-10 flex w-72 flex-col border-r border-white/10 bg-[#0B081D]/95 backdrop-blur-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                <RsaBrandLogo
+                  logoText="RSA"
+                  subtitle="ADMIN STUDIO"
+                  customLogoUrl={data.settings.logoImageUrl}
+                />
+                <button
+                  type="button"
+                  aria-label="Close sidebar"
+                  onClick={() => setSidebarOpen(false)}
+                  className="rounded-lg border border-white/10 p-1.5 text-white hover:border-[#22D3EE]/50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                {allowedNav.map((item) => {
+                  const Icon = item.icon;
+                  const active = currentNav?.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectSection(item.id)}
+                      className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-all ${
+                        active
+                          ? 'rsa-cta-gradient text-white shadow-[0_8px_22px_-6px_rgba(168,85,247,0.55)]'
+                          : 'text-[#B8B2D1] hover:bg-white/[0.06] hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-white/10 bg-[#0E071B]/90 px-6 py-3.5 backdrop-blur-md">
-          <div className="flex items-center gap-3">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-white/10 bg-[#0B081D]/80 px-6 py-3.5 backdrop-blur-xl">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               aria-label="Open admin menu"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-white/10 p-2 text-white lg:hidden"
+              className="rounded-xl border border-white/15 bg-white/[0.04] p-2 text-white hover:border-[#22D3EE]/50 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div>
-              <p className="text-[11px] text-[#BEB4D6]">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium text-[#22D3EE]">
                 RSA Digital Studio / {currentNav?.label}
               </p>
-              <h1 className="font-display text-lg font-semibold text-white">
+              <h1 className="truncate font-display text-lg font-bold text-white">
                 {currentNav?.label}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
+          <div className="flex items-center gap-3 shrink-0">
+            <MagneticShimmerButton
               type="button"
               onClick={onViewPublicSite}
-              className="rounded-lg border border-white/15 px-3.5 py-2 text-xs font-medium text-white hover:border-[#A855F7] whitespace-nowrap shrink-0"
+              className="rsa-cta-gradient inline-flex items-center rounded-full px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_24px_-6px_rgba(168,85,247,0.5)] whitespace-nowrap shrink-0"
             >
-              View Public Site
-            </button>
+              <span>View Public Site</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </MagneticShimmerButton>
             <button
               type="button"
               onClick={onSignOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#190D30] px-3.5 py-2 text-xs font-medium text-[#BEB4D6] hover:text-white whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#CBD5E1] transition-all hover:border-red-400/50 hover:bg-red-500/10 hover:text-white whitespace-nowrap shrink-0"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sign Out</span>
@@ -345,168 +428,178 @@ export function AdminShell({
         </header>
 
         <main className="flex-1 p-6">
-          {currentNav?.id === 'overview' && (
-            <OverviewModule
-              user={data.user}
-              currency={currency}
-              orders={data.orders}
-              incomeTransactions={data.incomeTransactions}
-              expenses={data.expenses}
-              meetings={data.meetings}
-              inquiries={data.inquiries}
-              teamEarnings={data.teamEarnings}
-              financialSummary={data.financialSummary}
-              onNavigateSection={selectSection}
-            />
-          )}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentNav?.id || 'overview'}
+              initial={{ opacity: 0, y: 12, scale: 0.995 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.995 }}
+              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
+            >
+              {currentNav?.id === 'overview' && (
+                <OverviewModule
+                  user={data.user}
+                  currency={currency}
+                  orders={data.orders}
+                  incomeTransactions={data.incomeTransactions}
+                  expenses={data.expenses}
+                  meetings={data.meetings}
+                  inquiries={data.inquiries}
+                  teamEarnings={data.teamEarnings}
+                  financialSummary={data.financialSummary}
+                  onNavigateSection={selectSection}
+                />
+              )}
 
-          {currentNav?.id === 'orders' && (
-            <OrdersModule
-              user={data.user}
-              currency={currency}
-              orders={data.orders}
-              clients={data.clients}
-              teamMembers={data.teamMembers}
-              tasks={data.tasks}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'orders' && (
+                <OrdersModule
+                  user={data.user}
+                  currency={currency}
+                  orders={data.orders}
+                  clients={data.clients}
+                  teamMembers={data.teamMembers}
+                  tasks={data.tasks}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'clients' && (
-            <ClientsModule
-              currency={currency}
-              clients={data.clients}
-              orders={data.orders}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'clients' && (
+                <ClientsModule
+                  currency={currency}
+                  clients={data.clients}
+                  orders={data.orders}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'income' && (
-            <IncomeModule
-              currency={currency}
-              orders={data.orders}
-              incomeTransactions={data.incomeTransactions}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'income' && (
+                <IncomeModule
+                  currency={currency}
+                  orders={data.orders}
+                  incomeTransactions={data.incomeTransactions}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'expenses' && (
-            <ExpenseModule
-              currency={currency}
-              orders={data.orders}
-              expenses={data.expenses}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'expenses' && (
+                <ExpenseModule
+                  currency={currency}
+                  orders={data.orders}
+                  expenses={data.expenses}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'financial-overview' && (
-            <FinancialOverviewModule
-              currency={currency}
-              orders={data.orders}
-              incomeTransactions={data.incomeTransactions}
-              expenses={data.expenses}
-            />
-          )}
+              {currentNav?.id === 'financial-overview' && (
+                <FinancialOverviewModule
+                  currency={currency}
+                  orders={data.orders}
+                  incomeTransactions={data.incomeTransactions}
+                  expenses={data.expenses}
+                />
+              )}
 
-          {currentNav?.id === 'team' && (
-            <TeamManagementModule
-              user={data.user}
-              teamMembers={data.teamMembers}
-              tasks={data.tasks}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'team' && (
+                <TeamManagementModule
+                  user={data.user}
+                  teamMembers={data.teamMembers}
+                  tasks={data.tasks}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'revenue-distribution' && (
-            <RevenueDistributionModule
-              user={data.user}
-              currency={currency}
-              teamMembers={data.teamMembers}
-              orders={data.orders}
-              defaultDistribution={data.defaultDistribution}
-              projectDistributions={data.projectDistributions}
-              teamEarnings={data.teamEarnings}
-              teamPayouts={data.teamPayouts}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'revenue-distribution' && (
+                <RevenueDistributionModule
+                  user={data.user}
+                  currency={currency}
+                  teamMembers={data.teamMembers}
+                  orders={data.orders}
+                  defaultDistribution={data.defaultDistribution}
+                  projectDistributions={data.projectDistributions}
+                  teamEarnings={data.teamEarnings}
+                  teamPayouts={data.teamPayouts}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'bookings' && (
-            <BookingsModule
-              currency={currency}
-              inquiries={data.inquiries}
-              meetings={data.meetings}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'bookings' && (
+                <BookingsModule
+                  currency={currency}
+                  inquiries={data.inquiries}
+                  meetings={data.meetings}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'visitors' && (
-            <VisitorsTrackingModule
-              user={data.user}
-              teamMembers={data.teamMembers}
-              employeeVisitLogs={data.employeeVisitLogs || []}
-              visitorLogs={data.visitorLogs || []}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'visitors' && (
+                <VisitorsTrackingModule
+                  user={data.user}
+                  teamMembers={data.teamMembers}
+                  employeeVisitLogs={data.employeeVisitLogs || []}
+                  visitorLogs={data.visitorLogs || []}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'portfolio' && (
-            <PortfolioAdminModule
-              portfolio={data.portfolio}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'portfolio' && (
+                <PortfolioAdminModule
+                  portfolio={data.portfolio}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'cms' && (
-            <CmsModule
-              settings={data.settings}
-              services={data.services}
-              testimonials={data.testimonials}
-              mediaAssets={data.mediaAssets || []}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'cms' && (
+                <CmsModule
+                  settings={data.settings}
+                  services={data.services}
+                  testimonials={data.testimonials}
+                  mediaAssets={data.mediaAssets || []}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'reports' && (
-            <ReportsModule
-              currency={currency}
-              orders={data.orders}
-              clients={data.clients}
-              incomeTransactions={data.incomeTransactions}
-              expenses={data.expenses}
-              teamEarnings={data.teamEarnings}
-            />
-          )}
+              {currentNav?.id === 'reports' && (
+                <ReportsModule
+                  currency={currency}
+                  orders={data.orders}
+                  clients={data.clients}
+                  incomeTransactions={data.incomeTransactions}
+                  expenses={data.expenses}
+                  teamEarnings={data.teamEarnings}
+                />
+              )}
 
-          {currentNav?.id === 'users' && (
-            <UsersPermissionsModule
-              users={data.users}
-              teamMembers={data.teamMembers}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'users' && (
+                <UsersPermissionsModule
+                  users={data.users}
+                  teamMembers={data.teamMembers}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'settings' && (
-            <SettingsModule
-              settings={data.settings}
-              isSuperAdmin={data.user.role === 'Super Admin'}
-              apiFetch={apiFetch}
-              onReload={onReload}
-            />
-          )}
+              {currentNav?.id === 'settings' && (
+                <SettingsModule
+                  settings={data.settings}
+                  isSuperAdmin={data.user.role === 'Super Admin'}
+                  apiFetch={apiFetch}
+                  onReload={onReload}
+                />
+              )}
 
-          {currentNav?.id === 'logs' && <AuditLogsModule auditLogs={data.auditLogs} />}
+              {currentNav?.id === 'logs' && <AuditLogsModule auditLogs={data.auditLogs} />}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
     </div>

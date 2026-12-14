@@ -1,17 +1,20 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useScroll, useTransform } from 'motion/react';
 import {
   ArrowRight,
   ArrowUpRight,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Mail,
   Menu,
   MessageCircle,
   Play,
   Send,
-  Shield,
+  Sparkles,
   X,
+  Zap,
 } from 'lucide-react';
 import type {
   PortfolioProject,
@@ -29,11 +32,22 @@ import {
   TestimonialSubmissionModal,
 } from './PublicModals';
 import {
-  HeroCapabilityStage,
   InteractiveAboutShowcase,
   InteractiveProcessPipeline,
   ScrollProgressBar,
 } from './InteractiveStudioVisuals';
+import {
+  HeroGlassStageVisual,
+  LogoHoldAdminTrigger,
+  RsaBrandLogo,
+  SERVICE_3D_ARTWORKS,
+} from './RsaBrandMark';
+import {
+  Floating3DSphere,
+  MagneticShimmerButton,
+  PREMIUM_EASE,
+  Tilt3DCard,
+} from './Motion3DPrimitives';
 
 interface PublicSiteProps {
   settings: WebsiteSettings;
@@ -45,28 +59,94 @@ interface PublicSiteProps {
   onRefreshPublic: () => void;
 }
 
-const PORTFOLIO_CATEGORIES = [
-  { value: 'All Projects', label: 'সব প্রজেক্ট' },
-  { value: 'Digital Marketing', label: 'ডিজিটাল মার্কেটিং' },
-  { value: 'Graphics Design', label: 'গ্রাফিক্স ডিজাইন' },
-  { value: 'Video Editing', label: 'ভিডিও এডিটিং' },
-  { value: 'Motion Graphics', label: 'মোশন গ্রাফিক্স' },
-  { value: 'Web Development', label: 'ওয়েব ডেভেলপমেন্ট' },
-  { value: 'Branding', label: 'ব্র্যান্ডিং' },
-] as const;
+interface ShowcaseServiceCard {
+  key: 'marketing' | 'graphics' | 'video' | 'fullstack';
+  title: string;
+  description: string;
+  artwork: string;
+  arrowBg: string;
+  arrowText: string;
+  matchTokens: string[];
+  fallbackFeatures: string[];
+  fallbackTagline: string;
+}
 
-const CATEGORY_LABEL_MAP: Record<string, string> = Object.fromEntries(
-  PORTFOLIO_CATEGORIES.map((c) => [c.value, c.label])
-);
-
-const MARQUEE_ITEMS = [
-  'ব্র্যান্ড আইডেন্টিটি সিস্টেম',
-  'ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ারিং',
-  'মোশন গ্রাফিক্স ও ২ডি অ্যানিমেশন',
-  'পারফরম্যান্স ডিজিটাল মার্কেটিং',
-  'কাস্টম অ্যাডমিন ড্যাশবোর্ড',
-  'হাই-রিটেনশন কমার্শিয়াল রিলস',
+const SHOWCASE_SERVICES: ShowcaseServiceCard[] = [
+  {
+    key: 'marketing',
+    title: 'Digital Marketing',
+    description: 'Grow your online presence with data-driven strategies.',
+    artwork: SERVICE_3D_ARTWORKS.marketing,
+    arrowBg: 'bg-[#F3E8FF] group-hover:bg-[#7C3AED]',
+    arrowText: 'text-[#7C3AED] group-hover:text-white',
+    matchTokens: ['marketing', 'মার্কেটিং'],
+    fallbackTagline: 'Performance Campaigns & Conversion Funnels',
+    fallbackFeatures: [
+      'Meta & Google Ads Management',
+      'Audience & Funnel Architecture',
+      'Social Content Calendar',
+      'Monthly ROI & Growth Reporting',
+    ],
+  },
+  {
+    key: 'graphics',
+    title: 'Graphics Design',
+    description: 'Create stunning visuals that leave a lasting impression.',
+    artwork: SERVICE_3D_ARTWORKS.graphics,
+    arrowBg: 'bg-[#FCE7F3] group-hover:bg-[#DB2777]',
+    arrowText: 'text-[#DB2777] group-hover:text-white',
+    matchTokens: ['graphics', 'graphic', 'design', 'গ্রাফিক্স'],
+    fallbackTagline: 'Brand Identity, UI Visuals & Print Craft',
+    fallbackFeatures: [
+      'Logo & Complete Brand Guidelines',
+      'Social Media & Ad Creatives',
+      'Packaging & Print Layouts',
+      'Production Vector Source Files',
+    ],
+  },
+  {
+    key: 'video',
+    title: 'Video Editing',
+    description: 'Turn ideas into engaging visual stories.',
+    artwork: SERVICE_3D_ARTWORKS.video,
+    arrowBg: 'bg-[#E0F2FE] group-hover:bg-[#0284C7]',
+    arrowText: 'text-[#0284C7] group-hover:text-white',
+    matchTokens: ['video', 'motion', 'ভিডিও', 'মোশন'],
+    fallbackTagline: 'Commercial Reels, Motion Graphics & Sound',
+    fallbackFeatures: [
+      'High-Retention Reels & Shorts',
+      '2D Motion Graphics & Logo Reveals',
+      'Color Grading & Sound Design',
+      'Multi-Platform Master Exports',
+    ],
+  },
+  {
+    key: 'fullstack',
+    title: 'Full Stack Development',
+    description: 'Build powerful, scalable and modern web solutions.',
+    artwork: SERVICE_3D_ARTWORKS.fullstack,
+    arrowBg: 'bg-[#ECFCCB] group-hover:bg-[#65A30D]',
+    arrowText: 'text-[#65A30D] group-hover:text-white',
+    matchTokens: ['web', 'full stack', 'fullstack', 'development', 'ওয়েব'],
+    fallbackTagline: 'React, Node.js, APIs & Custom Admin Portals',
+    fallbackFeatures: [
+      'Custom Web Apps & Landing Pages',
+      'Admin Dashboards & Database Sync',
+      'Secure Authentication & REST APIs',
+      'Speed, SEO & Cloud Deployment',
+    ],
+  },
 ];
+
+const PORTFOLIO_CATEGORIES = [
+  { value: 'All Projects', label: 'All Projects' },
+  { value: 'Digital Marketing', label: 'Digital Marketing' },
+  { value: 'Graphics Design', label: 'Graphics Design' },
+  { value: 'Video Editing', label: 'Video Editing' },
+  { value: 'Motion Graphics', label: 'Motion Graphics' },
+  { value: 'Web Development', label: 'Web Development' },
+  { value: 'Branding', label: 'Branding' },
+] as const;
 
 export function PublicSite({
   settings,
@@ -78,6 +158,8 @@ export function PublicSite({
   onRefreshPublic,
 }: PublicSiteProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [servicesDropdownOpen, setServicesDropdownOpen] = React.useState(false);
+  const [activeNav, setActiveNav] = React.useState<'home' | 'about' | 'services' | 'projects' | 'contact'>('home');
   const [activeCategory, setActiveCategory] = React.useState<string>('All Projects');
   const [selectedService, setSelectedService] = React.useState<ServiceItem | null>(null);
   const [selectedProject, setSelectedProject] = React.useState<PortfolioProject | null>(null);
@@ -90,7 +172,7 @@ export function PublicSite({
   const [whatsapp, setWhatsapp] = React.useState('');
   const [companyName, setCompanyName] = React.useState('');
   const [requiredService, setRequiredService] = React.useState(
-    services[0]?.title || 'ফুল-স্ট্যাক ওয়েব ডেভেলপমেন্ট'
+    services[0]?.title || 'Full Stack Development'
   );
   const [projectDescription, setProjectDescription] = React.useState('');
   const [preferredDate, setPreferredDate] = React.useState('');
@@ -126,6 +208,35 @@ export function PublicSite({
     return portfolio.filter((p) => p.category === activeCategory);
   }, [portfolio, activeCategory]);
 
+  function resolveServiceItem(card: ShowcaseServiceCard, idx: number): ServiceItem {
+    const matched = services.find((s) => {
+      const hay = `${s.title} ${s.slug} ${s.tagline}`.toLowerCase();
+      return card.matchTokens.some((token) => hay.includes(token.toLowerCase()));
+    });
+    if (matched) {
+      return matched;
+    }
+    return {
+      id: 900 + idx,
+      slug: card.key,
+      title: card.title,
+      tagline: card.fallbackTagline,
+      description: card.description,
+      features: card.fallbackFeatures,
+      accentColor: '#A855F7',
+      imageUrl: card.artwork,
+      displayOrder: idx + 1,
+    };
+  }
+
+  function scrollToSection(id: string, navKey?: 'home' | 'about' | 'services' | 'projects' | 'contact') {
+    if (navKey) setActiveNav(navKey);
+    setMobileMenuOpen(false);
+    setServicesDropdownOpen(false);
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth' });
+  }
+
   function scrollToContactWithService(serviceName: string) {
     const matched = services.find(
       (s) =>
@@ -138,6 +249,7 @@ export function PublicSite({
     } else if (serviceName) {
       setRequiredService(serviceName);
     }
+    setActiveNav('contact');
     const el = document.getElementById('contact');
     el?.scrollIntoView({ behavior: 'smooth' });
   }
@@ -148,27 +260,27 @@ export function PublicSite({
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
     const trimmedWhatsapp = whatsapp.trim();
-    const trimmedService = (requiredService || services[0]?.title || '').trim();
+    const trimmedService = (requiredService || services[0]?.title || 'Full Stack Development').trim();
     const trimmedDescription = projectDescription.trim();
 
     if (trimmedName.length < 2) {
-      setInquiryError('অনুগ্রহ করে কমপক্ষে ২ অক্ষরের পূর্ণ নাম লিখুন।');
+      setInquiryError('Please enter your full name (at least 2 characters).');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setInquiryError('অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা দিন।');
+      setInquiryError('Please provide a valid email address.');
       return;
     }
     if (trimmedWhatsapp.length < 5) {
-      setInquiryError('অনুগ্রহ করে সঠিক WhatsApp নম্বর দিন (কমপক্ষে ৫ অক্ষর)।');
+      setInquiryError('Please enter a valid WhatsApp or phone number.');
       return;
     }
     if (trimmedService.length < 2) {
-      setInquiryError('অনুগ্রহ করে একটি সার্ভিস নির্বাচন করুন।');
+      setInquiryError('Please select a service.');
       return;
     }
     if (trimmedDescription.length < 3) {
-      setInquiryError('অনুগ্রহ করে আপনার প্রজেক্টের সংক্ষিপ্ত বিবরণ লিখুন।');
+      setInquiryError('Please add a brief description of your project.');
       return;
     }
 
@@ -192,7 +304,7 @@ export function PublicSite({
       });
       const data = await res.json();
       if (!res.ok) {
-        setInquiryError(data.error || 'অনুগ্রহ করে প্রয়োজনীয় তথ্য সঠিকভাবে পূরণ করুন।');
+        setInquiryError(data.error || 'Could not submit inquiry. Please verify your fields.');
       } else {
         setInquiryResult({
           inquiryCode: data.inquiryCode,
@@ -208,7 +320,7 @@ export function PublicSite({
         setAdditionalNotes('');
       }
     } catch {
-      setInquiryError('অনুরোধ পাঠানোর সময় নেটওয়ার্ক সমস্যা হয়েছে।');
+      setInquiryError('Network error while submitting your request.');
     } finally {
       setSubmittingInquiry(false);
     }
@@ -219,11 +331,11 @@ export function PublicSite({
     setCbError('');
     setCbSuccess('');
     if (cbName.trim().length < 2) {
-      setCbError('আপনার পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।');
+      setCbError('Please enter your name (at least 2 characters).');
       return;
     }
     if (cbPhone.trim().length < 5) {
-      setCbError('সঠিক ফোন বা WhatsApp নম্বর দিন।');
+      setCbError('Please enter a valid phone or WhatsApp number.');
       return;
     }
     setCbSending(true);
@@ -248,257 +360,507 @@ export function PublicSite({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setCbError(data.error || 'তথ্য পাঠানো সম্ভব হয়নি।');
+        setCbError(data.error || 'Failed to save your contact details.');
       } else {
-        setCbSuccess(data.message || 'আপনার নাম্বার ও জিমেইল সফলভাবে সংরক্ষিত হয়েছে।');
+        setCbSuccess(data.message || 'Your contact details have been saved. We will reach out shortly.');
         setCbName('');
         setCbEmail('');
         setCbPhone('');
         setCbNotes('');
       }
     } catch {
-      setCbError('নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      setCbError('Network error. Please try again.');
     } finally {
       setCbSending(false);
     }
   }
 
-  const whatsappDigits = (settings.whatsappNumber || '').replace(/[^0-9]/g, '');
+  const rawDigits = (settings.whatsappNumber || '01608474429').replace(/[^0-9]/g, '');
+  const whatsappDigits =
+    rawDigits.length === 11 && rawDigits.startsWith('01')
+      ? `88${rawDigits}`
+      : rawDigits || '8801608474429';
+  const displayWhatsapp = settings.whatsappNumber || '01608474429';
+  const displayEmail = settings.contactEmail || 'rsa.digitalstudio@gmail.com';
+  const facebookUrl =
+    settings.socialLinks?.facebook ||
+    settings.messengerUrl ||
+    'https://www.facebook.com/share/1KzJom6dDr/?mibextid=wwXIfr';
+
+  const heroSectionRef = React.useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroSectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const orbSlowY = useTransform(heroScrollProgress, [0, 1], [0, 75]);
+  const orbFastY = useTransform(heroScrollProgress, [0, 1], [0, -60]);
 
   return (
-    <div className="min-h-screen bg-[#0E071B] text-white">
+    <div className="min-h-screen bg-[#0A071A] text-white">
       <ScrollProgressBar />
-      {/* Sticky 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0E071B]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-8 px-6 py-4">
-          <a
-            href="#home"
-            className="shrink-0 whitespace-nowrap font-display text-lg font-bold tracking-tight text-white"
-          >
-            {settings.logoText || settings.brandName}
-          </a>
 
-          <nav
-            aria-label="প্রধান নেভিগেশন"
-            className="hidden items-center gap-7 text-sm font-medium text-[#BEB4D6] lg:flex"
-          >
-            <a
+      {/* Top Cosmic Hero Wrapper (Navbar + Hero Canvas) */}
+      <div
+        ref={heroSectionRef}
+        className="relative overflow-hidden bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C]"
+      >
+        {/* Scroll-linked parallax ambient cosmic 3D spheres & glow orbs */}
+        <motion.div
+          aria-hidden="true"
+          style={{ y: orbSlowY }}
+          className="pointer-events-none absolute -left-28 top-12 h-80 w-80 rounded-full bg-[#6D28D9]/25 blur-[110px]"
+        />
+        <motion.div
+          aria-hidden="true"
+          style={{ y: orbFastY }}
+          className="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-[#06B6D4]/20 blur-[120px]"
+        />
+        <motion.div style={{ y: orbSlowY }} className="pointer-events-none">
+          <Floating3DSphere
+            className="absolute -bottom-12 -left-12 h-36 w-36 opacity-80"
+            gradient="from-[#C084FC] via-[#8B5CF6] to-[#4C1D95]"
+            duration={8}
+            amplitude={10}
+          />
+        </motion.div>
+
+        {/* Sticky 3-Zone Top Navigation Bar */}
+        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#0B081D]/80 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-8 px-6 py-3.5">
+            {/* Left Zone: RSA DIGITAL STUDIO Brand Logo (5s press-and-hold opens Admin Portal) */}
+            <LogoHoldAdminTrigger
               href="#home"
-              className="shrink-0 whitespace-nowrap transition-colors hover:text-white"
+              holdDurationMs={5000}
+              onUnlockAdmin={onNavigateAdmin}
+              onNormalClick={() => scrollToSection('home', 'home')}
+              className="shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
             >
-              হোম
-            </a>
-            <a
-              href="#about"
-              className="shrink-0 whitespace-nowrap transition-colors hover:text-white"
-            >
-              আমাদের সম্পর্কে
-            </a>
-            <a
-              href="#services"
-              className="shrink-0 whitespace-nowrap transition-colors hover:text-white"
-            >
-              সার্ভিস
-            </a>
-            <a
-              href="#portfolio"
-              className="shrink-0 whitespace-nowrap transition-colors hover:text-white"
-            >
-              পোর্টফোলিও
-            </a>
-            <a
-              href="#team"
-              className="shrink-0 whitespace-nowrap transition-colors hover:text-white"
-            >
-              আমাদের টিম
-            </a>
-            <a
-              href="#contact"
-              className="shrink-0 whitespace-nowrap transition-colors hover:text-white"
-            >
-              যোগাযোগ
-            </a>
-          </nav>
+              <RsaBrandLogo
+                logoText="RSA"
+                subtitle="DIGITAL STUDIO"
+                customLogoUrl={settings.logoImageUrl}
+              />
+            </LogoHoldAdminTrigger>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <a
-              href="#contact"
-              className="hidden shrink-0 whitespace-nowrap rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9333EA] sm:inline-flex"
+            {/* Center Zone: Spring-gliding navigation pills */}
+            <nav
+              aria-label="Primary Navigation"
+              className="hidden items-center gap-1.5 text-sm font-medium lg:flex"
             >
-              একসাথে কাজ করি
-            </a>
-            <button
-              type="button"
-              aria-label={mobileMenuOpen ? 'নেভিগেশন মেনু বন্ধ করুন' : 'নেভিগেশন মেনু খুলুন'}
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 text-white lg:hidden"
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.nav
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.18 }}
-              aria-label="মোবাইল নেভিগেশন"
-              className="border-t border-white/10 bg-[#190D30] px-6 py-4 lg:hidden"
-            >
-              <div className="flex flex-col gap-2">
-                {[
-                  ['হোম', '#home'],
-                  ['আমাদের সম্পর্কে', '#about'],
-                  ['সার্ভিস', '#services'],
-                  ['পোর্টফোলিও', '#portfolio'],
-                  ['আমাদের টিম', '#team'],
-                  ['যোগাযোগ', '#contact'],
-                ].map(([label, href]) => (
+              {(
+                [
+                  { label: 'Home', id: 'home', key: 'home' },
+                  { label: 'About', id: 'about', key: 'about' },
+                ] as const
+              ).map((item) => {
+                const isActive = activeNav === item.key;
+                return (
                   <a
-                    key={href}
-                    href={href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#BEB4D6] hover:bg-white/5 hover:text-white"
+                    key={item.key}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection(item.id, item.key);
+                    }}
+                    className={`relative shrink-0 whitespace-nowrap rounded-full px-5 py-2 transition-colors ${
+                      isActive ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
+                    }`}
                   >
-                    {label}
+                    {isActive && (
+                      <motion.span
+                        layoutId="navActivePill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
                   </a>
-                ))}
-                <a
-                  href="#contact"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="mt-2 inline-flex items-center justify-center rounded-lg bg-[#A855F7] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#9333EA]"
-                >
-                  একসাথে কাজ করি
-                </a>
-              </div>
-            </motion.nav>
-          )}
-        </AnimatePresence>
-      </header>
+                );
+              })}
 
-      <main>
-        {/* 2. Hero Section */}
-        <section id="home" className="border-b border-white/10">
-          <div className="mx-auto max-w-[1280px] px-6 py-16 lg:py-24">
-            <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-12">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className="flex flex-col justify-center lg:col-span-6"
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setServicesDropdownOpen((prev) => !prev)}
+                  onBlur={() => window.setTimeout(() => setServicesDropdownOpen(false), 180)}
+                  aria-expanded={servicesDropdownOpen}
+                  className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 transition-colors ${
+                    activeNav === 'services' ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
+                  }`}
+                >
+                  {activeNav === 'services' && (
+                    <motion.span
+                      layoutId="navActivePill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    />
+                  )}
+                  <span className="relative z-10">Services</span>
+                  <ChevronDown
+                    className={`relative z-10 h-3.5 w-3.5 opacity-75 transition-transform duration-200 ${
+                      servicesDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                <AnimatePresence>
+                  {servicesDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                      transition={{ duration: 0.18, ease: PREMIUM_EASE }}
+                      className="absolute left-0 top-full mt-2 w-60 rounded-2xl border border-white/15 bg-[#130D31]/95 p-2 shadow-2xl backdrop-blur-xl"
+                    >
+                      {SHOWCASE_SERVICES.map((svc, idx) => (
+                        <button
+                          key={svc.key}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setServicesDropdownOpen(false);
+                            scrollToSection('services', 'services');
+                            setSelectedService(resolveServiceItem(svc, idx));
+                          }}
+                          className="group/item flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <span>{svc.title}</span>
+                          <ArrowRight className="h-3.5 w-3.5 text-[#22D3EE] transition-transform group-hover/item:translate-x-0.5" />
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {(
+                [
+                  { label: 'Projects', id: 'portfolio', key: 'projects' },
+                  { label: 'Contact', id: 'contact', key: 'contact' },
+                ] as const
+              ).map((item) => {
+                const isActive = activeNav === item.key;
+                return (
+                  <a
+                    key={item.key}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection(item.id, item.key);
+                    }}
+                    className={`relative shrink-0 whitespace-nowrap rounded-full px-4 py-2 transition-colors ${
+                      isActive ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="navActivePill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
+                  </a>
+                );
+              })}
+            </nav>
+
+            {/* Right Zone: Magnetic Shimmer Book a Meeting CTA */}
+            <div className="flex shrink-0 items-center gap-3">
+              <MagneticShimmerButton
+                onClick={() => scrollToSection('contact', 'contact')}
+                className="rsa-cta-gradient hidden shrink-0 items-center whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_26px_rgba(168,85,247,0.45)] hover:shadow-[0_0_36px_rgba(34,211,238,0.55)] sm:inline-flex"
               >
-                <p className="text-sm font-medium text-[#C084FC]">{settings.tagline}</p>
-                <h1
-                  className="mt-4 max-w-2xl font-display font-semibold tracking-tight text-white"
+                <Calendar className="h-4 w-4" />
+                <span>Book a Meeting</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </MagneticShimmerButton>
+              <button
+                type="button"
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-white lg:hidden"
+              >
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
+
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.nav
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18 }}
+                aria-label="Mobile Navigation"
+                className="border-t border-white/10 bg-[#120B2B]/95 px-6 py-4 backdrop-blur-xl lg:hidden"
+              >
+                <div className="flex flex-col gap-1.5">
+                  {[
+                    { label: 'Home', id: 'home', key: 'home' as const },
+                    { label: 'About', id: 'about', key: 'about' as const },
+                    { label: 'Services', id: 'services', key: 'services' as const },
+                    { label: 'Projects', id: 'portfolio', key: 'projects' as const },
+                    { label: 'Contact', id: 'contact', key: 'contact' as const },
+                  ].map((item) => (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        scrollToSection(item.id, item.key);
+                      }}
+                      className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#CBD5E1] hover:bg-white/10 hover:text-white"
+                    >
+                      {item.label}
+                    </a>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('contact', 'contact')}
+                    className="rsa-cta-gradient mt-2 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <Calendar className="h-4 w-4" />
+                    <span>Book a Meeting</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
+        </header>
+
+        {/* Hero Section */}
+        <section id="home" className="relative">
+          <div className="mx-auto max-w-[1280px] px-6 pb-16 pt-12 lg:pb-20 lg:pt-16">
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
+              {/* Left Copy & Staggered Animated CTAs */}
+              <div className="flex flex-col items-start lg:col-span-6">
+                <motion.span
+                  initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.45, ease: PREMIUM_EASE }}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/35 bg-white/[0.05] px-4 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#E2E8F0] shadow-[0_0_20px_rgba(34,211,238,0.16)] backdrop-blur-sm"
+                >
+                  <motion.span
+                    animate={{ rotate: [0, 15, -10, 0], scale: [1, 1.15, 1] }}
+                    transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
+                  </motion.span>
+                  <span>CREATIVE DIGITAL AGENCY</span>
+                </motion.span>
+
+                <motion.h1
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, delay: 0.08, ease: PREMIUM_EASE }}
+                  className="mt-6 font-display font-bold tracking-tight text-white"
                   style={{
-                    fontSize: 'clamp(2.25rem, 4vw, 3.6rem)',
-                    lineHeight: 1.15,
+                    fontSize: 'clamp(2.85rem, 5.2vw, 4.6rem)',
+                    lineHeight: 1.05,
                     textWrap: 'balance',
                   }}
                 >
-                  {settings.heroHeadline}
-                </h1>
-                <p className="mt-6 max-w-xl text-base leading-relaxed text-[#BEB4D6]">
-                  {settings.heroDescription}
-                </p>
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <a
-                    href="#contact"
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#A855F7] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#9333EA]"
-                  >
-                    <span>প্রজেক্ট শুরু করুন</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </a>
-                  <a
-                    href="#portfolio"
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#190D30]/80 px-6 py-3 text-sm font-medium text-white transition-colors hover:border-[#A855F7]/60 hover:bg-[#190D30]"
-                  >
-                    <span>আমাদের কাজ দেখুন</span>
-                  </a>
-                </div>
-              </motion.div>
+                  <span className="block">Ideas into</span>
+                  <span className="rsa-gradient-text block pb-1 drop-shadow-[0_12px_36px_rgba(236,72,153,0.34)]">
+                    Impact.
+                  </span>
+                </motion.h1>
 
-              <motion.div
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-6"
-              >
-                <motion.div
-                  whileHover={{ scale: 1.012 }}
-                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative h-full min-h-[300px] overflow-hidden rounded-2xl border border-[#A855F7]/25 bg-[#190D30]"
+                <motion.p
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.16, ease: PREMIUM_EASE }}
+                  className="mt-5 max-w-[500px] text-base leading-relaxed text-[#CBD5E1] sm:text-[17px]"
                 >
-                  <SafeMediaImage
-                    src={settings.heroImageUrl}
-                    alt="RSA Digital Studio ক্রিয়েটিভ ও প্রযুক্তিগত শোকেস"
-                    fallbackTitle="RSA Digital Studio"
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0E071B]/60 via-transparent to-[#A855F7]/15" />
+                  We build brands, create experiences, and grow businesses through creative digital
+                  solutions.
+                </motion.p>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.24, ease: PREMIUM_EASE }}
+                  className="mt-8 flex flex-wrap items-center gap-4"
+                >
+                  <MagneticShimmerButton
+                    onClick={() => scrollToSection('services', 'services')}
+                    className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-gradient-to-r from-[#FB7185] via-[#A855F7] to-[#22D3EE] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_12px_34px_-6px_rgba(236,72,153,0.6)] hover:shadow-[0_18px_42px_-6px_rgba(34,211,238,0.65)]"
+                  >
+                    <span>Explore Our Services</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </MagneticShimmerButton>
+
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03, y: -2 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => scrollToSection('contact', 'contact')}
+                    className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/25 bg-[#120D2C]/80 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:border-[#22D3EE]/60 hover:bg-white/[0.1]"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-white text-white" />
+                    <span>Let&apos;s Talk</span>
+                  </motion.button>
                 </motion.div>
-              </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.6, delay: 0.34 }}
+                  className="mt-8 flex items-center gap-2.5 text-sm font-medium text-[#B8B2D1]"
+                >
+                  <Zap className="h-4 w-4 fill-[#A855F7] text-[#A855F7]" />
+                  <span>Design</span>
+                  <span aria-hidden="true" className="text-white/40">
+                    •
+                  </span>
+                  <span>Strategy</span>
+                  <span aria-hidden="true" className="text-white/40">
+                    •
+                  </span>
+                  <span>Technology</span>
+                </motion.div>
+              </div>
+
+              {/* Right 3D Glassmorphic Showcase */}
+              <div className="lg:col-span-6">
+                <HeroGlassStageVisual customHeroUrl={settings.heroImageUrl} />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <main>
+        {/* Lower Section: OUR SERVICES / What We Do (Soft Off-White / Lavender Background) */}
+        <section
+          id="services"
+          className="relative bg-gradient-to-b from-[#F4F5FB] via-[#F7F6FC] to-[#FFFFFF] py-16 text-[#0F0C29] lg:py-20"
+        >
+          <div className="mx-auto max-w-[1280px] px-6">
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="inline-flex items-center rounded-full bg-[#EDE9FE] px-4 py-1.5 text-[11px] font-bold tracking-[0.16em] text-[#6D28D9]">
+                OUR SERVICES
+              </span>
+              <h2
+                className="mt-4 font-display font-bold tracking-tight text-[#0F0C29]"
+                style={{ fontSize: 'clamp(2rem, 3.6vw, 3rem)', lineHeight: 1.12 }}
+              >
+                What We <span className="rsa-gradient-text">Do</span>
+              </h2>
+              <p className="mt-3 text-base text-[#52506B]">
+                Comprehensive digital solutions to grow your brand in the digital world.
+              </p>
             </div>
 
-            {/* Interactive Informative 4-Department Studio Capability Stage */}
-            <HeroCapabilityStage
-              services={services}
-              onSelectServiceInquiry={scrollToContactWithService}
-            />
-          </div>
+            {/* 4 Minimalist White 3D Tilt Service Cards */}
+            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {SHOWCASE_SERVICES.map((card, idx) => {
+                const resolvedService = resolveServiceItem(card, idx);
+                const glareColors: Record<ShowcaseServiceCard['key'], string> = {
+                  marketing: 'rgba(139, 92, 246, 0.16)',
+                  graphics: 'rgba(236, 72, 153, 0.16)',
+                  video: 'rgba(6, 182, 212, 0.16)',
+                  fullstack: 'rgba(132, 204, 22, 0.18)',
+                };
+                return (
+                  <Tilt3DCard
+                    key={card.key}
+                    delay={idx * 0.08}
+                    maxTilt={11}
+                    glareColor={glareColors[card.key]}
+                    onClick={() => setSelectedService(resolvedService)}
+                    className="group flex cursor-pointer flex-col justify-between rounded-[26px] border border-[#E9E7F4] bg-white p-6 shadow-[0_18px_42px_-16px_rgba(24,20,66,0.12)] transition-shadow hover:border-[#C4B5FD] hover:shadow-[0_28px_56px_-14px_rgba(124,58,237,0.22)]"
+                  >
+                    <div>
+                      <motion.div
+                        style={{ transform: 'translateZ(36px)' }}
+                        animate={{ y: [-3, 3, -3] }}
+                        transition={{
+                          duration: 4.5 + idx * 0.4,
+                          delay: idx * 0.25,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                        className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-white"
+                      >
+                        <img
+                          src={card.artwork}
+                          alt={card.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </motion.div>
 
-          {/* Studio Capability Marquee Strip */}
-          <div className="overflow-hidden border-t border-white/10 bg-[#130926] py-3.5">
-            <div className="animate-studio-marquee flex w-max items-center gap-8 whitespace-nowrap text-xs font-medium tracking-wide text-[#C4B5FD]">
-              {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
-                <React.Fragment key={`${item}-${idx}`}>
-                  <span>{item}</span>
-                  <span aria-hidden="true" className="text-[#A855F7]">
-                    ·
-                  </span>
-                </React.Fragment>
-              ))}
+                      <h3
+                        style={{ transform: 'translateZ(20px)' }}
+                        className="mt-4 font-display text-lg font-bold tracking-tight text-[#0F0C29]"
+                      >
+                        {card.title}
+                      </h3>
+                      <p
+                        style={{ transform: 'translateZ(12px)' }}
+                        className="mt-1.5 text-sm leading-relaxed text-[#52506B]"
+                      >
+                        {card.description}
+                      </p>
+                    </div>
+
+                    <div style={{ transform: 'translateZ(24px)' }} className="mt-5 flex justify-end">
+                      <button
+                        type="button"
+                        aria-label={`Explore ${card.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedService(resolvedService);
+                        }}
+                        className={`flex h-9 w-9 items-center justify-center rounded-full transition-all group-hover:scale-110 ${card.arrowBg} ${card.arrowText}`}
+                      >
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    </div>
+                  </Tilt3DCard>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* 3. About Us */}
-        <section id="about" className="border-b border-white/10 bg-[#130926]">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
+        {/* About & Interactive Studio Pillars (Crisp Light Canvas) */}
+        <section id="about" className="border-t border-[#ECEAF6] bg-white py-20 text-[#0F0C29]">
+          <div className="mx-auto max-w-[1280px] px-6">
             <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-12">
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-5"
-              >
-                <div className="h-full min-h-[280px] overflow-hidden rounded-2xl border border-[#A855F7]/20 bg-[#190D30]">
+              <div className="lg:col-span-5">
+                <Tilt3DCard
+                  maxTilt={7}
+                  glareColor="rgba(34, 211, 238, 0.16)"
+                  className="group relative h-full min-h-[300px] overflow-hidden rounded-[26px] border border-[#E7E5F4] bg-[#120B2A] shadow-[0_24px_54px_-16px_rgba(17,14,46,0.22)]"
+                >
                   <SafeMediaImage
                     src={settings.aboutImageUrl}
-                    alt="RSA Digital Studio কর্মপরিবেশ"
+                    alt="RSA Digital Studio creative workspace"
                     fallbackTitle="RSA Digital Studio"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                </div>
-              </motion.div>
+                </Tilt3DCard>
+              </div>
 
               <motion.div
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 0.45, delay: 0.08, ease: PREMIUM_EASE }}
                 className="flex flex-col justify-center lg:col-span-7"
               >
-                <p className="text-sm font-medium text-[#C084FC]">RSA Digital Studio পরিচিতি</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                  নিখুঁত মান ও টেকসই ডিজিটাল প্রবৃদ্ধির বিশ্বস্ত অংশীদার
+                <span className="w-fit rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#6D28D9]">
+                  ABOUT RSA STUDIO
+                </span>
+                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                  Your trusted partner for creative craft &amp; sustainable digital growth
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#BEB4D6]">
+                <p className="mt-4 text-base leading-relaxed text-[#52506B]">
                   {settings.aboutIntro}
                 </p>
 
@@ -508,102 +870,42 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* 4. Services (Never display service prices) */}
-        <section id="services" className="border-b border-white/10">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
-            <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-8 md:flex-row md:items-end">
-              <div>
-                <p className="text-sm font-medium text-[#C084FC]">আমাদের বিশেষায়িত সেবাসমূহ</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                  চারটি সমন্বিত ডিজিটাল সমাধান বিভাগ
-                </h2>
-              </div>
-              <p className="text-sm font-medium text-white/95">
-                কাস্টম সলিউশন – আসুন আপনার প্রজেক্ট নিয়ে আলোচনা করি।
-              </p>
+        {/* Interactive 4-Step Workflow Pipeline (Cosmic Dark Section) */}
+        <section
+          id="process"
+          className="relative overflow-hidden bg-gradient-to-b from-[#0C0820] to-[#110A2B] py-20 text-white"
+        >
+          <div className="mx-auto max-w-[1280px] px-6">
+            <div className="max-w-2xl">
+              <span className="inline-flex rounded-full border border-[#22D3EE]/30 bg-white/[0.04] px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#22D3EE]">
+                OUR WORKFLOW
+              </span>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
+                Four steps from first idea to live impact
+              </h2>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {services.map((service, index) => (
-                <motion.article
-                  key={service.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{
-                    duration: 0.4,
-                    delay: index * 0.08,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  whileHover={{ y: -4 }}
-                  className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#190D30]/80 p-7 transition-colors hover:border-[#A855F7]/60"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="font-mono text-sm font-medium text-[#C084FC] tabular-nums">
-                        {String(index + 1).padStart(2, '0')}.
-                      </span>
-                      <span className="text-xs text-[#BEB4D6]">{service.tagline}</span>
-                    </div>
-
-                    <h3 className="mt-3 font-display text-2xl font-semibold text-white">
-                      {service.title}
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#BEB4D6]">
-                      {service.description}
-                    </p>
-
-                    <div className="mt-6 grid grid-cols-1 gap-2 border-t border-white/10 pt-5 sm:grid-cols-2">
-                      {service.features.map((feature) => (
-                        <div
-                          key={feature}
-                          className="flex items-center gap-2 text-sm text-white/90"
-                        >
-                          <span className="h-1 w-1 shrink-0 rounded-full bg-[#A855F7]" />
-                          <span>{feature}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedService(service)}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-white transition-colors hover:text-[#C084FC]"
-                    >
-                      <span>বিস্তারিত দেখুন</span>
-                      <ArrowUpRight className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => scrollToContactWithService(service.title)}
-                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9333EA]"
-                    >
-                      <span>প্রজেক্ট ইনকোয়ারি</span>
-                    </button>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
+            <InteractiveProcessPipeline />
           </div>
         </section>
 
-        {/* 5. Portfolio */}
-        <section id="portfolio" className="border-b border-white/10 bg-[#130926]">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
+        {/* Projects / Portfolio Showcase (Soft Lavender Light Canvas) */}
+        <section id="portfolio" className="bg-[#F6F7FC] py-20 text-[#0F0C29]">
+          <div className="mx-auto max-w-[1280px] px-6">
             <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
               <div>
-                <p className="text-sm font-medium text-[#C084FC]">নির্বাচিত কাজসমূহ</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                  পোর্টফোলিও ও কেস স্টাডি
+                <span className="inline-flex rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#6D28D9]">
+                  SELECTED WORK
+                </span>
+                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                  Projects &amp; Case Studies
                 </h2>
               </div>
 
               <div
                 role="tablist"
-                aria-label="ক্যাটাগরি অনুযায়ী পোর্টফোলিও ফিল্টার"
-                className="flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-[#190D30] p-1.5"
+                aria-label="Filter projects by category"
+                className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E5E3F1] bg-white p-1.5 shadow-sm"
               >
                 {PORTFOLIO_CATEGORIES.map((category) => {
                   const active = activeCategory === category.value;
@@ -614,15 +916,15 @@ export function PublicSite({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setActiveCategory(category.value)}
-                      className={`relative shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                        active ? 'text-white' : 'text-[#BEB4D6] hover:bg-white/5 hover:text-white'
+                      className={`relative shrink-0 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        active ? 'text-white' : 'text-[#52506B] hover:text-[#0F0C29]'
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="portfolioFilterHighlight"
                           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-[#A855F7]"
+                          className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1]"
                         />
                       )}
                       <span className="relative z-10">{category.label}</span>
@@ -633,9 +935,9 @@ export function PublicSite({
             </div>
 
             {filteredPortfolio.length === 0 ? (
-              <div className="mt-10 rounded-2xl border border-white/10 bg-[#190D30]/60 p-12 text-center">
-                <p className="text-base text-[#BEB4D6]">
-                  {CATEGORY_LABEL_MAP[activeCategory] || activeCategory} ক্যাটাগরিতে এখনো কোনো প্রকাশিত প্রজেক্ট নেই।
+              <div className="mt-10 rounded-[26px] border border-[#E8E6F4] bg-white p-12 text-center shadow-sm">
+                <p className="text-base font-medium text-[#52506B]">
+                  No published projects in {activeCategory} yet.
                 </p>
               </div>
             ) : (
@@ -643,282 +945,282 @@ export function PublicSite({
                 layout
                 className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
               >
-                {filteredPortfolio.map((project, idx) => {
-                  return (
-                    <motion.article
-                      layout
-                      key={project.id}
-                      initial={{ opacity: 0, y: 18 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, amount: 0.12 }}
-                      transition={{
-                        duration: 0.38,
-                        delay: (idx % 3) * 0.06,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                      whileHover={{ y: -4 }}
-                      className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#190D30] transition-colors hover:border-[#A855F7]/60"
+                {filteredPortfolio.map((project, idx) => (
+                  <Tilt3DCard
+                    key={project.id}
+                    delay={(idx % 3) * 0.06}
+                    maxTilt={8}
+                    glareColor="rgba(124, 58, 237, 0.14)"
+                    className="group flex flex-col overflow-hidden rounded-[24px] border border-[#E9E7F4] bg-white shadow-[0_14px_36px_-14px_rgba(24,20,66,0.10)] transition-shadow hover:border-[#C4B5FD] hover:shadow-[0_24px_48px_-14px_rgba(124,58,237,0.18)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(project)}
+                      aria-label={`View ${project.title} details`}
+                      style={{ transform: 'translateZ(20px)' }}
+                      className="relative block aspect-[16/10] w-full overflow-hidden bg-[#120B2A] text-left"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProject(project)}
-                        aria-label={`${project.title} বিস্তারিত দেখুন`}
-                        className="relative block aspect-[16/10] w-full overflow-hidden bg-[#0E071B] text-left"
-                      >
-                        <SafeMediaImage
-                          src={project.thumbnail}
-                          alt={project.title}
-                          fallbackTitle={project.title}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                        {project.videoUrl && (
-                          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-md border border-[#A855F7]/40 bg-[#0E071B]/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                            <Play className="h-3 w-3 fill-[#A855F7] text-[#A855F7]" />
-                            <span>ভিডিও প্রিভিউ</span>
-                          </span>
-                        )}
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#190D30]/80 via-transparent to-transparent" />
-                      </button>
+                      <SafeMediaImage
+                        src={project.thumbnail}
+                        alt={project.title}
+                        fallbackTitle={project.title}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                      />
+                      {project.videoUrl && (
+                        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#0C0820]/85 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                          <Play className="h-3 w-3 fill-[#22D3EE] text-[#22D3EE]" />
+                          <span>Video Preview</span>
+                        </span>
+                      )}
+                    </button>
 
-                      <div className="flex flex-1 flex-col justify-between p-6">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-[#BEB4D6]">
-                            <span>{CATEGORY_LABEL_MAP[project.category] || project.category}</span>
-                            {project.completionDate && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="tabular-nums">{project.completionDate}</span>
-                              </>
-                            )}
-                            {project.isFeatured && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-[#C084FC]">ফিচার্ড</span>
-                              </>
-                            )}
-                          </div>
-                          <h3 className="mt-2 font-display text-xl font-semibold text-white">
-                            {project.title}
-                          </h3>
-                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#BEB4D6]">
-                            {project.description}
-                          </p>
+                    <div className="flex flex-1 flex-col justify-between p-6">
+                      <div>
+                        <div className="flex items-center gap-2 text-xs font-medium text-[#6B6785]">
+                          <span className="text-[#7C3AED]">{project.category}</span>
+                          {project.completionDate && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums">{project.completionDate}</span>
+                            </>
+                          )}
+                          {project.isFeatured && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#DB2777]">Featured</span>
+                            </>
+                          )}
                         </div>
-
-                        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-                          <span className="truncate text-xs text-[#BEB4D6]">
-                            {project.tools.slice(0, 3).join(' · ')}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedProject(project)}
-                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-white hover:text-[#C084FC]"
-                          >
-                            <span>প্রিভিউ দেখুন</span>
-                            <ArrowUpRight className="h-4 w-4" />
-                          </button>
-                        </div>
+                        <h3 className="mt-2 font-display text-xl font-bold text-[#0F0C29]">
+                          {project.title}
+                        </h3>
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#52506B]">
+                          {project.description}
+                        </p>
                       </div>
-                    </motion.article>
-                  );
-                })}
+
+                      <div className="mt-5 flex items-center justify-between border-t border-[#EFEDF7] pt-4">
+                        <span className="truncate text-xs text-[#6B6785]">
+                          {project.tools.slice(0, 3).join(' · ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProject(project)}
+                          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#7C3AED] hover:text-[#5B21B6]"
+                        >
+                          <span>Preview</span>
+                          <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </Tilt3DCard>
+                ))}
               </motion.div>
             )}
           </div>
         </section>
 
-        {/* 6. Our Team */}
-        <section id="team" className="border-b border-white/10">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
+        {/* Studio Team & Verified Client Testimonials (Crisp White Canvas) */}
+        <section id="team" className="border-t border-[#ECEAF6] bg-white py-20 text-[#0F0C29]">
+          <div className="mx-auto max-w-[1280px] px-6">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[#C084FC]">নেতৃত্ব ও বিশেষজ্ঞ টিম</p>
-              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                আমাদের মূল স্টুডিও টিম
+              <span className="inline-flex rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#6D28D9]">
+                STUDIO TEAM
+              </span>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                Meet the specialists behind every launch
               </h2>
-              <p className="mt-3 text-base text-[#BEB4D6]">
-                প্রতিটি প্রজেক্ট ব্র্যান্ড, কোড, মোশন এবং গ্রোথ বিশেষজ্ঞ আমাদের নিবেদিত টিমের সরাসরি
-                তত্ত্বাবধানে পরিচালিত হয়।
+              <p className="mt-3 text-base text-[#52506B]">
+                Every campaign, visual identity, video edit, and software build is led directly by our
+                in-house creative and engineering team.
               </p>
             </div>
 
             {team.length === 0 ? (
-              <div className="mt-10 rounded-2xl border border-white/10 bg-[#190D30]/60 p-12 text-center">
-                <p className="text-base text-[#BEB4D6]">
-                  এখনো কোনো টিম মেম্বার যুক্ত করা হয়নি। অ্যাডমিন প্যানেলের Team Management থেকে টিম মেম্বার যুক্ত করুন।
+              <div className="mt-10 rounded-[24px] border border-[#E8E6F4] bg-[#F8F7FD] p-10 text-center">
+                <p className="text-sm font-medium text-[#52506B]">
+                  Team profiles added in the Admin Portal appear here automatically.
                 </p>
               </div>
             ) : (
               <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 {team.map((member, index) => (
-                  <motion.article
+                  <Tilt3DCard
                     key={member.id}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.15 }}
-                    transition={{
-                      duration: 0.38,
-                      delay: (index % 4) * 0.07,
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                    whileHover={{ y: -4 }}
-                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#190D30]/80 p-6 transition-colors hover:border-[#A855F7]/50"
+                    delay={(index % 4) * 0.06}
+                    maxTilt={10}
+                    glareColor="rgba(168, 85, 247, 0.14)"
+                    className="group flex flex-col justify-between rounded-[24px] border border-[#E8E6F4] bg-[#FAF9FE] p-6 transition-all hover:border-[#C4B5FD] hover:bg-white hover:shadow-xl"
                   >
                     <div>
-                      <TeamAvatarVisual member={member} />
-                      <h3 className="mt-5 font-display text-lg font-semibold text-white">
+                      <div style={{ transform: 'translateZ(28px)' }}>
+                        <TeamAvatarVisual member={member} />
+                      </div>
+                      <h3 className="mt-5 font-display text-lg font-bold text-[#0F0C29]">
                         {member.name}
                       </h3>
-                      <p className="mt-0.5 text-sm text-[#C084FC]">{member.designation}</p>
-                      <p className="mt-3 text-sm leading-relaxed text-[#BEB4D6]">{member.bio}</p>
+                      <p className="mt-0.5 text-sm font-medium text-[#7C3AED]">{member.designation}</p>
+                      <p className="mt-3 text-sm leading-relaxed text-[#52506B]">{member.bio}</p>
                     </div>
 
-                    <div className="mt-5 border-t border-white/10 pt-4">
-                      <p className="text-xs leading-relaxed text-white/85">
+                    <div className="mt-5 border-t border-[#EAE8F5] pt-4">
+                      <p className="text-xs leading-relaxed text-[#6B6785]">
                         {member.skills.join(' · ')}
                       </p>
                       <button
                         type="button"
                         onClick={() => setSelectedMember(member)}
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#C084FC] hover:underline"
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#7C3AED] hover:underline"
                       >
-                        <span>প্রোফাইল দেখুন</span>
+                        <span>View Profile</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  </motion.article>
+                  </Tilt3DCard>
                 ))}
               </div>
             )}
-          </div>
-        </section>
 
-        {/* 7. Working Process */}
-        <section id="process" className="border-b border-white/10 bg-[#130926]">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
-            <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[#C084FC]">আমাদের কর্মপদ্ধতি</p>
-              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                ধারণা থেকে চূড়ান্ত ডেলিভারির চারটি ধাপ
-              </h2>
+            {/* Verified Client Feedback Block */}
+            <div className="mt-20 border-t border-[#ECEAF6] pt-16">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <span className="inline-flex rounded-full bg-[#FCE7F3] px-3.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#BE185D]">
+                    CLIENT FEEDBACK
+                  </span>
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0F0C29]">
+                    Verified Client Testimonials
+                  </h2>
+                </div>
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03, y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => setTestimonialModalOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-5 py-2.5 text-sm font-semibold text-[#6D28D9] transition-colors hover:bg-[#EDE9FE]"
+                >
+                  <span>Share Project Feedback</span>
+                </motion.button>
+              </div>
+
+              {testimonials.length === 0 ? (
+                <div className="mt-8 rounded-[24px] border border-[#E8E6F4] bg-[#F8F7FD] p-10 text-center">
+                  <p className="text-base font-semibold text-[#0F0C29]">
+                    Approved client reviews appear here after team verification.
+                  </p>
+                  <p className="mt-1.5 text-sm text-[#52506B]">
+                    Worked with RSA Digital Studio? Click &ldquo;Share Project Feedback&rdquo; to submit your experience.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {testimonials.map((t, idx) => (
+                    <Tilt3DCard
+                      key={t.id}
+                      delay={idx * 0.06}
+                      maxTilt={7}
+                      glareColor="rgba(236, 72, 153, 0.14)"
+                      className="group flex flex-col justify-between rounded-[24px] border border-[#E8E6F4] bg-white p-6 shadow-sm hover:shadow-lg"
+                    >
+                      <p className="text-sm leading-relaxed text-[#33304A]">&ldquo;{t.feedback}&rdquo;</p>
+                      <footer className="mt-6 border-t border-[#F0EEF8] pt-4">
+                        <p className="font-display text-sm font-bold text-[#0F0C29]">
+                          {t.clientName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#6B6785]">
+                          {[t.company, t.projectCategory].filter(Boolean).join(' · ')}
+                        </p>
+                      </footer>
+                    </Tilt3DCard>
+                  ))}
+                </div>
+              )}
             </div>
-
-            <InteractiveProcessPipeline />
           </div>
         </section>
 
-        {/* 8. Testimonials (Strictly Admin-Approved Only, Never Fabricated) */}
-        <section className="border-b border-white/10">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-sm font-medium text-[#C084FC]">ক্লায়েন্ট অভিজ্ঞতা</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                  যাচাইকৃত ক্লায়েন্ট মতামত
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTestimonialModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:border-[#A855F7] hover:bg-white/5"
-              >
-                <span>প্রজেক্ট ফিডব্যাক জমা দিন</span>
-              </button>
-            </div>
-
-            {testimonials.length === 0 ? (
-              <div className="mt-10 rounded-2xl border border-white/10 bg-[#190D30]/50 p-10 text-center">
-                <p className="text-base font-medium text-white">
-                  আমাদের স্টুডিও টিমের যাচাই ও অনুমোদনের পর ক্লায়েন্ট মতামত এখানে প্রদর্শিত হয়।
-                </p>
-                <p className="mt-2 text-sm text-[#BEB4D6]">
-                  RSA Digital Studio-এর সাথে কাজ করে থাকলে আপনার বাস্তব অভিজ্ঞতা শেয়ার করুন।
-                </p>
-              </div>
-            ) : (
-              <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {testimonials.map((t) => (
-                  <blockquote
-                    key={t.id}
-                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#190D30]/80 p-6"
-                  >
-                    <p className="text-sm leading-relaxed text-white/95">“{t.feedback}”</p>
-                    <footer className="mt-6 border-t border-white/10 pt-4">
-                      <p className="font-display text-sm font-semibold text-white">
-                        {t.clientName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#BEB4D6]">
-                        {[t.company, t.projectCategory].filter(Boolean).join(' · ')}
-                      </p>
-                    </footer>
-                  </blockquote>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* 9. Contact & Project Booking */}
-        <section id="contact" className="bg-[#130926]">
-          <div className="mx-auto max-w-[1280px] px-6 py-20">
+        {/* Contact, Callback & Meeting Booking (Cosmic Navy Section) */}
+        <section
+          id="contact"
+          className="relative overflow-hidden bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#0B112B] py-20 text-white"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#A855F7]/20 blur-[110px]"
+          />
+          <Floating3DSphere
+            className="absolute right-10 top-12 hidden h-14 w-14 opacity-70 lg:block"
+            gradient="from-[#67E8F9] via-[#06B6D4] to-[#164E63]"
+            duration={7.2}
+            amplitude={12}
+          />
+          <div className="mx-auto max-w-[1280px] px-6">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
               <div className="lg:col-span-5">
-                <p className="text-sm font-medium text-[#C084FC]">নতুন প্রজেক্ট শুরু করুন</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white">
-                  চলুন, একসাথে অসাধারণ কিছু তৈরি করি।
+                <span className="inline-flex rounded-full border border-[#22D3EE]/30 bg-white/[0.05] px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#22D3EE]">
+                  BOOK A MEETING
+                </span>
+                <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white">
+                  Let&apos;s build something remarkable together.
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#BEB4D6]">
-                  আপনার প্রজেক্টের লক্ষ্য ও সুবিধাজনক সময় জানান। কোনো মিটিং অনুরোধ স্বয়ংক্রিয়ভাবে
-                  নিশ্চিত হয় না—আমাদের টিম পর্যালোচনা করে চূড়ান্ত সময় ও Google Meet লিংক পাঠাবে।
+                <p className="mt-4 text-base leading-relaxed text-[#CBD5E1]">
+                  Share your project goals and preferred schedule. Every meeting request is reviewed by our
+                  studio lead to confirm your Google Meet link and scope.
                 </p>
 
                 <div className="mt-8 space-y-3 border-t border-white/10 pt-6">
-                  <p className="text-xs font-medium tracking-wider text-[#BEB4D6]">
-                    সরাসরি যোগাযোগের মাধ্যম
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Direct Channels
                   </p>
                   <div className="flex flex-wrap gap-3">
-                    <a
+                    <motion.a
+                      whileHover={{ y: -3, scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
                       href={`https://wa.me/${whatsappDigits}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#190D30] px-4 py-2.5 text-sm font-medium text-white hover:border-[#A855F7]"
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#22D3EE] hover:bg-white/[0.09]"
                     >
-                      <MessageCircle className="h-4 w-4 text-[#C084FC]" />
-                      <span>WhatsApp</span>
-                    </a>
-                    <a
-                      href={`mailto:${settings.contactEmail}`}
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#190D30] px-4 py-2.5 text-sm font-medium text-white hover:border-[#A855F7]"
+                      <MessageCircle className="h-4 w-4 text-[#22D3EE]" />
+                      <span>WhatsApp · {displayWhatsapp}</span>
+                    </motion.a>
+                    <motion.a
+                      whileHover={{ y: -3, scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
+                      href={`mailto:${displayEmail}`}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#A855F7] hover:bg-white/[0.09]"
                     >
                       <Mail className="h-4 w-4 text-[#C084FC]" />
-                      <span>ইমেইল</span>
-                    </a>
-                    <a
-                      href={settings.messengerUrl || 'https://m.me'}
+                      <span>{displayEmail}</span>
+                    </motion.a>
+                    <motion.a
+                      whileHover={{ y: -3, scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
+                      href={facebookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#190D30] px-4 py-2.5 text-sm font-medium text-white hover:border-[#A855F7]"
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#EC4899] hover:bg-white/[0.09]"
                     >
-                      <Send className="h-4 w-4 text-[#C084FC]" />
-                      <span>Messenger</span>
-                    </a>
+                      <Send className="h-4 w-4 text-[#F472B6]" />
+                      <span>Facebook</span>
+                    </motion.a>
                   </div>
                 </div>
 
-                <div className="mt-8 rounded-2xl border border-white/10 bg-[#190D30]/80 p-5">
-                  <p className="text-sm font-medium text-white">
-                    দ্রুত কলব্যাক / ভিজিটর কন্টাক্ট
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#BEB4D6]">
-                    সংক্ষেপে আপনার নাম, Gmail এবং ফোন নম্বর দিলে আমাদের টিম সরাসরি যোগাযোগ করবে।
+                {/* Quick Visitor Callback Card */}
+                <div className="mt-8 rounded-2xl border border-white/15 bg-white/[0.04] p-5 backdrop-blur-md">
+                  <p className="text-sm font-semibold text-white">Quick Callback Request</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
+                    Leave your name, Gmail, and phone number and our team will call you back.
                   </p>
                   <form onSubmit={handleQuickCallbackSubmit} className="mt-4 space-y-2.5">
                     {cbError && (
-                      <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                      <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
                         {cbError}
                       </div>
                     )}
                     {cbSuccess && (
-                      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
                         {cbSuccess}
                       </div>
                     )}
@@ -928,16 +1230,16 @@ export function PublicSite({
                       minLength={2}
                       value={cbName}
                       onChange={(e) => setCbName(e.target.value)}
-                      placeholder="আপনার নাম *"
-                      className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                      placeholder="Your Name *"
+                      className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
                     />
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <input
                         type="email"
                         value={cbEmail}
                         onChange={(e) => setCbEmail(e.target.value)}
-                        placeholder="Gmail / ইমেইল (ঐচ্ছিক)"
-                        className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                        placeholder="Gmail / Email (Optional)"
+                        className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
                       />
                       <input
                         type="tel"
@@ -945,8 +1247,8 @@ export function PublicSite({
                         minLength={5}
                         value={cbPhone}
                         onChange={(e) => setCbPhone(e.target.value)}
-                        placeholder="ফোন / WhatsApp নম্বর *"
-                        className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                        placeholder="Phone / WhatsApp *"
+                        className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
                     <div className="flex gap-2">
@@ -954,47 +1256,54 @@ export function PublicSite({
                         type="text"
                         value={cbNotes}
                         onChange={(e) => setCbNotes(e.target.value)}
-                        placeholder="কী বিষয়ে কথা বলতে চান (ঐচ্ছিক)"
-                        className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                        placeholder="Topic or brief note (Optional)"
+                        className="w-full rounded-xl border border-white/15 bg-[#0A071A]/90 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#22D3EE] focus:outline-none"
                       />
-                      <button
+                      <MagneticShimmerButton
                         type="submit"
                         disabled={cbSending}
-                        className="shrink-0 rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9333EA] disabled:opacity-60"
+                        className="rsa-cta-gradient shrink-0 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
                       >
-                        {cbSending ? 'পাঠানো হচ্ছে...' : 'কলব্যাক পাঠান'}
-                      </button>
+                        {cbSending ? 'Sending...' : 'Request Call'}
+                      </MagneticShimmerButton>
                     </div>
                   </form>
                 </div>
               </div>
 
-              <div className="lg:col-span-7">
-                <div className="rounded-2xl border border-[#A855F7]/20 bg-[#190D30] p-6 sm:p-8">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.5, ease: PREMIUM_EASE }}
+                className="lg:col-span-7"
+              >
+                <div className="rounded-[28px] bg-gradient-to-br from-[#EC4899]/40 via-[#A855F7]/25 to-[#22D3EE]/40 p-[1.5px] shadow-[0_24px_70px_-15px_rgba(124,58,237,0.35)]">
+                  <div className="rounded-[26px] bg-[#0F0A26]/95 p-6 backdrop-blur-xl sm:p-8">
                   {inquiryResult ? (
                     <div className="py-10 text-center">
-                      <CheckCircle2 className="mx-auto h-12 w-12 text-[#A855F7]" />
-                      <h3 className="mt-4 font-display text-2xl font-semibold text-white">
-                        অনুরোধ সফলভাবে গৃহীত হয়েছে
+                      <CheckCircle2 className="mx-auto h-12 w-12 text-[#22D3EE]" />
+                      <h3 className="mt-4 font-display text-2xl font-bold text-white">
+                        Meeting Request Received
                       </h3>
-                      <p className="mt-2 font-mono text-sm text-[#C084FC] tabular-nums">
-                        রেফারেন্স নম্বর: {inquiryResult.inquiryCode}
+                      <p className="mt-2 font-mono text-sm text-[#22D3EE] tabular-nums">
+                        Reference Code: {inquiryResult.inquiryCode}
                       </p>
-                      <p className="mx-auto mt-3 max-w-md text-sm text-[#BEB4D6]">
+                      <p className="mx-auto mt-3 max-w-md text-sm text-[#CBD5E1]">
                         {inquiryResult.message}
                       </p>
                       <button
                         type="button"
                         onClick={() => setInquiryResult(null)}
-                        className="mt-6 rounded-lg bg-[#A855F7] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#9333EA]"
+                        className="rsa-cta-gradient mt-6 rounded-full px-6 py-2.5 text-sm font-semibold text-white"
                       >
-                        নতুন ইনকোয়ারি পাঠান
+                        Submit Another Inquiry
                       </button>
                     </div>
                   ) : (
                     <form onSubmit={handleInquirySubmit} className="space-y-4">
                       {inquiryError && (
-                        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
                           {inquiryError}
                         </div>
                       )}
@@ -1003,9 +1312,9 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-name"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            পূর্ণ নাম *
+                            Full Name *
                           </label>
                           <input
                             id="inq-name"
@@ -1013,16 +1322,16 @@ export function PublicSite({
                             required
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
-                            placeholder="আপনার পূর্ণ নাম"
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                            placeholder="Your full name"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label
                             htmlFor="inq-email"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            ইমেইল ঠিকানা *
+                            Email Address *
                           </label>
                           <input
                             id="inq-email"
@@ -1031,7 +1340,7 @@ export function PublicSite({
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="name@company.com"
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1040,9 +1349,9 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-whatsapp"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            WhatsApp নম্বর *
+                            WhatsApp / Phone Number *
                           </label>
                           <input
                             id="inq-whatsapp"
@@ -1052,23 +1361,23 @@ export function PublicSite({
                             value={whatsapp}
                             onChange={(e) => setWhatsapp(e.target.value)}
                             placeholder="+880 1XXX-XXXXXX"
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label
                             htmlFor="inq-company"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            প্রতিষ্ঠানের নাম (ঐচ্ছিক)
+                            Company / Brand (Optional)
                           </label>
                           <input
                             id="inq-company"
                             type="text"
                             value={companyName}
                             onChange={(e) => setCompanyName(e.target.value)}
-                            placeholder="আপনার কোম্পানি বা ব্র্যান্ড"
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                            placeholder="Your brand or organization"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1077,34 +1386,44 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-service"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            প্রয়োজনীয় সার্ভিস *
+                            Service Needed *
                           </label>
                           <select
                             id="inq-service"
                             value={requiredService}
                             onChange={(e) => setRequiredService(e.target.value)}
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                           >
-                            {services.map((s) => (
-                              <option key={s.id} value={s.title}>
-                                {s.title}
+                            {SHOWCASE_SERVICES.map((svc) => (
+                              <option key={svc.key} value={svc.title}>
+                                {svc.title}
                               </option>
                             ))}
-                            <option value="ব্র্যান্ডিং ও আইডেন্টিটি">ব্র্যান্ডিং ও আইডেন্টিটি</option>
-                            <option value="মাল্টি-সার্ভিস পার্টনারশিপ">
-                              মাল্টি-সার্ভিস পার্টনারশিপ
-                            </option>
+                            {services
+                              .filter(
+                                (s) =>
+                                  !SHOWCASE_SERVICES.some(
+                                    (sc) => sc.title.toLowerCase() === s.title.toLowerCase()
+                                  )
+                              )
+                              .map((s) => (
+                                <option key={s.id} value={s.title}>
+                                  {s.title}
+                                </option>
+                              ))}
+                            <option value="Branding & Identity">Branding &amp; Identity</option>
+                            <option value="Multi-Service Retainer">Multi-Service Retainer</option>
                           </select>
                         </div>
 
                         <div>
                           <label
                             htmlFor="inq-contact-method"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            পছন্দের যোগাযোগ মাধ্যম *
+                            Preferred Channel *
                           </label>
                           <select
                             id="inq-contact-method"
@@ -1118,7 +1437,7 @@ export function PublicSite({
                                   | 'Facebook Messenger'
                               )
                             }
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                           >
                             <option value="Google Meet">Google Meet</option>
                             <option value="WhatsApp">WhatsApp</option>
@@ -1131,9 +1450,9 @@ export function PublicSite({
                       <div>
                         <label
                           htmlFor="inq-description"
-                          className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                          className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                         >
-                          প্রজেক্টের বিবরণ *
+                          Project Details *
                         </label>
                         <textarea
                           id="inq-description"
@@ -1142,8 +1461,8 @@ export function PublicSite({
                           rows={4}
                           value={projectDescription}
                           onChange={(e) => setProjectDescription(e.target.value)}
-                          placeholder="আপনার প্রজেক্টের লক্ষ্য, ডেলিভারেবল এবং সম্ভাব্য সময়সীমা লিখুন..."
-                          className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                          placeholder="Tell us about your project goals, deliverables, and timeline..."
+                          className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                         />
                       </div>
 
@@ -1151,31 +1470,31 @@ export function PublicSite({
                         <div>
                           <label
                             htmlFor="inq-date"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            পছন্দের মিটিং তারিখ
+                            Preferred Meeting Date
                           </label>
                           <input
                             id="inq-date"
                             type="date"
                             value={preferredDate}
                             onChange={(e) => setPreferredDate(e.target.value)}
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label
                             htmlFor="inq-time"
-                            className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                            className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                           >
-                            পছন্দের মিটিং সময়
+                            Preferred Meeting Time
                           </label>
                           <input
                             id="inq-time"
                             type="time"
                             value={preferredTime}
                             onChange={(e) => setPreferredTime(e.target.value)}
-                            className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                            className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1183,93 +1502,106 @@ export function PublicSite({
                       <div>
                         <label
                           htmlFor="inq-notes"
-                          className="mb-1.5 block text-xs font-medium text-[#BEB4D6]"
+                          className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
                         >
-                          অতিরিক্ত নোট
+                          Additional Notes
                         </label>
                         <input
                           id="inq-notes"
                           type="text"
                           value={additionalNotes}
                           onChange={(e) => setAdditionalNotes(e.target.value)}
-                          placeholder="রেফারেন্স লিংক বা টাইমজোন সংক্রান্ত তথ্য"
-                          className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                          placeholder="Reference links or timezone details"
+                          className="w-full rounded-xl border border-white/15 bg-[#0A071A]/85 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                         />
                       </div>
 
                       <div className="pt-2">
-                        <button
+                        <MagneticShimmerButton
                           type="submit"
                           disabled={submittingInquiry}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#A855F7] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#9333EA] disabled:opacity-60"
+                          className="rsa-cta-gradient inline-flex w-full items-center justify-center rounded-full px-6 py-3.5 text-sm font-semibold text-white shadow-[0_12px_32px_-8px_rgba(168,85,247,0.5)] disabled:opacity-60"
                         >
                           <span>
                             {submittingInquiry
-                              ? 'অনুরোধ পাঠানো হচ্ছে...'
-                              : 'প্রজেক্ট ইনকোয়ারি ও মিটিং অনুরোধ পাঠান'}
+                              ? 'Submitting Request...'
+                              : 'Send Project Inquiry & Book Meeting'}
                           </span>
-                          <ArrowRight className="h-4 w-4" />
-                        </button>
+                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </MagneticShimmerButton>
                       </div>
                     </form>
                   )}
+                  </div>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </div>
         </section>
       </main>
 
-      {/* 10. Footer */}
-      <footer className="border-t border-white/10 bg-[#0E071B]">
+      {/* Footer */}
+      <footer className="border-t border-white/10 bg-[#070514] text-white">
         <div className="mx-auto max-w-[1280px] px-6 py-14">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-5">
-              <p className="font-display text-lg font-bold text-white">{settings.brandName}</p>
-              <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#BEB4D6]">
+              <LogoHoldAdminTrigger
+                href="#home"
+                holdDurationMs={5000}
+                onUnlockAdmin={onNavigateAdmin}
+                onNormalClick={() => scrollToSection('home', 'home')}
+                className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+              >
+                <RsaBrandLogo
+                  logoText="RSA"
+                  subtitle="DIGITAL STUDIO"
+                  customLogoUrl={settings.logoImageUrl}
+                />
+              </LogoHoldAdminTrigger>
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#B8B2D1]">
                 {settings.footerDescription}
               </p>
-              <p className="mt-4 text-xs text-[#BEB4D6]">{settings.locationText}</p>
+              <p className="mt-4 text-xs text-[#94A3B8]">{settings.locationText}</p>
             </div>
 
             <div className="md:col-span-2">
-              <p className="text-xs font-semibold tracking-wider text-white">নেভিগেশন</p>
-              <ul className="mt-3 space-y-2 text-sm text-[#BEB4D6]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-white">Navigation</p>
+              <ul className="mt-3 space-y-2 text-sm text-[#B8B2D1]">
                 <li>
                   <a href="#home" className="hover:text-white">
-                    হোম
+                    Home
                   </a>
                 </li>
                 <li>
                   <a href="#about" className="hover:text-white">
-                    আমাদের সম্পর্কে
+                    About
                   </a>
                 </li>
                 <li>
                   <a href="#services" className="hover:text-white">
-                    সার্ভিস
+                    Services
                   </a>
                 </li>
                 <li>
                   <a href="#portfolio" className="hover:text-white">
-                    পোর্টফোলিও
+                    Projects
                   </a>
                 </li>
                 <li>
                   <a href="#team" className="hover:text-white">
-                    আমাদের টিম
+                    Team
                   </a>
                 </li>
               </ul>
             </div>
 
             <div className="md:col-span-3">
-              <p className="text-xs font-semibold tracking-wider text-white">সেবাসমূহ</p>
-              <ul className="mt-3 space-y-2 text-sm text-[#BEB4D6]">
-                {services.map((s) => (
-                  <li key={s.id}>
+              <p className="text-xs font-semibold uppercase tracking-wider text-white">Services</p>
+              <ul className="mt-3 space-y-2 text-sm text-[#B8B2D1]">
+                {SHOWCASE_SERVICES.map((svc) => (
+                  <li key={svc.key}>
                     <a href="#services" className="hover:text-white">
-                      {s.title}
+                      {svc.title}
                     </a>
                   </li>
                 ))}
@@ -1277,11 +1609,11 @@ export function PublicSite({
             </div>
 
             <div className="md:col-span-2">
-              <p className="text-xs font-semibold tracking-wider text-white">যোগাযোগ</p>
-              <ul className="mt-3 space-y-2 text-sm text-[#BEB4D6]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-white">Connect</p>
+              <ul className="mt-3 space-y-2 text-sm text-[#B8B2D1]">
                 <li>
-                  <a href={`mailto:${settings.contactEmail}`} className="hover:text-white">
-                    {settings.contactEmail}
+                  <a href={`mailto:${displayEmail}`} className="break-all hover:text-white">
+                    {displayEmail}
                   </a>
                 </li>
                 <li>
@@ -1291,11 +1623,23 @@ export function PublicSite({
                     rel="noopener noreferrer"
                     className="hover:text-white"
                   >
-                    WhatsApp স্টুডিও
+                    WhatsApp · {displayWhatsapp}
                   </a>
                 </li>
-                {Object.entries(settings.socialLinks || {}).map(([name, url]) =>
-                  url ? (
+                <li>
+                  <a
+                    href={facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-white"
+                  >
+                    <span>Facebook</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </li>
+                {Object.entries(settings.socialLinks || {})
+                  .filter(([name, url]) => name !== 'facebook' && Boolean(url))
+                  .map(([name, url]) => (
                     <li key={name}>
                       <a
                         href={url}
@@ -1307,22 +1651,14 @@ export function PublicSite({
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     </li>
-                  ) : null
-                )}
+                  ))}
               </ul>
             </div>
           </div>
 
           <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
-            <p className="text-xs text-[#BEB4D6]">{settings.copyrightText}</p>
-            <button
-              type="button"
-              onClick={onNavigateAdmin}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#BEB4D6] transition-colors hover:text-white"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>অ্যাডমিন পোর্টাল</span>
-            </button>
+            <p className="text-xs text-[#94A3B8]">{settings.copyrightText}</p>
+            <p className="text-xs text-[#64748B]">Design • Strategy • Technology</p>
           </div>
         </div>
       </footer>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowUpRight,
   Calendar,
@@ -112,14 +113,20 @@ export function ServiceDetailModal({
   if (!service) return null;
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-labelledby="service-modal-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#A855F7]/25 bg-[#190D30] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -133,14 +140,14 @@ export function ServiceDetailModal({
           <div className="absolute inset-0 bg-gradient-to-t from-[#190D30] via-[#190D30]/45 to-transparent" />
           <button
             type="button"
-            aria-label="সার্ভিস বিস্তারিত বন্ধ করুন"
+            aria-label="Close service details"
             onClick={onClose}
             className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#0E071B]/85 text-white transition-colors hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
           <div className="absolute bottom-4 left-6 right-6">
-            <p className="text-xs font-medium text-[#C4B5FD]">{service.tagline}</p>
+            <p className="text-xs font-medium text-[#22D3EE]">{service.tagline}</p>
             <h3
               id="service-modal-title"
               className="mt-1 font-display text-2xl font-semibold text-white"
@@ -151,11 +158,11 @@ export function ServiceDetailModal({
         </div>
 
         <div className="space-y-6 p-6">
-          <p className="text-sm leading-relaxed text-[#BEB4D6]">{service.description}</p>
+          <p className="text-sm leading-relaxed text-[#CBD5E1]">{service.description}</p>
 
           <div>
-            <h4 className="mb-3 text-xs font-semibold tracking-wider text-white/85">
-              অন্তর্ভুক্ত সুবিধাসমূহ
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/85">
+              Included Capabilities
             </h4>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {service.features.map((feat) => (
@@ -163,7 +170,7 @@ export function ServiceDetailModal({
                   key={feat}
                   className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-[#0E071B]/70 px-3 py-2 text-sm text-white/90"
                 >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#A855F7]" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22D3EE]" />
                   <span>{feat}</span>
                 </div>
               ))}
@@ -172,7 +179,7 @@ export function ServiceDetailModal({
 
           <div className="flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
             <p className="text-sm font-medium text-white/90">
-              কাস্টম সলিউশন – আসুন আপনার প্রজেক্ট নিয়ে আলোচনা করি।
+              Custom tailored — let&apos;s discuss your goals and scope.
             </p>
             <button
               type="button"
@@ -180,15 +187,15 @@ export function ServiceDetailModal({
                 onInquire(service.title);
                 onClose();
               }}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#A855F7] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#9333EA]"
+              className="rsa-cta-gradient inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-all"
             >
-              <span>প্রজেক্ট পরামর্শ নিন</span>
+              <span>Inquire About This Service</span>
               <ArrowUpRight className="h-4 w-4" />
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -222,14 +229,20 @@ export function PortfolioDetailModal({
   const showEmbeddedVideo = Boolean(videoInfo && viewingVideo);
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-labelledby="portfolio-modal-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#A855F7]/25 bg-[#190D30] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -377,11 +390,11 @@ export function PortfolioDetailModal({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5"
               >
-                <span>লাইভ কেস স্টাডি দেখুন</span>
+                <span>View Live Case Study</span>
                 <ExternalLink className="h-4 w-4" />
               </a>
             ) : (
-              <span className="text-xs text-[#BEB4D6]">প্রাইভেট ক্লায়েন্ট ডেপ্লয়মেন্ট</span>
+              <span className="text-xs text-[#BEB4D6]">Private Client Deployment</span>
             )}
             <button
               type="button"
@@ -389,15 +402,15 @@ export function PortfolioDetailModal({
                 onInquire(project.category);
                 onClose();
               }}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#A855F7] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#9333EA]"
+              className="rsa-cta-gradient inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-all"
             >
-              <span>অনুরূপ প্রজেক্ট শুরু করুন</span>
+              <span>Start Similar Project</span>
               <ArrowUpRight className="h-4 w-4" />
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -411,14 +424,20 @@ export function TeamMemberModal({
   if (!member) return null;
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-labelledby="team-modal-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         className="w-full max-w-lg rounded-2xl border border-[#A855F7]/25 bg-[#190D30] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -467,8 +486,8 @@ export function TeamMemberModal({
             )}
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -538,24 +557,30 @@ export function TestimonialSubmissionModal({
   }
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-labelledby="testimonial-modal-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         className="w-full max-w-lg rounded-2xl border border-[#A855F7]/25 bg-[#190D30] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <h3 id="testimonial-modal-title" className="font-display text-lg font-semibold text-white">
-            ক্লায়েন্ট মতামত জমা দিন
+            Share Client Feedback
           </h3>
           <button
             type="button"
-            aria-label="মতামত ফর্ম বন্ধ করুন"
+            aria-label="Close feedback form"
             onClick={onClose}
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white hover:bg-white/10"
           >
@@ -565,10 +590,10 @@ export function TestimonialSubmissionModal({
 
         {done ? (
           <div className="py-6 text-center">
-            <Sparkles className="mx-auto mb-3 h-8 w-8 text-[#A855F7]" />
-            <p className="text-base font-medium text-white">আপনার অভিজ্ঞতা শেয়ার করার জন্য ধন্যবাদ।</p>
+            <Sparkles className="mx-auto mb-3 h-8 w-8 text-[#22D3EE]" />
+            <p className="text-base font-medium text-white">Thank you for sharing your experience.</p>
             <p className="mt-1 text-sm text-[#BEB4D6]">
-              অ্যাডমিন অনুমোদনের পর আপনার মতামত ওয়েবসাইটে প্রকাশিত হবে।
+              Your feedback will appear on the site once approved by our team.
             </p>
             <button
               type="button"
@@ -582,9 +607,9 @@ export function TestimonialSubmissionModal({
                 setFeedback('');
                 onClose();
               }}
-              className="mt-5 rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+              className="rsa-cta-gradient mt-5 rounded-full px-6 py-2 text-sm font-semibold text-white"
             >
-              বন্ধ করুন
+              Close
             </button>
           </div>
         ) : (
@@ -596,74 +621,74 @@ export function TestimonialSubmissionModal({
             )}
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
-                পূর্ণ নাম *
+                Full Name *
               </label>
               <input
                 type="text"
                 required
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
-                  Gmail / ইমেইল (ঐচ্ছিক)
+                  Gmail / Email (Optional)
                 </label>
                 <input
                   type="email"
                   value={clientEmail}
                   onChange={(e) => setClientEmail(e.target.value)}
                   placeholder="name@gmail.com"
-                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
-                  ফোন / WhatsApp নম্বর (ঐচ্ছিক)
+                  Phone / WhatsApp (Optional)
                 </label>
                 <input
                   type="tel"
                   value={clientPhone}
                   onChange={(e) => setClientPhone(e.target.value)}
                   placeholder="+880 1XXX-XXXXXX"
-                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
                 />
               </div>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
-                  প্রতিষ্ঠানের নাম
+                  Company / Brand
                 </label>
                 <input
                   type="text"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
-                  প্রজেক্ট ক্যাটাগরি *
+                  Project Category *
                 </label>
                 <select
                   value={projectCategory}
                   onChange={(e) => setProjectCategory(e.target.value)}
-                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                 >
-                  <option value="Digital Marketing">ডিজিটাল মার্কেটিং</option>
-                  <option value="Graphics Design">গ্রাফিক্স ডিজাইন</option>
-                  <option value="Video Editing & Motion Graphics">ভিডিও এডিটিং ও মোশন গ্রাফিক্স</option>
-                  <option value="Web Development">ফুল-স্ট্যাক ওয়েব ডেভেলপমেন্ট</option>
-                  <option value="Branding">ব্র্যান্ডিং</option>
+                  <option value="Digital Marketing">Digital Marketing</option>
+                  <option value="Graphics Design">Graphics Design</option>
+                  <option value="Video Editing">Video Editing</option>
+                  <option value="Web Development">Full Stack Development</option>
+                  <option value="Branding">Branding</option>
                 </select>
               </div>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#BEB4D6]">
-                প্রজেক্টের অভিজ্ঞতা ও মতামত *
+                Your Experience &amp; Feedback *
               </label>
               <textarea
                 required
@@ -671,30 +696,30 @@ export function TestimonialSubmissionModal({
                 rows={4}
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
-                placeholder="আমাদের সাথে কাজের অভিজ্ঞতা এবং ফলাফল সম্পর্কে লিখুন..."
-                className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#A855F7] focus:outline-none"
+                placeholder="Share how our collaboration and final deliverables helped your brand..."
+                className="w-full rounded-lg border border-white/15 bg-[#0E071B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-[#22D3EE] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-white/15 px-4 py-2 text-sm text-[#BEB4D6] hover:text-white"
+                className="rounded-full border border-white/15 px-4 py-2 text-sm text-[#BEB4D6] hover:text-white"
               >
-                বাতিল
+                Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white hover:bg-[#9333EA] disabled:opacity-50"
+                className="rsa-cta-gradient rounded-full px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {submitting ? 'জমা দেওয়া হচ্ছে...' : 'অনুমোদনের জন্য জমা দিন'}
+                {submitting ? 'Submitting...' : 'Submit Feedback'}
               </button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 

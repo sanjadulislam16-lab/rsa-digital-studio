@@ -240,14 +240,14 @@ export function OrdersModule({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search order #, project, client..."
-              className="w-64 rounded-lg border border-white/10 bg-[#190D30] py-2 pl-9 pr-3 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+              className="w-64 rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl py-2 pl-9 pr-3 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
             />
           </div>
           <select
             aria-label="Filter orders by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-white/10 bg-[#190D30] px-3 py-2 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+            className="rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-3 py-2 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
           >
             <option value="All">All Statuses</option>
             {ORDER_STATUSES.map((s) => (
@@ -262,7 +262,7 @@ export function OrdersModule({
           <button
             type="button"
             onClick={openNewOrderModal}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+            className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
           >
             <Plus className="h-4 w-4" />
             <span>Create Order</span>
@@ -270,7 +270,7 @@ export function OrdersModule({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
             <tr>
@@ -291,7 +291,7 @@ export function OrdersModule({
           <tbody className="divide-y divide-white/8">
             {filtered.map((o) => (
               <tr key={o.id} className="hover:bg-white/[0.02]">
-                <td className="px-4 py-3 font-mono text-xs text-[#A855F7] tabular-nums">
+                <td className="px-4 py-3 font-mono text-xs text-[#22D3EE] tabular-nums">
                   {o.orderNumber}
                 </td>
                 <td className="px-4 py-3">
@@ -320,7 +320,7 @@ export function OrdersModule({
                       aria-label={`Order status for ${o.orderNumber}`}
                       value={o.status}
                       onChange={(e) => handleQuickStatusChange(o.id, e.target.value as OrderStatus)}
-                      className="rounded-md border border-white/10 bg-[#0E071B] px-2.5 py-1 text-xs text-white"
+                      className="rounded-md border border-white/10 bg-[#0A071A]/85 px-2.5 py-1 text-xs text-white"
                     >
                       {ORDER_STATUSES.map((s) => (
                         <option key={s} value={s}>
@@ -337,7 +337,7 @@ export function OrdersModule({
                     <button
                       type="button"
                       onClick={() => setActiveOrderTasks(o)}
-                      className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#A855F7]"
+                      className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#22D3EE]/50"
                     >
                       Tasks ({tasks.filter((t) => t.orderId === o.id).length})
                     </button>
@@ -383,7 +383,7 @@ export function OrdersModule({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <h3 className="font-display text-lg font-semibold text-white">
                 {editingOrder ? `Edit Order ${editingOrder.orderNumber}` : 'Create New Order'}
@@ -410,7 +410,7 @@ export function OrdersModule({
                     required
                     value={clientId}
                     onChange={(e) => setClientId(Number(e.target.value))}
-                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                   >
                     {clients.length === 0 && (
                       <option value={0}>No clients yet — add a client first</option>
@@ -427,7 +427,7 @@ export function OrdersModule({
                   <select
                     value={serviceCategory}
                     onChange={(e) => setServiceCategory(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                   >
                     <option value="Digital Marketing">Digital Marketing</option>
                     <option value="Graphics Design">Graphics Design</option>
@@ -444,7 +444,7 @@ export function OrdersModule({
                   required
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
               </div>
 
@@ -454,7 +454,7 @@ export function OrdersModule({
                   rows={3}
                   value={projectDescription}
                   onChange={(e) => setProjectDescription(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
               </div>
 
@@ -466,7 +466,7 @@ export function OrdersModule({
                     required
                     value={orderDate}
                     onChange={(e) => setOrderDate(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                   />
                 </div>
                 <div>
@@ -475,7 +475,7 @@ export function OrdersModule({
                     type="date"
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                   />
                 </div>
                 <div>
@@ -487,7 +487,7 @@ export function OrdersModule({
                     required
                     value={agreedAmount}
                     onChange={(e) => setAgreedAmount(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 font-mono text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white"
                   />
                 </div>
               </div>
@@ -498,7 +498,7 @@ export function OrdersModule({
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                   >
                     {ORDER_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -528,7 +528,7 @@ export function OrdersModule({
                           }
                           className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs ${
                             active
-                              ? 'border-[#A855F7] bg-[#A855F7]/20 text-white'
+                              ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-white'
                               : 'border-white/10 text-[#BEB4D6]'
                           }`}
                         >
@@ -547,7 +547,7 @@ export function OrdersModule({
                   type="text"
                   value={internalNotes}
                   onChange={(e) => setInternalNotes(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
                 />
               </div>
 
@@ -562,7 +562,7 @@ export function OrdersModule({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-[#A855F7] px-5 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+                  className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-5 py-2 text-sm font-medium text-white"
                 >
                   {saving ? 'Saving...' : editingOrder ? 'Save Changes' : 'Create Order'}
                 </button>
@@ -579,10 +579,10 @@ export function OrdersModule({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div>
-                <p className="font-mono text-xs text-[#A855F7]">{activeOrderTasks.orderNumber}</p>
+                <p className="font-mono text-xs text-[#22D3EE]">{activeOrderTasks.orderNumber}</p>
                 <h3 className="font-display text-lg font-semibold text-white">
                   {activeOrderTasks.projectName} — Tasks & Workflow
                 </h3>
@@ -600,7 +600,7 @@ export function OrdersModule({
             {canManageOrders && (
               <form
                 onSubmit={handleCreateTask}
-                className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0E071B] p-4 sm:grid-cols-4"
+                className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0A071A]/85 p-4 sm:grid-cols-4"
               >
                 <input
                   type="text"
@@ -608,12 +608,12 @@ export function OrdersModule({
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
                   placeholder="New task title..."
-                  className="rounded-lg border border-white/10 bg-[#190D30] px-3 py-2 text-xs text-white sm:col-span-2"
+                  className="rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-3 py-2 text-xs text-white sm:col-span-2"
                 />
                 <select
                   value={taskMemberId}
                   onChange={(e) => setTaskMemberId(e.target.value ? Number(e.target.value) : '')}
-                  className="rounded-lg border border-white/10 bg-[#190D30] px-2.5 py-2 text-xs text-white"
+                  className="rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-2.5 py-2 text-xs text-white"
                 >
                   <option value="">Assign member...</option>
                   {teamMembers.map((m) => (
@@ -626,7 +626,7 @@ export function OrdersModule({
                   <select
                     value={taskPriority}
                     onChange={(e) => setTaskPriority(e.target.value as TaskPriority)}
-                    className="w-full rounded-lg border border-white/10 bg-[#190D30] px-2 py-2 text-xs text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-2 py-2 text-xs text-white"
                   >
                     <option value="Low">Low</option>
                     <option value="Medium">Medium</option>
@@ -635,7 +635,7 @@ export function OrdersModule({
                   </select>
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#A855F7] px-3 py-2 text-xs font-medium text-white shrink-0"
+                    className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-3 py-2 text-xs font-medium text-white shrink-0"
                   >
                     Add
                   </button>
@@ -649,7 +649,7 @@ export function OrdersModule({
                 .map((t) => (
                   <div
                     key={t.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0E071B]/60 p-3.5"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0A071A]/65 p-3.5"
                   >
                     <div>
                       <p className="text-sm font-medium text-white">{t.title}</p>
@@ -662,7 +662,7 @@ export function OrdersModule({
                       aria-label={`Task status for ${t.title}`}
                       value={t.status}
                       onChange={(e) => handleTaskStatusUpdate(t.id, e.target.value as TaskStatus)}
-                      className="rounded-md border border-white/10 bg-[#190D30] px-2.5 py-1 text-xs text-white"
+                      className="rounded-md border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-2.5 py-1 text-xs text-white"
                     >
                       {TASK_STATUSES.map((ts) => (
                         <option key={ts} value={ts}>
@@ -816,13 +816,13 @@ export function ClientsModule({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search clients or companies..."
-            className="w-72 rounded-lg border border-white/10 bg-[#190D30] py-2 pl-9 pr-3 text-sm text-white focus:border-[#A855F7] focus:outline-none"
+            className="w-72 rounded-lg border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl py-2 pl-9 pr-3 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
           />
         </div>
         <button
           type="button"
           onClick={openNewClientModal}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+          className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
         >
           <Plus className="h-4 w-4" />
           <span>Add Client</span>
@@ -835,7 +835,7 @@ export function ClientsModule({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#190D30]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-white/10 text-xs text-[#BEB4D6]">
             <tr>
@@ -876,7 +876,7 @@ export function ClientsModule({
                     <button
                       type="button"
                       onClick={() => setSelectedClient(c)}
-                      className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#A855F7]"
+                      className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-white hover:border-[#22D3EE]/50"
                     >
                       History
                     </button>
@@ -913,7 +913,7 @@ export function ClientsModule({
 
       {showAdd && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 {editingClient ? 'Edit Client Record' : 'Add Client Record'}
@@ -928,17 +928,17 @@ export function ClientsModule({
                   {clientError}
                 </div>
               )}
-              <input type="text" required minLength={2} placeholder="Client Full Name *" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="email" required placeholder="Email Address *" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" required minLength={2} placeholder="Client Full Name *" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="email" required placeholder="Email Address *" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               <div className="grid grid-cols-2 gap-3">
-                <input type="tel" placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-                <input type="tel" placeholder="WhatsApp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="tel" placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+                <input type="tel" placeholder="WhatsApp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
-              <input type="text" placeholder="Company Name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <textarea rows={2} placeholder="Client Notes" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <input type="text" placeholder="Company Name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <textarea rows={2} placeholder="Client Notes" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">Cancel</button>
-                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">Save Client</button>
+                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">Save Client</button>
               </div>
             </form>
           </div>
@@ -947,7 +947,7 @@ export function ClientsModule({
 
       {selectedClient && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="font-display text-lg font-semibold text-white">{selectedClient.name}</h3>
@@ -959,7 +959,7 @@ export function ClientsModule({
             <h4 className="mt-5 text-xs font-semibold uppercase tracking-wider text-white">Order History</h4>
             <div className="mt-2 space-y-2">
               {orders.filter((o) => o.clientId === selectedClient.id).map((o) => (
-                <div key={o.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-xs">
+                <div key={o.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs">
                   <div>
                     <p className="font-medium text-white">{o.projectName}</p>
                     <p className="text-[#BEB4D6]">{o.orderNumber} · {o.orderDate} · {o.status}</p>
@@ -1125,7 +1125,7 @@ export function TeamManagementModule({
             <button
               type="button"
               onClick={openAdd}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white hover:bg-[#9333EA]"
+              className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Add Employee / Member</span>
@@ -1140,7 +1140,7 @@ export function TeamManagementModule({
         )}
 
         {teamMembers.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-white/10 bg-[#190D30] p-8 text-center">
+          <div className="mt-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-8 text-center">
             <p className="text-sm text-[#BEB4D6]">
               No employees or team members added yet. Add your team members with their Gmail, phone number, and role to save in the database and assign orders or revenue shares.
             </p>
@@ -1148,10 +1148,10 @@ export function TeamManagementModule({
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             {teamMembers.map((m) => (
-              <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#190D30] p-5">
+              <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
                 <div className="min-w-0">
                   <p className="font-display text-base font-semibold text-white">{m.name}</p>
-                  <p className="text-xs text-[#A855F7]">
+                  <p className="text-xs text-[#22D3EE]">
                     {m.designation} {m.department ? `· ${m.department}` : ''}
                   </p>
                   {(m.email || m.phone || m.whatsapp) && (
@@ -1185,7 +1185,7 @@ export function TeamManagementModule({
                     <button
                       type="button"
                       onClick={() => openEdit(m)}
-                      className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#A855F7]"
+                      className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:border-[#22D3EE]/50"
                     >
                       Edit
                     </button>
@@ -1209,7 +1209,7 @@ export function TeamManagementModule({
         <h2 className="font-display text-lg font-semibold text-white">Assigned Project Tasks</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {TASK_STATUSES.map((colStatus) => (
-            <div key={colStatus} className="rounded-xl border border-white/10 bg-[#190D30]/70 p-4">
+            <div key={colStatus} className="rounded-xl border border-white/10 bg-[#130C2E]/70 backdrop-blur-xl p-4">
               <div className="mb-3 flex items-center justify-between border-b border-white/8 pb-2">
                 <span className="text-xs font-semibold text-white">{colStatus}</span>
                 <span className="font-mono text-xs text-[#BEB4D6] tabular-nums">
@@ -1220,18 +1220,18 @@ export function TeamManagementModule({
                 {tasks
                   .filter((t) => t.status === colStatus)
                   .map((t) => (
-                    <div key={t.id} className="rounded-lg border border-white/8 bg-[#0E071B] p-3">
+                    <div key={t.id} className="rounded-lg border border-white/8 bg-[#0A071A]/85 p-3">
                       <p className="text-xs font-medium text-white">{t.title}</p>
                       <p className="mt-1 text-[11px] text-[#BEB4D6]">
                         {t.orderNumber} · {t.assignedMemberName}
                       </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#A855F7]">{t.priority}</span>
+                        <span className="text-[11px] text-[#22D3EE]">{t.priority}</span>
                         <select
                           aria-label={`Change status for ${t.title}`}
                           value={t.status}
                           onChange={(e) => handleTaskStatus(t.id, e.target.value as TaskStatus)}
-                          className="rounded border border-white/10 bg-[#190D30] px-1.5 py-0.5 text-[11px] text-white"
+                          className="rounded border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-1.5 py-0.5 text-[11px] text-white"
                         >
                           {TASK_STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -1250,7 +1250,7 @@ export function TeamManagementModule({
 
       {showMemberModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#190D30] p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
                 {editing ? 'Edit Team Member' : 'Add Employee / Team Member'}
@@ -1273,22 +1273,22 @@ export function TeamManagementModule({
                 </div>
               )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-                <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+                <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Gmail / Email (Admin Only)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone Number (Admin Only)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Gmail / Email (Admin Only)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone Number (Admin Only)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-                <input type="text" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Department" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-                <input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} aria-label="Joining Date" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+                <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+                <input type="text" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Department" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+                <input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} aria-label="Joining Date" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               </div>
-              <textarea rows={2} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated, optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" value={profileImage} onChange={(e) => setProfileImage(e.target.value)} placeholder="Profile Image URL (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
-              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Internal Admin Notes (optional)" className="w-full rounded-lg border border-white/10 bg-[#0E071B] px-3 py-2 text-sm text-white" />
+              <textarea rows={2} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated, optional)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="text" value={profileImage} onChange={(e) => setProfileImage(e.target.value)} placeholder="Profile Image URL (optional)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
+              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Internal Admin Notes (optional)" className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white" />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1300,7 +1300,7 @@ export function TeamManagementModule({
                 >
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg bg-[#A855F7] px-4 py-2 text-sm font-medium text-white">
+                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">
                   {editing ? 'Save Profile' : 'Add Member'}
                 </button>
               </div>

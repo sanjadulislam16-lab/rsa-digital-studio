@@ -1146,6 +1146,7 @@ export async function initializeDatabase(): Promise<void> {
   await seedInitialData();
   await migrateExistingToBengaliPurple();
   await migrateDigitalServiceVisualsV2();
+  await migrateContactLinksV1();
 }
 
 async function migrateSqliteToSupabaseIfNeeded(): Promise<void> {
@@ -1254,16 +1255,16 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   aboutPhilosophy:
     'আমাদের প্রতিটি পিক্সেল, ফ্রেম এবং কোডের লাইন একটি নির্দিষ্ট ব্যবসায়িক লক্ষ্য পূরণে কাজ করে। আমরা সৃজনশীল নির্দেশনার সাথে সুশৃঙ্খল ইঞ্জিনিয়ারিংয়ের সমন্বয় ঘটাই যাতে আপনার ব্র্যান্ড দ্রুত এগিয়ে যায়।',
   aboutImageUrl: '/src/assets/images/about_digital_team_1796813525884.jpg',
-  contactEmail: 'hello@rsadigitalstudio.com',
-  whatsappNumber: '+8801700000000',
-  messengerUrl: 'https://m.me/rsadigitalstudio',
+  contactEmail: 'rsa.digitalstudio@gmail.com',
+  whatsappNumber: '01608474429',
+  messengerUrl: 'https://www.facebook.com/share/1KzJom6dDr/?mibextid=wwXIfr',
   locationText: 'ঢাকা · বিশ্বব্যাপী ক্লায়েন্ট সেবা',
   socialLinks: {
-    facebook: 'https://facebook.com/rsadigitalstudio',
-    instagram: 'https://instagram.com/rsadigitalstudio',
-    linkedin: 'https://linkedin.com/company/rsadigitalstudio',
-    youtube: 'https://youtube.com/@rsadigitalstudio',
-    behance: 'https://behance.net/rsadigitalstudio',
+    facebook: 'https://www.facebook.com/share/1KzJom6dDr/?mibextid=wwXIfr',
+    instagram: '',
+    linkedin: '',
+    youtube: '',
+    behance: '',
   },
   footerDescription:
     'ব্র্যান্ড অথরিটি, হাই-কনভার্টিং ডিজিটাল ক্যাম্পেইন এবং কাস্টম ওয়েব সফটওয়্যার নির্মাণে নিবেদিত আধুনিক ক্রিয়েটিভ ও ফুল-স্ট্যাক ইঞ্জিনিয়ারিং স্টুডিও।',
@@ -1571,6 +1572,74 @@ async function migrateDigitalServiceVisualsV2(): Promise<void> {
     });
   } catch (err) {
     console.error('Migration of digital service visuals failed:', err);
+  }
+}
+
+async function migrateContactLinksV1(): Promise<void> {
+  const migrationKey = 'migration_contact_links_v1';
+  const alreadyMigrated = await db.get<{ key: string }>(
+    'SELECT key FROM website_settings WHERE key = ?',
+    [migrationKey]
+  );
+  if (alreadyMigrated) return;
+
+  try {
+    await db.transaction(async (tx) => {
+      const now = new Date().toISOString();
+      const existingSite = await tx.get<{ value_json: string }>(
+        "SELECT value_json FROM website_settings WHERE key = 'site'"
+      );
+
+      if (existingSite) {
+        let current: Partial<WebsiteSettings> = {};
+        try {
+          current = JSON.parse(existingSite.value_json);
+        } catch {
+          current = {};
+        }
+
+        const isPlaceholderEmail =
+          !current.contactEmail || current.contactEmail === 'hello@rsadigitalstudio.com';
+        const isPlaceholderPhone =
+          !current.whatsappNumber || current.whatsappNumber === '+8801700000000';
+        const isPlaceholderFb =
+          !current.socialLinks?.facebook ||
+          current.socialLinks.facebook === 'https://facebook.com/rsadigitalstudio';
+
+        const nextSite: WebsiteSettings = {
+          ...DEFAULT_WEBSITE_SETTINGS,
+          ...current,
+          contactEmail: isPlaceholderEmail
+            ? DEFAULT_WEBSITE_SETTINGS.contactEmail
+            : current.contactEmail!,
+          whatsappNumber: isPlaceholderPhone
+            ? DEFAULT_WEBSITE_SETTINGS.whatsappNumber
+            : current.whatsappNumber!,
+          messengerUrl:
+            !current.messengerUrl || current.messengerUrl === 'https://m.me/rsadigitalstudio'
+              ? DEFAULT_WEBSITE_SETTINGS.messengerUrl
+              : current.messengerUrl,
+          socialLinks: {
+            ...(current.socialLinks || {}),
+            facebook: isPlaceholderFb
+              ? DEFAULT_WEBSITE_SETTINGS.socialLinks.facebook
+              : current.socialLinks?.facebook,
+          },
+        };
+
+        await tx.run(
+          "UPDATE website_settings SET value_json = ?, updated_at = ? WHERE key = 'site'",
+          [JSON.stringify(nextSite), now]
+        );
+      }
+
+      await tx.run(
+        'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
+        [migrationKey, JSON.stringify({ migratedAt: now }), now]
+      );
+    });
+  } catch (err) {
+    console.error('Migration of contact links failed:', err);
   }
 }
 

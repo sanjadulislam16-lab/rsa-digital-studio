@@ -223,12 +223,17 @@ export default function App() {
   }
 
   function handleSignOut() {
+    try {
+      window.sessionStorage.removeItem('rsa_admin_active_section');
+    } catch {
+      // ignore storage restrictions
+    }
     clearSession();
   }
 
   if (route === 'admin') {
     const adminFallback = (
-      <div className="flex min-h-screen items-center justify-center bg-[#0E071B] text-sm text-[#C4B5FD]">
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] text-sm text-[#22D3EE]">
         RSA Digital Studio ওয়ার্কস্পেস লোড হচ্ছে...
       </div>
     );
@@ -248,9 +253,9 @@ export default function App() {
                 onBackToSite={() => navigateTo('public')}
               />
             )
-          ) : adminLoading || !adminData ? (
-            authStatusError ? (
-              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0E071B] p-6 text-center text-white">
+          ) : !adminData ? (
+            authStatusError && !adminLoading ? (
+              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] p-6 text-center text-white">
                 <p className="text-sm text-red-300">{authStatusError}</p>
                 <div className="flex gap-3">
                   <button
@@ -259,14 +264,14 @@ export default function App() {
                       setAuthStatusError('');
                       void loadAdminBootstrap();
                     }}
-                    className="rounded-lg bg-[#A855F7] px-4 py-2 text-xs font-medium text-white"
+                    className="rsa-cta-gradient rounded-full px-5 py-2 text-xs font-semibold text-white"
                   >
                     Retry
                   </button>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="rounded-lg border border-white/15 px-4 py-2 text-xs text-[#BEB4D6]"
+                    className="rounded-full border border-white/15 px-5 py-2 text-xs text-[#CBD5E1] hover:border-[#22D3EE]/50 hover:text-white"
                   >
                     Back to Sign In
                   </button>
@@ -291,7 +296,7 @@ export default function App() {
 
   if (publicError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0E071B] p-6 text-center text-sm text-red-300">
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] p-6 text-center text-sm text-red-300">
         {publicError}
       </div>
     );
@@ -299,7 +304,7 @@ export default function App() {
 
   if (!publicData) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0E071B] text-sm text-[#C4B5FD]">
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0A071A] via-[#120A2A] to-[#09122C] text-sm text-[#22D3EE]">
         RSA Digital Studio লোড হচ্ছে...
       </div>
     );
