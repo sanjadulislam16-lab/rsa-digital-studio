@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Edit3, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
 import type {
   AuthUser,
   ClientRecord,
@@ -22,6 +22,7 @@ const ORDER_STATUSES: OrderStatus[] = [
 ];
 
 const TASK_STATUSES: TaskStatus[] = ['To Do', 'In Progress', 'Review', 'Completed'];
+const QUICK_ORDER_AMOUNTS = [10000, 25000, 50000, 100000];
 
 // ============================================================================
 // 1. ORDERS & PROJECTS + TASKS WORKFLOW
@@ -52,13 +53,21 @@ export function OrdersModule({
   const [activeOrderTasks, setActiveOrderTasks] = React.useState<OrderRecord | null>(null);
 
   // Order form state
+  const [clientMode, setClientMode] = React.useState<'existing' | 'new'>(() =>
+    clients.length === 0 ? 'new' : 'existing'
+  );
   const [clientId, setClientId] = React.useState<number>(clients[0]?.id || 0);
+  const [newClientName, setNewClientName] = React.useState('');
+  const [newClientEmail, setNewClientEmail] = React.useState('');
+  const [newClientPhone, setNewClientPhone] = React.useState('');
+  const [showAdvancedFields, setShowAdvancedFields] = React.useState(false);
+
   const [serviceCategory, setServiceCategory] = React.useState('Full-Stack Web Development');
   const [projectName, setProjectName] = React.useState('');
   const [projectDescription, setProjectDescription] = React.useState('');
   const [orderDate, setOrderDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [deliveryDate, setDeliveryDate] = React.useState('');
-  const [agreedAmount, setAgreedAmount] = React.useState('50000');
+  const [agreedAmount, setAgreedAmount] = React.useState('25000');
   const [assignedMemberIds, setAssignedMemberIds] = React.useState<number[]>([]);
   const [status, setStatus] = React.useState<OrderStatus>('New');
   const [internalNotes, setInternalNotes] = React.useState('');
@@ -94,15 +103,28 @@ export function OrdersModule({
     });
   }, [orders, statusFilter, search]);
 
+  const orderTotals = React.useMemo(() => {
+    const activeOrders = orders.filter((o) => o.status !== 'Cancelled');
+    const totalAgreed = activeOrders.reduce((sum, o) => sum + Number(o.agreedAmount || 0), 0);
+    const totalReceived = activeOrders.reduce((sum, o) => sum + Number(o.amountReceived || 0), 0);
+    const totalDue = Math.max(0, totalAgreed - totalReceived);
+    return { count: activeOrders.length, totalAgreed, totalReceived, totalDue };
+  }, [orders]);
+
   function openNewOrderModal() {
     setEditingOrder(null);
+    setClientMode(clients.length === 0 ? 'new' : 'existing');
     setClientId(clients[0]?.id || 0);
+    setNewClientName('');
+    setNewClientEmail('');
+    setNewClientPhone('');
+    setShowAdvancedFields(false);
     setServiceCategory('Full-Stack Web Development');
     setProjectName('');
     setProjectDescription('');
     setOrderDate(new Date().toISOString().slice(0, 10));
     setDeliveryDate('');
-    setAgreedAmount('50000');
+    setAgreedAmount('25000');
     setAssignedMemberIds(teamMembers.map((m) => m.id));
     setStatus('New');
     setInternalNotes('');
@@ -112,7 +134,9 @@ export function OrdersModule({
 
   function openEditOrderModal(o: OrderRecord) {
     setEditingOrder(o);
+    setClientMode('existing');
     setClientId(o.clientId);
+    setShowAdvancedFields(true);
     setServiceCategory(o.serviceCategory);
     setProjectName(o.projectName);
     setProjectDescription(o.projectDescription);
@@ -129,14 +153,10 @@ export function OrdersModule({
   async function handleSaveOrder(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    const resolvedClientId = Number(clientId || clients[0]?.id || 0);
+    let resolvedClientId = Number(clientId || clients[0]?.id || 0);
     const trimmedProjectName = projectName.trim();
     const numericAmount = Number(agreedAmount);
 
-    if (!Number.isInteger(resolvedClientId) || resolvedClientId <= 0) {
-      setError('Please create or select a valid client first.');
-      return;
-    }
     if (trimmedProjectName.length < 2) {
       setError('Project name must be at least 2 characters.');
       return;
@@ -150,8 +170,44 @@ export function OrdersModule({
       return;
     }
 
+    if (!editingOrder && clientMode === 'new') {
+      const cName = newClientName.trim();
+      const cEmail = newClientEmail.trim();
+      if (cName.length < 2) {
+        setError('Please enter the new client name (at least 2 characters).');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail)) {
+        setError('Please enter a valid email address for the new client.');
+        return;
+      }
+    } else if (!Number.isInteger(resolvedClientId) || resolvedClientId <= 0) {
+      setError('Please select an existing client or switch to "+ New Client".');
+      return;
+    }
+
     setSaving(true);
     try {
+      if (!editingOrder && clientMode === 'new') {
+        const clientRes = await apiFetch('/api/admin/clients', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: newClientName.trim(),
+            email: newClientEmail.trim(),
+            phone: newClientPhone.trim(),
+            whatsapp: newClientPhone.trim(),
+            companyName: '',
+            notes: 'Created inline from Orders',
+          }),
+        });
+        const clientData = await clientRes.json().catch(() => ({}));
+        if (!clientRes.ok || !clientData.id) {
+          setError(clientData.error || 'Could not create the new client.');
+          return;
+        }
+        resolvedClientId = Number(clientData.id);
+      }
+
       const payload = {
         clientId: resolvedClientId,
         serviceCategory: serviceCategory.trim(),
@@ -231,6 +287,37 @@ export function OrdersModule({
 
   return (
     <div className="space-y-6">
+      {/* Easy Overview Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-white/10 bg-[#130C2E]/75 px-5 py-4 backdrop-blur-xl">
+          <p className="text-xs text-[#BEB4D6]">Active / Total Orders</p>
+          <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+            {orderTotals.count} <span className="text-sm font-normal text-[#BEB4D6]">/ {orders.length}</span>
+          </p>
+        </div>
+        {canViewFinance && (
+          <>
+            <div className="rounded-2xl border border-white/10 bg-[#130C2E]/75 px-5 py-4 backdrop-blur-xl">
+              <p className="text-xs text-[#BEB4D6]">Total Project Deal Value</p>
+              <p className="mt-1 font-mono text-xl font-bold text-[#22D3EE] tabular-nums">
+                {formatMoney(orderTotals.totalAgreed, currency)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-[#130C2E]/75 px-5 py-4 backdrop-blur-xl">
+              <p className="text-xs text-[#BEB4D6]">Remaining Client Due</p>
+              <p className="mt-1 font-mono text-xl font-bold text-amber-400 tabular-nums">
+                {formatMoney(orderTotals.totalDue, currency)}
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Plain-Language Flow Guide */}
+      <div className="rounded-xl border border-[#22D3EE]/25 bg-[#22D3EE]/[0.06] px-4 py-3 text-xs text-[#CBD5E1]">
+        <span className="font-semibold text-[#22D3EE]">সহজ গাইড:</span> ১. এখান থেকে সরাসরি অর্ডার ও ক্লায়েন্ট তৈরি করুন → ২. পেমেন্ট পেলে <span className="font-semibold text-white">Income Management</span>-এ যোগ করুন → ৩. লাভের হিসাব অটোমেটিক <span className="font-semibold text-white">Revenue Distribution</span>-এ দেখাবে।
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
@@ -262,7 +349,7 @@ export function OrdersModule({
           <button
             type="button"
             onClick={openNewOrderModal}
-            className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
+            className="inline-flex items-center gap-2 rounded-full rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-5 py-2.5 text-sm font-semibold text-white"
           >
             <Plus className="h-4 w-4" />
             <span>Create Order</span>
@@ -281,7 +368,7 @@ export function OrdersModule({
                 <>
                   <th className="px-4 py-3 text-right font-medium">Agreed</th>
                   <th className="px-4 py-3 text-right font-medium">Received</th>
-                  <th className="px-4 py-3 text-right font-medium">Balance</th>
+                  <th className="px-4 py-3 text-right font-medium">Balance Due</th>
                 </>
               )}
               <th className="px-4 py-3 font-medium">Status</th>
@@ -368,7 +455,7 @@ export function OrdersModule({
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-4 py-8 text-center text-sm text-[#BEB4D6]">
-                  No orders match your filter.
+                  No orders yet. Click &ldquo;Create Order&rdquo; above to add your first project.
                 </td>
               </tr>
             )}
@@ -376,18 +463,23 @@ export function OrdersModule({
         </table>
       </div>
 
-      {/* Create / Edit Order Modal */}
+      {/* Create / Edit Order Modal (Streamlined & Easy) */}
       {showCreate && (
         <div
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[#130C2E]/95 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <h3 className="font-display text-lg font-semibold text-white">
-                {editingOrder ? `Edit Order ${editingOrder.orderNumber}` : 'Create New Order'}
-              </h3>
+              <div>
+                <h3 className="font-display text-lg font-semibold text-white">
+                  {editingOrder ? `Edit Order ${editingOrder.orderNumber}` : 'Create New Order (Quick Setup)'}
+                </h3>
+                <p className="mt-0.5 text-xs text-[#BEB4D6]">
+                  Just pick or add a client, enter the project name &amp; price — you&apos;re done.
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label="Close order modal"
@@ -403,31 +495,100 @@ export function OrdersModule({
                   {error}
                 </div>
               )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Client *</label>
+
+              {/* Step 1: Client (Existing OR Quick Inline New Client) */}
+              <div className="rounded-xl border border-white/10 bg-[#0A071A]/55 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white">1. Client Details *</span>
+                  {!editingOrder && (
+                    <div className="flex rounded-lg border border-white/10 bg-[#130C2E] p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setClientMode('existing')}
+                        disabled={clients.length === 0}
+                        className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                          clientMode === 'existing'
+                            ? 'rsa-cta-gradient text-white'
+                            : 'text-[#BEB4D6] disabled:opacity-40'
+                        }`}
+                      >
+                        Existing Client ({clients.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setClientMode('new')}
+                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
+                          clientMode === 'new' ? 'rsa-cta-gradient text-white' : 'text-[#BEB4D6]'
+                        }`}
+                      >
+                        <UserPlus className="h-3 w-3" />
+                        <span>New Client</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {editingOrder || clientMode === 'existing' ? (
                   <select
                     required
                     value={clientId}
                     onChange={(e) => setClientId(Number(e.target.value))}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                   >
-                    {clients.length === 0 && (
-                      <option value={0}>No clients yet — add a client first</option>
-                    )}
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} {c.companyName ? `(${c.companyName})` : ''}
                       </option>
                     ))}
                   </select>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Client Name *"
+                      value={newClientName}
+                      onChange={(e) => setNewClientName(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                    />
+                    <input
+                      type="email"
+                      required
+                      placeholder="Client Email *"
+                      value={newClientEmail}
+                      onChange={(e) => setNewClientEmail(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                    />
+                    <input
+                      type="tel"
+                      placeholder="Phone / WhatsApp"
+                      value={newClientPhone}
+                      onChange={(e) => setNewClientPhone(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Step 2: Essential Project & Price */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Project Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Brand Website Redesign"
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-[#BEB4D6]">Service Category *</label>
                   <select
                     value={serviceCategory}
                     onChange={(e) => setServiceCategory(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                   >
                     <option value="Digital Marketing">Digital Marketing</option>
                     <option value="Graphics Design">Graphics Design</option>
@@ -437,49 +598,9 @@ export function OrdersModule({
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-[#BEB4D6]">Project Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-[#BEB4D6]">Project Description</label>
-                <textarea
-                  rows={3}
-                  value={projectDescription}
-                  onChange={(e) => setProjectDescription(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Order Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={orderDate}
-                    onChange={(e) => setOrderDate(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Delivery Date</label>
-                  <input
-                    type="date"
-                    value={deliveryDate}
-                    onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Agreed Amount ({currency}) *</label>
+                  <label className="mb-1 block text-xs text-[#BEB4D6]">Agreed Price ({currency}) *</label>
                   <input
                     type="number"
                     min="0"
@@ -487,68 +608,127 @@ export function OrdersModule({
                     required
                     value={agreedAmount}
                     onChange={(e) => setAgreedAmount(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white"
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                   />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Status</label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
-                  >
-                    {ORDER_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {QUICK_ORDER_AMOUNTS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setAgreedAmount(String(preset))}
+                        className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-[#CBD5E1] hover:border-[#22D3EE]/50 hover:text-white"
+                      >
+                        {currency}{preset >= 1000 ? `${preset / 1000}k` : preset}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Assigned Team Members</label>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {teamMembers.length === 0 && (
-                      <span className="text-xs text-[#BEB4D6]">
-                        No employees added yet (you can assign later).
-                      </span>
-                    )}
-                    {teamMembers.map((m) => {
-                      const active = assignedMemberIds.includes(m.id);
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() =>
-                            setAssignedMemberIds((prev) =>
-                              active ? prev.filter((id) => id !== m.id) : [...prev, m.id]
-                            )
-                          }
-                          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs ${
-                            active
-                              ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-white'
-                              : 'border-white/10 text-[#BEB4D6]'
-                          }`}
-                        >
-                          {active && <Check className="h-3 w-3" />}
-                          <span>{m.name.split(' ')[0]}</span>
-                        </button>
-                      );
-                    })}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs text-[#BEB4D6]">Order Date *</label>
+                    <input
+                      type="date"
+                      required
+                      value={orderDate}
+                      onChange={(e) => setOrderDate(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[#BEB4D6]">Status</label>
+                    <select
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as OrderStatus)}
+                      className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                    >
+                      {ORDER_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-[#BEB4D6]">Internal Notes</label>
-                <input
-                  type="text"
-                  value={internalNotes}
-                  onChange={(e) => setInternalNotes(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
-                />
+              {/* Optional / Advanced Accordion */}
+              <div className="border-t border-white/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedFields((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#22D3EE] hover:text-white"
+                >
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${showAdvancedFields ? 'rotate-180' : ''}`}
+                  />
+                  <span>{showAdvancedFields ? 'Hide Optional Details' : 'Add Optional Details (Deadline, Team, Notes)'}</span>
+                </button>
+
+                {showAdvancedFields && (
+                  <div className="mt-3 space-y-3">
+                    <div>
+                      <label className="mb-1 block text-xs text-[#BEB4D6]">Project Description</label>
+                      <textarea
+                        rows={2}
+                        value={projectDescription}
+                        onChange={(e) => setProjectDescription(e.target.value)}
+                        className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs text-[#BEB4D6]">Delivery Date</label>
+                        <input
+                          type="date"
+                          value={deliveryDate}
+                          onChange={(e) => setDeliveryDate(e.target.value)}
+                          className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-[#BEB4D6]">Internal Notes</label>
+                        <input
+                          type="text"
+                          value={internalNotes}
+                          onChange={(e) => setInternalNotes(e.target.value)}
+                          className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-sm text-white"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-[#BEB4D6]">Assigned Team Members</label>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {teamMembers.length === 0 && (
+                          <span className="text-xs text-[#BEB4D6]">
+                            No employees added yet (you can assign later).
+                          </span>
+                        )}
+                        {teamMembers.map((m) => {
+                          const active = assignedMemberIds.includes(m.id);
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() =>
+                                setAssignedMemberIds((prev) =>
+                                  active ? prev.filter((id) => id !== m.id) : [...prev, m.id]
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs ${
+                                active
+                                  ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-white'
+                                  : 'border-white/10 text-[#BEB4D6]'
+                              }`}
+                            >
+                              {active && <Check className="h-3 w-3" />}
+                              <span>{m.name.split(' ')[0]}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
@@ -562,7 +742,7 @@ export function OrdersModule({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-5 py-2 text-sm font-medium text-white"
+                  className="rounded-full rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-6 py-2 text-sm font-semibold text-white"
                 >
                   {saving ? 'Saving...' : editingOrder ? 'Save Changes' : 'Create Order'}
                 </button>

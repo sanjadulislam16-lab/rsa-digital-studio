@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Plus, Receipt, Trash2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Wallet, X, Zap } from 'lucide-react';
 import type {
   AuthUser,
   DistributionShare,
@@ -36,6 +36,16 @@ const EXPENSE_CATEGORIES: ExpenseCategory[] = [
 
 const PAYMENT_METHODS: PaymentMethod[] = ['Bank Transfer', 'Cash', 'Online Payment', 'Other'];
 
+function splitPercentagesEqually(shares: DistributionShare[]): DistributionShare[] {
+  if (shares.length === 0) return shares;
+  const base = Math.floor((100 / shares.length) * 100) / 100;
+  const remainder = Number((100 - base * shares.length).toFixed(2));
+  return shares.map((item, idx) => ({
+    ...item,
+    percentage: idx === 0 ? Number((base + remainder).toFixed(2)) : base,
+  }));
+}
+
 // ============================================================================
 // 4. INCOME MANAGEMENT
 // ============================================================================
@@ -61,11 +71,15 @@ export function IncomeModule({
   );
   const [paymentStatus, setPaymentStatus] = React.useState<PaymentStatus>('Paid');
   const [notes, setNotes] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [quickSuccess, setQuickSuccess] = React.useState('');
 
   const totalPaid = incomeTransactions
     .filter((tx) => tx.paymentStatus === 'Paid')
     .reduce((s, tx) => s + tx.amount, 0);
+  const pendingTxList = incomeTransactions.filter((tx) => tx.paymentStatus === 'Pending');
+  const totalPending = pendingTxList.reduce((s, tx) => s + tx.amount, 0);
 
   React.useEffect(() => {
     if (orders.length > 0 && !orders.some((o) => o.id === orderId)) {
@@ -73,44 +87,65 @@ export function IncomeModule({
     }
   }, [orders, orderId]);
 
-  async function handleAddIncome(e: React.FormEvent) {
-    e.preventDefault();
+  const selectedOrder = orders.find((o) => o.id === orderId) || orders[0];
+  const selectedOrderDue = selectedOrder
+    ? Math.max(
+        0,
+        selectedOrder.remainingBalance ??
+          selectedOrder.agreedAmount - (selectedOrder.amountReceived || 0)
+      )
+    : 0;
+
+  async function submitIncomePayload() {
     setError('');
+    setQuickSuccess('');
     const resolvedOrderId = Number(orderId || orders[0]?.id || 0);
     const numericAmount = Number(amount);
     if (!Number.isInteger(resolvedOrderId) || resolvedOrderId <= 0) {
-      setError('Select a valid order before recording a payment.');
-      return;
+      setError('আগে একটি Order সিলেক্ট করুন (Create an order first)।');
+      return false;
     }
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError('Payment amount must be greater than 0.');
-      return;
+      setError('Payment amount 0 এর বেশি হতে হবে।');
+      return false;
     }
     if (!transactionDate || transactionDate.trim().length < 4) {
-      setError('Select a valid payment date.');
-      return;
+      setError('সঠিক তারিখ দিন।');
+      return false;
     }
 
-    const res = await apiFetch('/api/admin/income', {
-      method: 'POST',
-      body: JSON.stringify({
-        orderId: resolvedOrderId,
-        amount: numericAmount,
-        paymentMethod,
-        transactionDate,
-        paymentStatus,
-        notes: notes.trim(),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || 'Could not record payment.');
-    } else {
+    setSaving(true);
+    try {
+      const res = await apiFetch('/api/admin/income', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderId: resolvedOrderId,
+          amount: numericAmount,
+          paymentMethod,
+          transactionDate,
+          paymentStatus,
+          notes: notes.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not record payment.');
+        return false;
+      }
       setShowAdd(false);
       setAmount('');
       setNotes('');
+      setQuickSuccess('পেমেন্ট সফলভাবে যোগ হয়েছে।');
       await onReload();
+      return true;
+    } finally {
+      setSaving(false);
     }
+  }
+
+  async function handleAddIncome(e: React.FormEvent) {
+    e.preventDefault();
+    await submitIncomePayload();
   }
 
   async function handleStatusToggle(tx: IncomeTransaction, nextStatus: PaymentStatus) {
@@ -128,24 +163,163 @@ export function IncomeModule({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-3">
-          <span className="text-xs text-[#BEB4D6]">Verified Received Income (Paid Only)</span>
-          <p className="mt-0.5 font-mono text-xl font-semibold text-emerald-400 tabular-nums">
+      {/* Summary Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-emerald-400/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#BEB4D6]">Received Income (Paid)</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
             {formatMoney(totalPaid, currency)}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setOrderId(orders[0]?.id || 0);
-            setShowAdd(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Record Payment</span>
-        </button>
+        <div className="rounded-xl border border-amber-400/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#BEB4D6]">
+            Pending Invoices ({pendingTxList.length})
+          </span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
+            {formatMoney(totalPending, currency)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#BEB4D6]">Total Income Entries</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#22D3EE] tabular-nums">
+            {incomeTransactions.length}
+          </p>
+        </div>
+      </div>
+
+      {/* Quick Add Income Card */}
+      <div className="rounded-2xl border border-[#22D3EE]/25 bg-gradient-to-br from-[#130C2E]/90 via-[#150E35]/85 to-[#0D1A34]/80 p-5 backdrop-blur-xl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#22D3EE]/15 text-[#22D3EE]">
+              <Zap className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="font-display text-sm font-semibold text-white">
+                Quick Add Income (সহজে পেমেন্ট যোগ করুন)
+              </h3>
+              <p className="text-xs text-[#BEB4D6]">
+                অর্ডার সিলেক্ট করে টাকা লিখুন — অথবা “Fill Due” চাপে বাকি টাকা অটো বসিয়ে দিন।
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOrderId(orders[0]?.id || 0);
+              setShowAdd(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:border-[#22D3EE]/40"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Detailed + Notes</span>
+          </button>
+        </div>
+
+        {orders.length === 0 ? (
+          <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+            এখনো কোনো Order নেই। Income যোগ করার আগে <span className="font-semibold text-white">Orders</span> ট্যাবে গিয়ে একটি অর্ডার তৈরি করুন।
+          </div>
+        ) : (
+          <form onSubmit={handleAddIncome} className="space-y-3">
+            {error && !showAdd && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                {error}
+              </div>
+            )}
+            {quickSuccess && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                {quickSuccess}
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+              <div className="md:col-span-4">
+                <label className="mb-1 block text-[11px] text-[#BEB4D6]">Select Order *</label>
+                <select
+                  required
+                  aria-label="Quick select order"
+                  value={orderId}
+                  onChange={(e) => setOrderId(Number(e.target.value))}
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
+                >
+                  {orders.map((o) => {
+                    const due = Math.max(
+                      0,
+                      o.remainingBalance ?? o.agreedAmount - (o.amountReceived || 0)
+                    );
+                    return (
+                      <option key={o.id} value={o.id}>
+                        {o.orderNumber} — {o.projectName} (Due: {formatMoney(due, currency)})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="md:col-span-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-[11px] text-[#BEB4D6]">Amount ({currency}) *</label>
+                  {selectedOrderDue > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAmount(String(selectedOrderDue))}
+                      className="rounded bg-[#22D3EE]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#22D3EE] hover:bg-[#22D3EE]/25"
+                    >
+                      Fill Due ({formatMoney(selectedOrderDue, currency)})
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  required
+                  placeholder={`e.g. ${selectedOrderDue || 5000}`}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-xs text-white"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-[11px] text-[#BEB4D6]">Method</label>
+                <select
+                  aria-label="Quick payment method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-3 flex items-end gap-2">
+                <div className="flex-1">
+                  <label className="mb-1 block text-[11px] text-[#BEB4D6]">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={transactionDate}
+                    onChange={(e) => setTransactionDate(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg rsa-cta-gradient px-4 text-xs font-semibold text-white shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{saving ? 'Saving...' : 'Add Income'}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
@@ -208,7 +382,7 @@ export function IncomeModule({
             {incomeTransactions.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
-                  No income transactions recorded yet. Click “Record Payment” after creating an order.
+                  এখনো কোনো পেমেন্ট যোগ করা হয়নি। উপরের Quick Add Income ফর্ম দিয়ে সহজেই পেমেন্ট যোগ করুন।
                 </td>
               </tr>
             )}
@@ -218,10 +392,10 @@ export function IncomeModule({
 
       {showAdd && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/95 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-display text-lg font-semibold text-white">
-                Record Client Payment
+                Record Client Payment (Detailed)
               </h3>
               <button type="button" onClick={() => setShowAdd(false)} className="text-[#BEB4D6]">
                 <X className="h-4 w-4" />
@@ -255,7 +429,18 @@ export function IncomeModule({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[#BEB4D6]">Amount ({currency}) *</label>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs text-[#BEB4D6]">Amount ({currency}) *</label>
+                    {selectedOrderDue > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAmount(String(selectedOrderDue))}
+                        className="text-[11px] text-[#22D3EE] hover:underline"
+                      >
+                        Fill Due
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
                     min="1"
@@ -317,10 +502,10 @@ export function IncomeModule({
                 </button>
                 <button
                   type="submit"
-                  disabled={orders.length === 0}
+                  disabled={orders.length === 0 || saving}
                   className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
-                  Save Payment
+                  {saving ? 'Saving...' : 'Save Payment'}
                 </button>
               </div>
             </form>
@@ -330,6 +515,18 @@ export function IncomeModule({
     </div>
   );
 }
+
+const QUICK_EXPENSE_PRESETS: Array<{
+  label: string;
+  title: string;
+  category: ExpenseCategory;
+}> = [
+  { label: 'Meta Ads', title: 'Meta / Social Ads Boost', category: 'Advertising Expenses' },
+  { label: 'Domain & Hosting', title: 'Domain & Hosting Renewal', category: 'Domain & Hosting' },
+  { label: 'Software', title: 'Software / SaaS Subscription', category: 'Software & Subscriptions' },
+  { label: 'Office', title: 'Office Utilities & Supplies', category: 'Office Expenses' },
+  { label: 'Transport', title: 'Client Meeting / Transport', category: 'Transportation' },
+];
 
 // ============================================================================
 // 5. EXPENSE MANAGEMENT
@@ -360,7 +557,15 @@ export function ExpenseModule({
   const [description, setDescription] = React.useState('');
   const [receiptName, setReceiptName] = React.useState('');
   const [receiptDataUrl, setReceiptDataUrl] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [quickSuccess, setQuickSuccess] = React.useState('');
+
+  const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+  const marketingExpenses = expenses
+    .filter((e) => e.category === 'Marketing Expenses' || e.category === 'Advertising Expenses')
+    .reduce((s, e) => s + e.amount, 0);
+  const studioProjectExpenses = Math.max(0, totalExpenses - marketingExpenses);
 
   const filtered = expenses.filter((e) => {
     const matchCat = categoryFilter === 'All' || e.category === categoryFilter;
@@ -389,46 +594,53 @@ export function ExpenseModule({
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setQuickSuccess('');
     const trimmedTitle = title.trim();
     const numericAmount = Number(amount);
     if (trimmedTitle.length < 2) {
-      setError('Expense title must be at least 2 characters.');
+      setError('খরচের নাম কমপক্ষে ২ অক্ষরের হতে হবে।');
       return;
     }
     if (!Number.isFinite(numericAmount) || numericAmount < 0) {
-      setError('Enter a valid expense amount.');
+      setError('সঠিক খরচের পরিমাণ দিন।');
       return;
     }
     if (!expenseDate || expenseDate.trim().length < 4) {
-      setError('Select a valid expense date.');
+      setError('সঠিক তারিখ দিন।');
       return;
     }
 
-    const res = await apiFetch('/api/admin/expenses', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: trimmedTitle,
-        category,
-        amount: numericAmount,
-        expenseDate,
-        paymentMethod,
-        orderId: orderId ? Number(orderId) : null,
-        description: description.trim(),
-        receiptName,
-        receiptDataUrl,
-      }),
-    });
-    if (res.ok) {
-      setShowAdd(false);
-      setTitle('');
-      setAmount('');
-      setDescription('');
-      setReceiptName('');
-      setReceiptDataUrl('');
-      await onReload();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || 'Could not record expense.');
+    setSaving(true);
+    try {
+      const res = await apiFetch('/api/admin/expenses', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: trimmedTitle,
+          category,
+          amount: numericAmount,
+          expenseDate,
+          paymentMethod,
+          orderId: orderId ? Number(orderId) : null,
+          description: description.trim(),
+          receiptName,
+          receiptDataUrl,
+        }),
+      });
+      if (res.ok) {
+        setShowAdd(false);
+        setTitle('');
+        setAmount('');
+        setDescription('');
+        setReceiptName('');
+        setReceiptDataUrl('');
+        setQuickSuccess('খরচ সফলভাবে সেভ হয়েছে।');
+        await onReload();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Could not record expense.');
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -439,6 +651,170 @@ export function ExpenseModule({
 
   return (
     <div className="space-y-6">
+      {/* Summary Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-amber-400/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#BEB4D6]">Total Expenses ({expenses.length})</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
+            {formatMoney(totalExpenses, currency)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#EC4899]/20 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#BEB4D6]">Marketing & Ads</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-pink-400 tabular-nums">
+            {formatMoney(marketingExpenses, currency)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl px-5 py-4">
+          <span className="text-xs text-[#BEB4D6]">Studio & Project Costs</span>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#22D3EE] tabular-nums">
+            {formatMoney(studioProjectExpenses, currency)}
+          </p>
+        </div>
+      </div>
+
+      {/* Quick Add Expense Card */}
+      <div className="rounded-2xl border border-[#A855F7]/25 bg-gradient-to-br from-[#130C2E]/90 via-[#190D35]/85 to-[#220E36]/80 p-5 backdrop-blur-xl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#A855F7]/20 text-[#E879F9]">
+              <Zap className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="font-display text-sm font-semibold text-white">
+                Quick Add Expense (১ ক্লিকে খরচ যোগ করুন)
+              </h3>
+              <p className="text-xs text-[#BEB4D6]">
+                নিচের বাটনে ক্লিক করলে টাইটেল ও ক্যাটাগরি অটো বসে যাবে — শুধু টাকা লিখে সেভ করুন।
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdd(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:border-[#A855F7]/50"
+          >
+            <Receipt className="h-3.5 w-3.5" />
+            <span>Detailed + Receipt</span>
+          </button>
+        </div>
+
+        {/* 1-Click Presets */}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-[#BEB4D6]">Quick Presets:</span>
+          {QUICK_EXPENSE_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => {
+                setTitle(preset.title);
+                setCategory(preset.category);
+                setQuickSuccess('');
+              }}
+              className="rounded-lg border border-white/10 bg-[#0A071A]/75 px-2.5 py-1 text-[11px] text-[#E6E0F4] transition hover:border-[#22D3EE]/45 hover:text-[#22D3EE]"
+            >
+              + {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleAddExpense} className="space-y-3">
+          {error && !showAdd && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              {error}
+            </div>
+          )}
+          {quickSuccess && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+              {quickSuccess}
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-[11px] text-[#BEB4D6]">What was spent? *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                placeholder="e.g. Facebook Ad Boost"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] text-[#BEB4D6]">Category</label>
+              <select
+                aria-label="Quick expense category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+              >
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] text-[#BEB4D6]">Amount ({currency}) *</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-3 py-2 font-mono text-xs text-white"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] text-[#BEB4D6]">For Order / Office</label>
+              <select
+                aria-label="Quick expense linked order"
+                value={orderId}
+                onChange={(e) => setOrderId(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+              >
+                <option value="">Studio Overhead</option>
+                {orders.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.orderNumber} — {o.projectName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3 flex items-end gap-2">
+              <div className="flex-1">
+                <label className="mb-1 block text-[11px] text-[#BEB4D6]">Date</label>
+                <input
+                  type="date"
+                  required
+                  value={expenseDate}
+                  onChange={(e) => setExpenseDate(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#0A071A]/85 px-2.5 py-2 text-xs text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg rsa-cta-gradient px-4 text-xs font-semibold text-white shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{saving ? 'Saving...' : 'Add Expense'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      {/* Filter Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap gap-3">
           <input
@@ -462,15 +838,6 @@ export function ExpenseModule({
             ))}
           </select>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowAdd(true)}
-          className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Expense</span>
-        </button>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl">
@@ -525,7 +892,7 @@ export function ExpenseModule({
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#BEB4D6]">
                   {expenses.length === 0
-                    ? 'No expenses recorded yet. Click “Add Expense” to log studio or project expenses.'
+                    ? 'এখনো কোনো খরচ যোগ করা হয়নি। উপরের Quick Add Expense থেকে সহজেই খরচ যোগ করুন।'
                     : 'No expenses match your search or category filter.'}
                 </td>
               </tr>
@@ -536,9 +903,9 @@ export function ExpenseModule({
 
       {showAdd && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#130C2E]/95 backdrop-blur-xl p-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="font-display text-lg font-semibold text-white">Record Business Expense</h3>
+              <h3 className="font-display text-lg font-semibold text-white">Record Business Expense (Detailed)</h3>
               <button type="button" onClick={() => setShowAdd(false)} className="text-[#BEB4D6]">
                 <X className="h-4 w-4" />
               </button>
@@ -636,8 +1003,12 @@ export function ExpenseModule({
                 <button type="button" onClick={() => setShowAdd(false)} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#BEB4D6]">
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white">
-                  Save Expense
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Save Expense'}
                 </button>
               </div>
             </form>
@@ -1068,16 +1439,21 @@ export function RevenueDistributionModule({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-lg font-semibold text-white">
-            Team Net Profit Revenue Distribution
+            Team Profit Split & Payouts (সহজ লাভ বণ্টন)
           </h2>
           <p className="text-xs text-[#BEB4D6]">
-            Mandatory Basis: Member Earnings = (Project Received Revenue − Applicable Expenses) × Member %
+            Net Profit = Client Received − Project Expenses · প্রত্যেকের শেয়ার % অনুযায়ী অটো হিসাব হয়।
           </p>
         </div>
         {canManageFinance && teamMembers.length > 0 && (
           <button
             type="button"
-            onClick={() => setShowPayoutModal(true)}
+            onClick={() => {
+              setPayoutOrderId('');
+              setPayoutAmount('');
+              setPayoutErr('');
+              setShowPayoutModal(true);
+            }}
             className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white"
           >
             <Wallet className="h-4 w-4" />
@@ -1086,48 +1462,94 @@ export function RevenueDistributionModule({
         )}
       </div>
 
+      {/* Plain-Language 3-Step Profit Split Guide */}
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-[#130C2E]/70 p-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-white/8 bg-[#0A071A]/55 p-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#22D3EE]">
+            Step 1 · Net Profit
+          </span>
+          <p className="mt-1 text-xs text-[#E6E0F4]">
+            ক্লায়েন্টের পেমেন্ট থেকে প্রজেক্ট খরচ বাদ দিয়ে আসল লাভ (Net Profit) বের হয়।
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/8 bg-[#0A071A]/55 p-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E879F9]">
+            Step 2 · Member Share %
+          </span>
+          <p className="mt-1 text-xs text-[#E6E0F4]">
+            নিচে ডিফল্ট % সেট করুন বা “Equal Split” চাপে সব মেম্বারে সমান ভাগ করে দিন।
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/8 bg-[#0A071A]/55 p-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+            Step 3 · Pay Due
+          </span>
+          <p className="mt-1 text-xs text-[#E6E0F4]">
+            টাকা বুঝিয়ে দিলে কার্ডের “Pay Due” বাটনে ক্লিক করে Payout এন্ট্রি দিন।
+          </p>
+        </div>
+      </div>
+
       {memberSummaries.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-8 text-center text-xs text-[#BEB4D6]">
-          No employees or team members added yet. Add members in <span className="text-white font-medium">Team Management</span> to configure profit-sharing percentages and track payouts.
+          এখনো কোনো টিম মেম্বার যোগ করা হয়নি। <span className="text-white font-medium">Team Management</span> থেকে মেম্বার যোগ করলে এখানে শেয়ার % সেট করতে পারবেন।
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {memberSummaries.map((s) => (
-            <div key={s.member.id} className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
-              <p className="font-display text-base font-semibold text-white">{s.member.name}</p>
-              <p className="text-xs text-[#22D3EE]">{s.member.designation}</p>
-              <div className="mt-4 space-y-1.5 border-t border-white/8 pt-3 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-[#BEB4D6]">Calculated Share</span>
-                  <span className="font-mono font-semibold text-white tabular-nums">
-                    {formatMoney(s.totalEarned, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#BEB4D6]">Finalized Earnings</span>
-                  <span className="font-mono text-white/90 tabular-nums">
-                    {formatMoney(s.finalizedEarned, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#BEB4D6]">Provisional Earnings</span>
-                  <span className="font-mono text-[#BEB4D6] tabular-nums">
-                    {formatMoney(s.provisionalEarned, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#BEB4D6]">Paid Out</span>
-                  <span className="font-mono text-emerald-400 tabular-nums">
-                    {formatMoney(s.totalPaidOut, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-white/8 pt-1.5">
-                  <span className="text-[#BEB4D6]">Pending Payout</span>
-                  <span className="font-mono font-semibold text-amber-400 tabular-nums">
-                    {formatMoney(s.pendingPayout, currency)}
-                  </span>
+            <div key={s.member.id} className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-5">
+              <div>
+                <p className="font-display text-base font-semibold text-white">{s.member.name}</p>
+                <p className="text-xs text-[#22D3EE]">{s.member.designation}</p>
+                <div className="mt-4 space-y-1.5 border-t border-white/8 pt-3 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-[#BEB4D6]">Earned Share</span>
+                    <span className="font-mono font-semibold text-white tabular-nums">
+                      {formatMoney(s.totalEarned, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#BEB4D6]">Confirmed (Full Paid)</span>
+                    <span className="font-mono text-white/90 tabular-nums">
+                      {formatMoney(s.finalizedEarned, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#BEB4D6]">In Progress (Partial)</span>
+                    <span className="font-mono text-[#BEB4D6] tabular-nums">
+                      {formatMoney(s.provisionalEarned, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#BEB4D6]">Already Paid</span>
+                    <span className="font-mono text-emerald-400 tabular-nums">
+                      {formatMoney(s.totalPaidOut, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-white/8 pt-1.5">
+                    <span className="text-[#BEB4D6]">Due to Pay</span>
+                    <span className="font-mono font-semibold text-amber-400 tabular-nums">
+                      {formatMoney(s.pendingPayout, currency)}
+                    </span>
+                  </div>
                 </div>
               </div>
+              {canManageFinance && s.pendingPayout > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayoutMemberId(s.member.id);
+                    setPayoutOrderId('');
+                    setPayoutAmount(String(s.pendingPayout));
+                    setPayoutErr('');
+                    setShowPayoutModal(true);
+                  }}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                  <span>Pay Due ({formatMoney(s.pendingPayout, currency)})</span>
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -1140,12 +1562,26 @@ export function RevenueDistributionModule({
             onSubmit={saveDefaultRules}
             className="rounded-xl border border-white/10 bg-[#130C2E]/75 backdrop-blur-xl p-6 lg:col-span-5"
           >
-            <h3 className="font-display text-base font-semibold text-white">
-              Option 1: Default Studio Percentages
-            </h3>
-            <p className="mt-1 text-xs text-[#BEB4D6]">
-              Applied automatically to newly created orders. Updating defaults never alters historical project distributions.
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-display text-base font-semibold text-white">
+                  Default Team Share %
+                </h3>
+                <p className="mt-1 text-xs text-[#BEB4D6]">
+                  নতুন অর্ডারের জন্য অটো ব্যবহার হবে (পুরোনো অর্ডার বদলাবে না)।
+                </p>
+              </div>
+              {defaultDraft.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDefaultDraft((prev) => splitPercentagesEqually(prev))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-medium text-[#22D3EE] hover:bg-[#22D3EE]/20"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Equal Split</span>
+                </button>
+              )}
+            </div>
 
             <div className="mt-4 space-y-3">
               {defaultDraft.length === 0 ? (
@@ -1163,7 +1599,7 @@ export function RevenueDistributionModule({
                         type="number"
                         min="0"
                         max="100"
-                        step="0.5"
+                        step="0.01"
                         aria-label={`Default percentage for ${item.memberName}`}
                         value={item.percentage}
                         onChange={(e) => {
@@ -1182,7 +1618,7 @@ export function RevenueDistributionModule({
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
-              <span className="text-[#BEB4D6]">Allocated / Unallocated</span>
+              <span className="text-[#BEB4D6]">Allocated / Studio Keep</span>
               <span
                 className={`font-mono font-semibold tabular-nums ${
                   defaultValidation.valid ? 'text-emerald-400' : 'text-red-400'
@@ -1200,7 +1636,7 @@ export function RevenueDistributionModule({
               disabled={!defaultValidation.valid || defaultDraft.length === 0}
               className="mt-4 w-full rounded-lg border border-white/15 bg-[#0A071A]/85 px-4 py-2 text-sm font-medium text-white hover:border-[#22D3EE]/50 disabled:opacity-50"
             >
-              Save Default Percentages
+              Save Default Share %
             </button>
           </form>
 
@@ -1212,10 +1648,10 @@ export function RevenueDistributionModule({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-white">
-                  Option 2: Project-Specific Distribution
+                  Project Profit Calculator & Custom Split
                 </h3>
                 <p className="mt-0.5 text-xs text-[#BEB4D6]">
-                  Override percentages for an individual project based on its actual net profit.
+                  কোনো প্রজেক্টের জন্য আলাদা % দিতে চাইলে অর্ডার সিলেক্ট করে সেভ করুন।
                 </p>
               </div>
               <select
@@ -1256,29 +1692,41 @@ export function RevenueDistributionModule({
               </div>
             )}
 
-            <div className="mt-4 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setOrderMode('default')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-                  orderMode === 'default'
-                    ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
-                    : 'border border-white/10 text-[#BEB4D6]'
-                }`}
-              >
-                Use Default Rules
-              </button>
-              <button
-                type="button"
-                onClick={() => setOrderMode('custom')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-                  orderMode === 'custom'
-                    ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
-                    : 'border border-white/10 text-[#BEB4D6]'
-                }`}
-              >
-                Custom Project Override
-              </button>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOrderMode('default')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                    orderMode === 'default'
+                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
+                      : 'border border-white/10 text-[#BEB4D6]'
+                  }`}
+                >
+                  Use Default Rules
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderMode('custom')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                    orderMode === 'custom'
+                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] text-white'
+                      : 'border border-white/10 text-[#BEB4D6]'
+                  }`}
+                >
+                  Custom Project Split
+                </button>
+              </div>
+              {orderMode === 'custom' && orderDraft.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOrderDraft((prev) => splitPercentagesEqually(prev))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-medium text-[#22D3EE] hover:bg-[#22D3EE]/20"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Equal Split</span>
+                </button>
+              )}
             </div>
 
             {livePreview && (
@@ -1302,7 +1750,7 @@ export function RevenueDistributionModule({
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-[#BEB4D6]">Distribution Status</span>
+                  <span className="text-[11px] text-[#BEB4D6]">Status</span>
                   <p className="font-mono text-sm font-semibold text-[#22D3EE]">
                     {livePreview.status}
                   </p>
@@ -1329,7 +1777,7 @@ export function RevenueDistributionModule({
                           type="number"
                           min="0"
                           max="100"
-                          step="0.5"
+                          step="0.01"
                           disabled={orderMode === 'default'}
                           aria-label={`Project percentage for ${memberName}`}
                           value={item.percentage}
@@ -1354,7 +1802,7 @@ export function RevenueDistributionModule({
 
             {livePreview && livePreview.unallocatedProfit > 0 && (
               <p className="mt-3 text-xs text-amber-300 tabular-nums">
-                Unallocated Net Profit ({livePreview.unallocatedPercentage}%):{' '}
+                Studio Reserve ({livePreview.unallocatedPercentage}%):{' '}
                 {formatMoney(livePreview.unallocatedProfit, currency)}
               </p>
             )}
@@ -1366,7 +1814,7 @@ export function RevenueDistributionModule({
               disabled={!orderValidation.valid || !selectedOrder || teamMembers.length === 0}
               className="mt-4 w-full rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(168,85,247,0.45)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              Save & Apply Project Distribution
+              Save & Apply Project Split
             </button>
           </form>
         </div>

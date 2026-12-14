@@ -122,8 +122,9 @@ export function RsaBrandLogo({
 
   return (
     <motion.span
-      whileHover={{ scale: 1.03 }}
+      whileHover={{ scale: 1.05, rotateX: 6, rotateY: -6 }}
       transition={{ duration: 0.22, ease: PREMIUM_EASE }}
+      style={{ perspective: 700, transformStyle: 'preserve-3d' }}
       className="group inline-flex select-none items-center gap-3"
     >
       {customLogoUrl && !imgFailed ? (
@@ -133,18 +134,22 @@ export function RsaBrandLogo({
           draggable={false}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="pointer-events-none h-10 w-10 rounded-lg object-contain transition-transform duration-300 group-hover:rotate-[-4deg]"
+          style={{ transform: 'translateZ(12px)' }}
+          className="pointer-events-none h-10 w-10 rounded-xl object-contain drop-shadow-[0_6px_16px_rgba(34,211,238,0.5)] transition-transform duration-300 group-hover:rotate-[-4deg]"
         />
       ) : (
-        <span className="pointer-events-none transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-110">
-          <RsaBrandEmblem className="h-10 w-10 shrink-0 drop-shadow-[0_0_14px_rgba(34,211,238,0.45)]" />
+        <span
+          style={{ transform: 'translateZ(14px)' }}
+          className="pointer-events-none transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-110"
+        >
+          <RsaBrandEmblem className="h-10 w-10 shrink-0 [filter:drop-shadow(0_2px_0_rgba(124,58,237,0.85))_drop-shadow(0_6px_16px_rgba(34,211,238,0.55))]" />
         </span>
       )}
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-lg font-bold tracking-[0.06em] text-white">
+      <span style={{ transform: 'translateZ(10px)' }} className="flex flex-col leading-none">
+        <span className="font-display text-xl font-extrabold tracking-[0.08em] text-white [text-shadow:0_1px_0_#A855F7,0_2px_0_#7C3AED,0_3px_0_#4C1D95,0_6px_14px_rgba(34,211,238,0.5)]">
           {logoText || 'RSA'}
         </span>
-        <span className="mt-0.5 text-[10px] font-medium tracking-[0.22em] text-[#CBD5E1]">
+        <span className="mt-0.5 text-[10.5px] font-bold tracking-[0.24em] text-[#67E8F9] [text-shadow:0_1px_0_rgba(15,23,42,0.95),0_2px_8px_rgba(34,211,238,0.45)]">
           {subtitle}
         </span>
       </span>
