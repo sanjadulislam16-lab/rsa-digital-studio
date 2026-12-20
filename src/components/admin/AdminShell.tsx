@@ -71,6 +71,7 @@ import {
   MagneticShimmerButton,
   PREMIUM_EASE,
 } from '../public/Motion3DPrimitives';
+import { ThemeToggleButton } from '../../lib/theme';
 
 export interface AdminBootstrapPayload {
   user: AuthUser;
@@ -252,33 +253,33 @@ export function AdminShell({
   }
 
   return (
-    <div className="relative flex min-h-screen overflow-x-clip bg-gradient-to-br from-[#111111] via-[#181715] to-[#1D1C19] text-[#F2EFE9]">
+    <div className="relative flex min-h-screen overflow-x-clip bg-gradient-to-br from-[#141414] via-[#1B1B1D] to-[#141414] text-[#F5F5F5]">
       {/* Ambient Retro Glow Orbs & Floating 3D Spheres */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed left-64 top-0 h-96 w-96 rounded-full bg-[#5C9688]/18 blur-[140px]"
+        className="pointer-events-none fixed left-64 top-0 h-96 w-96 rounded-full bg-[#E84388]/18 blur-[140px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-0 right-10 h-96 w-96 rounded-full bg-[#D6522C]/16 blur-[140px]"
+        className="pointer-events-none fixed bottom-0 right-10 h-96 w-96 rounded-full bg-[#F5A623]/16 blur-[140px]"
       />
       <Floating3DSphere
         className="pointer-events-none fixed right-8 top-24 z-0 hidden h-12 w-12 opacity-60 xl:block"
-        gradient="from-[#7DB3A6] via-[#5C9688] to-[#28473F]"
+        gradient="from-[#F472B6] via-[#E84388] to-[#7A1B45]"
         duration={8}
         amplitude={10}
       />
       <Floating3DSphere
         className="pointer-events-none fixed bottom-10 right-[18%] z-0 hidden h-10 w-10 opacity-50 xl:block"
-        gradient="from-[#E8704D] via-[#D6522C] to-[#7D2912]"
+        gradient="from-[#F16A4C] via-[#F5A623] to-[#8C4B0C]"
         delay={1.4}
         duration={7}
         amplitude={8}
       />
 
       {/* Desktop Sidebar */}
-      <aside className="no-print relative z-20 hidden w-72 shrink-0 flex-col border-r border-[#A6A290]/18 bg-[#141412]/90 backdrop-blur-2xl lg:flex">
-        <div className="border-b border-[#A6A290]/18 px-5 py-4">
+      <aside className="no-print relative z-20 hidden w-72 shrink-0 flex-col border-r border-[#A1A1AA]/18 bg-[#111112]/90 backdrop-blur-2xl lg:flex">
+        <div className="border-b border-[#A1A1AA]/18 px-5 py-4">
           <RsaBrandLogo
             logoText="RSA"
             subtitle="ADMIN STUDIO"
@@ -296,7 +297,7 @@ export function AdminShell({
                 type="button"
                 onClick={() => selectSection(item.id)}
                 className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors whitespace-nowrap ${
-                  active ? 'text-[#FAF8F3]' : 'text-[#A6A290] hover:bg-[#F2EFE9]/[0.06] hover:text-[#F2EFE9]'
+                  active ? 'text-[#FFFFFF]' : 'text-[#A1A1AA] hover:bg-[#F5F5F5]/[0.06] hover:text-[#F5F5F5]'
                 }`}
               >
                 {active && (
@@ -313,14 +314,14 @@ export function AdminShell({
           })}
         </nav>
 
-        <div className="border-t border-[#A6A290]/18 bg-[#F2EFE9]/[0.02] p-4">
+        <div className="border-t border-[#A1A1AA]/18 bg-[#F5F5F5]/[0.02] p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5C9688] via-[#A6A290] to-[#D6522C] text-xs font-bold text-[#FAF8F3] shadow-md">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#E84388] via-[#A1A1AA] to-[#F5A623] text-xs font-bold text-[#FFFFFF] shadow-md">
               {(data.user.name || 'A').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[#FAF8F3]">{data.user.name}</p>
-              <p className="truncate text-[11px] font-medium text-[#7DB3A6]">{data.user.role}</p>
+              <p className="truncate text-xs font-semibold text-[#FFFFFF]">{data.user.name}</p>
+              <p className="truncate text-[11px] font-medium text-[#F472B6]">{data.user.role}</p>
             </div>
           </div>
         </div>
@@ -342,9 +343,9 @@ export function AdminShell({
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ duration: 0.25, ease: PREMIUM_EASE }}
-              className="relative z-10 flex w-72 flex-col border-r border-[#A6A290]/18 bg-[#141412]/95 backdrop-blur-2xl"
+              className="relative z-10 flex w-72 flex-col border-r border-[#A1A1AA]/18 bg-[#111112]/95 backdrop-blur-2xl"
             >
-              <div className="flex items-center justify-between border-b border-[#A6A290]/18 px-5 py-4">
+              <div className="flex items-center justify-between border-b border-[#A1A1AA]/18 px-5 py-4">
                 <RsaBrandLogo
                   logoText="RSA"
                   subtitle="ADMIN STUDIO"
@@ -354,7 +355,7 @@ export function AdminShell({
                   type="button"
                   aria-label="Close sidebar"
                   onClick={() => setSidebarOpen(false)}
-                  className="rounded-lg border border-[#A6A290]/20 p-1.5 text-[#F2EFE9] hover:border-[#5C9688]/60"
+                  className="rounded-lg border border-[#A1A1AA]/20 p-1.5 text-[#F5F5F5] hover:border-[#E84388]/60"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -370,8 +371,8 @@ export function AdminShell({
                       onClick={() => selectSection(item.id)}
                       className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-all ${
                         active
-                          ? 'rsa-nav-active text-[#FAF8F3]'
-                          : 'text-[#A6A290] hover:bg-[#F2EFE9]/[0.06] hover:text-[#F2EFE9]'
+                          ? 'rsa-nav-active text-[#FFFFFF]'
+                          : 'text-[#A1A1AA] hover:bg-[#F5F5F5]/[0.06] hover:text-[#F5F5F5]'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -387,31 +388,32 @@ export function AdminShell({
 
       {/* Main Content */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#A6A290]/18 bg-[#141412]/90 px-6 py-3.5 backdrop-blur-xl">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#A1A1AA]/18 bg-[#111112]/90 px-6 py-3.5 backdrop-blur-xl">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               aria-label="Open admin menu"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-[#A6A290]/25 bg-[#F2EFE9]/[0.04] p-2 text-[#F2EFE9] hover:border-[#5C9688]/60 lg:hidden"
+              className="rounded-xl border border-[#A1A1AA]/25 bg-[#F5F5F5]/[0.04] p-2 text-[#F5F5F5] hover:border-[#E84388]/60 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-medium text-[#7DB3A6]">
+              <p className="truncate text-[11px] font-medium text-[#F472B6]">
                 RSA Digital Studio / {currentNav?.label}
               </p>
-              <h1 className="truncate font-display text-lg font-bold text-[#FAF8F3]">
+              <h1 className="truncate font-display text-lg font-bold text-[#FFFFFF]">
                 {currentNav?.label}
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <ThemeToggleButton />
             <MagneticShimmerButton
               type="button"
               onClick={onViewPublicSite}
-              className="rsa-cta-gradient inline-flex items-center px-4 py-2 text-xs font-semibold text-[#FAF8F3] whitespace-nowrap shrink-0"
+              className="rsa-cta-gradient inline-flex items-center px-4 py-2 text-xs font-semibold text-[#FFFFFF] whitespace-nowrap shrink-0"
             >
               <span>View Public Site</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -419,7 +421,7 @@ export function AdminShell({
             <button
               type="button"
               onClick={onSignOut}
-              className="rsa-btn-3d-glass inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#C2BEB0] hover:border-[#D6522C]/60 hover:text-[#FAF8F3] whitespace-nowrap shrink-0"
+              className="rsa-btn-3d-glass inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#D4D4D8] hover:border-[#F5A623]/60 hover:text-[#FFFFFF] whitespace-nowrap shrink-0"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sign Out</span>

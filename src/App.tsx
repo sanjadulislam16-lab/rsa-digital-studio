@@ -11,6 +11,7 @@ import type {
 import { PublicSite } from './components/public/PublicSite';
 import type { AdminBootstrapPayload } from './components/admin/AdminShell';
 import { FullScreenLoader } from './components/common/LoadingSpinner';
+import { ThemeProvider } from './lib/theme';
 
 const AdminAuthView = React.lazy(() =>
   import('./components/admin/AdminAuthView').then((m) => ({ default: m.AdminAuthView }))
@@ -75,7 +76,7 @@ export default function App() {
       const data = (await res.json()) as PublicSiteData;
       setPublicData(data);
     } catch {
-      setPublicError('RSA Digital Studio লোড করা সম্ভব হচ্ছে না।');
+      setPublicError('Unable to load RSA Digital Studio right now. Please try again.');
     }
   }, []);
 
@@ -235,12 +236,13 @@ export default function App() {
   if (route === 'admin') {
     const adminFallback = (
       <FullScreenLoader
-        message="RSA Digital Studio ওয়ার্কস্পেস লোড হচ্ছে..."
-        submessage="অ্যাডমিন প্যানেল প্রস্তুত করা হচ্ছে"
+        message="Loading RSA Digital Studio Workspace..."
+        submessage="Preparing admin portal"
       />
     );
     return (
-      <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <MotionConfig reducedMotion="user">
         <React.Suspense fallback={adminFallback}>
           {!authToken ? (
             authStatusLoading ? (
@@ -257,8 +259,8 @@ export default function App() {
             )
           ) : !adminData ? (
             authStatusError && !adminLoading ? (
-              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#111111] via-[#181715] to-[#1D1C19] p-6 text-center text-[#F2EFE9]">
-                <p className="text-sm text-[#E8704D]">{authStatusError}</p>
+              <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#141414] p-6 text-center text-[#F5F5F5]">
+                <p className="text-sm text-[#F16A4C]">{authStatusError}</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
@@ -266,14 +268,14 @@ export default function App() {
                       setAuthStatusError('');
                       void loadAdminBootstrap();
                     }}
-                    className="rsa-cta-gradient px-5 py-2 text-xs font-semibold text-[#FAF8F3]"
+                    className="rsa-btn-white px-5 py-2 text-xs font-semibold"
                   >
                     Retry
                   </button>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="rounded-full border border-[#A6A290]/30 px-5 py-2 text-xs text-[#C2BEB0] hover:border-[#5C9688] hover:text-[#F2EFE9]"
+                    className="rounded-full border border-white/20 px-5 py-2 text-xs text-[#A1A1AA] hover:border-white/50 hover:text-white"
                   >
                     Back to Sign In
                   </button>
@@ -292,38 +294,45 @@ export default function App() {
             />
           )}
         </React.Suspense>
-      </MotionConfig>
+        </MotionConfig>
+      </ThemeProvider>
     );
   }
 
   if (publicError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#111111] via-[#181715] to-[#1D1C19] p-6 text-center text-sm text-[#E8704D]">
-        {publicError}
-      </div>
+      <ThemeProvider>
+        <div className="flex min-h-screen items-center justify-center bg-[#141414] p-6 text-center text-sm text-[#F16A4C]">
+          {publicError}
+        </div>
+      </ThemeProvider>
     );
   }
 
   if (!publicData) {
     return (
-      <FullScreenLoader
-        message="RSA Digital Studio লোড হচ্ছে..."
-        submessage="ক্রিয়েটিভ ওয়েবসাইট চালু হচ্ছে"
-      />
+      <ThemeProvider>
+        <FullScreenLoader
+          message="Loading RSA Digital Studio..."
+          submessage="Preparing creative experience"
+        />
+      </ThemeProvider>
     );
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <PublicSite
-        settings={publicData.settings}
-        services={publicData.services}
-        portfolio={publicData.portfolio}
-        team={publicData.team}
-        testimonials={publicData.testimonials}
-        onNavigateAdmin={() => navigateTo('admin')}
-        onRefreshPublic={loadPublicSite}
-      />
-    </MotionConfig>
+    <ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <PublicSite
+          settings={publicData.settings}
+          services={publicData.services}
+          portfolio={publicData.portfolio}
+          team={publicData.team}
+          testimonials={publicData.testimonials}
+          onNavigateAdmin={() => navigateTo('admin')}
+          onRefreshPublic={loadPublicSite}
+        />
+      </MotionConfig>
+    </ThemeProvider>
   );
 }

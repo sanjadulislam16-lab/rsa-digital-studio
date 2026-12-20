@@ -25,7 +25,7 @@ interface Tilt3DCardProps {
 export function Tilt3DCard({
   children,
   className = '',
-  glareColor = 'rgba(92, 150, 136, 0.16)',
+  glareColor = 'rgba(232, 67, 136, 0.16)',
   maxTilt = 9,
   onClick,
   delay = 0,
@@ -271,7 +271,7 @@ export function MagneticShimmerButton({
  */
 export function Floating3DSphere({
   className = '',
-  gradient = 'from-[#7DB3A6] via-[#5C9688] to-[#28473F]',
+  gradient = 'from-[#F472B6] via-[#E84388] to-[#7A1B45]',
   delay = 0,
   duration = 7,
   amplitude = 14,

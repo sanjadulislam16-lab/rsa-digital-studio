@@ -1,31 +1,43 @@
 <!doctype html>
-<html lang="bn" class="dark scroll-smooth">
+<html lang="en" class="dark scroll-smooth" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RSA Digital Studio — সৃজনশীল ভাবনা. ডিজিটাল সমাধান. বাস্তব প্রভাব.</title>
+    <title>RSA Digital Studio — Ideas. Digital Solutions. Real Impact.</title>
     <meta
       name="description"
-      content="RSA Digital Studio সৃজনশীলতা, কৌশল ও প্রযুক্তির সমন্বয়ে ব্র্যান্ড আইডেন্টিটি, ডিজিটাল মার্কেটিং, ভিডিও এডিটিং এবং ফুল-স্ট্যাক ওয়েব সমাধান তৈরি করে।"
+      content="RSA Digital Studio blends creativity, strategy, and full-stack engineering to craft bold brand identities, digital marketing campaigns, video editing, and modern web applications."
     />
     <meta
       property="og:title"
-      content="RSA Digital Studio — সৃজনশীল ভাবনা. ডিজিটাল সমাধান. বাস্তব প্রভাব."
+      content="RSA Digital Studio — Ideas. Digital Solutions. Real Impact."
     />
     <meta
       property="og:description"
-      content="RSA Digital Studio সৃজনশীলতা, কৌশল ও প্রযুক্তির সমন্বয়ে ব্র্যান্ড আইডেন্টিটি, ডিজিটাল মার্কেটিং, ভিডিও এডিটিং এবং ফুল-স্ট্যাক ওয়েব সমাধান তৈরি করে।"
+      content="RSA Digital Studio blends creativity, strategy, and full-stack engineering to craft bold brand identities, digital marketing campaigns, video editing, and modern web applications."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('rsa_studio_theme');
+          if (t === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#111111] text-[#F2EFE9] antialiased selection:bg-[#D6522C]/35 selection:text-[#F2EFE9]">
+  <body class="bg-[#141414] text-[#F5F5F5] antialiased selection:bg-[#E84388]/35 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

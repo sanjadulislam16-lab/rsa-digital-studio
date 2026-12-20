@@ -1144,7 +1144,7 @@ export async function initializeDatabase(): Promise<void> {
 
   await ensureColumnMigrations();
   await seedInitialData();
-  await migrateExistingToBengaliPurple();
+  await migrateExistingToEnglishTheme();
   await migrateDigitalServiceVisualsV2();
   await migrateContactLinksV1();
 }
@@ -1233,32 +1233,32 @@ async function migrateSqliteToSupabaseIfNeeded(): Promise<void> {
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   brandName: 'RSA Digital Studio',
-  tagline: 'সৃজনশীল ভাবনা. ডিজিটাল সমাধান. বাস্তব প্রভাব.',
+  tagline: 'Ideas. Digital Solutions. Real Impact.',
   logoText: 'RSA Digital Studio',
   logoImageUrl: '',
-  heroHeadline: 'সৃজনশীল ধারণাকে বাস্তব ডিজিটাল অভিজ্ঞতায় রূপান্তর করি।',
+  heroHeadline: 'Ideas into Impact.',
   heroDescription:
-    'আমরা সৃজনশীলতা, কৌশল এবং আধুনিক প্রযুক্তির সমন্বয়ে শক্তিশালী ডিজিটাল অভিজ্ঞতা তৈরি করি। ব্র্যান্ড আইডেন্টিটি থেকে শুরু করে উন্নত ওয়েব সলিউশন পর্যন্ত—ডিজিটাল বিশ্বে আপনার ব্যবসার প্রবৃদ্ধিতে আমরা বিশ্বস্ত অংশীদার।',
-  heroImageUrl: '/src/assets/images/hero_digital_services_1796813524383.jpg',
+    'We build memorable brands, high-retention videos, and scalable digital products that move your business forward.',
+  heroImageUrl: '',
   aboutIntro:
-    'RSA Digital Studio একটি বহুমুখী ডিজিটাল ক্রিয়েটিভ ও সফটওয়্যার ইঞ্জিনিয়ারিং এজেন্সি। আমরা উচ্চাকাঙ্ক্ষী উদ্যোক্তা, উদীয়মান ব্র্যান্ড এবং প্রতিষ্ঠানের সাথে কাজ করে অনন্য ব্র্যান্ড আইডেন্টিটি, আধুনিক মোশন কনটেন্ট এবং স্কেলেবল ওয়েব অ্যাপ্লিকেশন নির্মাণ করি।',
+    'RSA Digital Studio is a multidisciplinary creative and software engineering agency. We partner with ambitious founders, growing brands, and enterprises to craft distinctive brand identities, modern motion content, and scalable web applications.',
   aboutMission:
-    'ব্র্যান্ড স্টোরিটেলিং, পারফরম্যান্স মার্কেটিং এবং ফুল-স্ট্যাক সফটওয়্যার ইঞ্জিনিয়ারিংকে একত্রিত করে প্রতিটি পার্টনারের জন্য পরিমাপযোগ্য ডিজিটাল প্রবৃদ্ধি নিশ্চিত করা।',
+    'To combine brand storytelling, performance marketing, and full-stack software engineering to deliver measurable digital growth for every partner.',
   aboutVision:
-    'এমন একটি বিশ্বস্ত ক্রিয়েটিভ টেকনোলজি স্টুডিও হিসেবে নিজেদের প্রতিষ্ঠা করা যেখানে সূক্ষ্ম ডিজাইন এবং টেকসই ব্যবসায়িক সাফল্যের মেলবন্ধন ঘটে।',
+    'To become a trusted creative technology studio where refined design and durable business success meet.',
   aboutValues: [
-    'নিখুঁত কারিগরি মান ও গুণগত উৎকর্ষ',
-    'স্বচ্ছ আর্থিক ও কৌশলগত পরিকল্পনা',
-    'ফলাফল-নির্ভর সৃজনশীল প্রয়োগ',
-    'দীর্ঘমেয়াদী অংশীদারিত্ব ও সহায়তা',
+    'Crafted Visual Clarity',
+    'Transparent Financial Planning',
+    'Data-Backed Execution',
+    'Long-Term Growth Support',
   ],
   aboutPhilosophy:
-    'আমাদের প্রতিটি পিক্সেল, ফ্রেম এবং কোডের লাইন একটি নির্দিষ্ট ব্যবসায়িক লক্ষ্য পূরণে কাজ করে। আমরা সৃজনশীল নির্দেশনার সাথে সুশৃঙ্খল ইঞ্জিনিয়ারিংয়ের সমন্বয় ঘটাই যাতে আপনার ব্র্যান্ড দ্রুত এগিয়ে যায়।',
+    'Every pixel, frame, and line of code serves a clear business objective. We pair creative direction with disciplined engineering so your brand moves forward with confidence.',
   aboutImageUrl: '/src/assets/images/about_digital_team_1796813525884.jpg',
   contactEmail: 'rsa.digitalstudio@gmail.com',
   whatsappNumber: '01608474429',
   messengerUrl: 'https://www.facebook.com/share/1KzJom6dDr/?mibextid=wwXIfr',
-  locationText: 'ঢাকা · বিশ্বব্যাপী ক্লায়েন্ট সেবা',
+  locationText: 'Dhaka · Serving Clients Worldwide',
   socialLinks: {
     facebook: 'https://www.facebook.com/share/1KzJom6dDr/?mibextid=wwXIfr',
     instagram: '',
@@ -1267,87 +1267,79 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
     behance: '',
   },
   footerDescription:
-    'ব্র্যান্ড অথরিটি, হাই-কনভার্টিং ডিজিটাল ক্যাম্পেইন এবং কাস্টম ওয়েব সফটওয়্যার নির্মাণে নিবেদিত আধুনিক ক্রিয়েটিভ ও ফুল-স্ট্যাক ইঞ্জিনিয়ারিং স্টুডিও।',
-  copyrightText: '© ২০২৬ RSA Digital Studio. সর্বস্বত্ব সংরক্ষিত।',
+    'A modern creative and full-stack engineering studio dedicated to brand authority, high-converting digital campaigns, and custom web software.',
+  copyrightText: '© 2026 RSA Digital Studio. All rights reserved.',
   currencySymbol: '৳',
 };
 
 
-const SEEDED_SERVICES_BENGALI = [
+const SEEDED_SERVICES_ENGLISH = [
   {
     slug: 'digital-marketing',
-    title: 'ডিজিটাল মার্কেটিং',
-    tagline: 'অডিয়েন্স গ্রোথ ও পারফরম্যান্স ক্যাম্পেইন',
+    title: 'Digital Marketing',
+    tagline: 'Performance Campaigns & Conversion Funnels',
     description:
-      'ডেটা-নির্ভর অ্যাকুইজিশন ফানেল, সোশ্যাল চ্যানেল গ্রোথ এবং টার্গেটেড পেইড মিডিয়া—যা দর্শকদের আগ্রহকে বাস্তব ব্যবসায়িক আয়ে রূপান্তর করে।',
+      'Data-driven acquisition funnels, social channel growth, and targeted paid media that convert audience attention into measurable revenue.',
     features: [
-      'সোশ্যাল মিডিয়া মার্কেটিং',
-      'ফেসবুক ও ইনস্টাগ্রাম মার্কেটিং',
-      'কনটেন্ট স্ট্র্যাটেজি',
-      'ডিজিটাল অ্যাডভার্টাইজিং',
-      'ক্যাম্পেইন ম্যানেজমেন্ট',
-      'অডিয়েন্স রিসার্চ',
-      'ব্র্যান্ড প্রমোশন',
+      'Meta & Google Ads Management',
+      'Audience & Funnel Architecture',
+      'Social Content Calendar & Reporting',
+      'Campaign Strategy & Optimization',
+      'Brand Promotion & Analytics',
     ],
-    accentColor: '#A855F7',
-    imageUrl: '/src/assets/images/service_digital_marketing_clean_1796813583193.jpg',
+    accentColor: '#E84388',
+    imageUrl: '/src/assets/images/service_dark_digital_marketing_1797784966815.jpg',
     displayOrder: 1,
   },
   {
     slug: 'graphics-design',
-    title: 'গ্রাফিক্স ডিজাইন',
-    tagline: 'অনন্য ভিজ্যুয়াল আইডেন্টিটি ও ব্র্যান্ড অ্যাসেট',
+    title: 'Graphics Design',
+    tagline: 'Brand Identity, UI Visuals & Print Craft',
     description:
-      'সমন্বিত ভিজ্যুয়াল সিস্টেম, আধুনিক টাইপোগ্রাফি এবং প্রিন্ট ও ডিজিটাল মাধ্যমের জন্য আকর্ষণীয় প্রমোশনাল ক্রিয়েটিভ যা তাৎক্ষণিক ব্র্যান্ড পরিচিতি গড়ে তোলে।',
+      'Cohesive visual systems, modern typography, UI/UX concepts, and promotional creatives across digital and print channels that build instant recognition.',
     features: [
-      'লোগো ডিজাইন',
-      'ব্র্যান্ড আইডেন্টিটি',
-      'সোশ্যাল মিডিয়া গ্রাফিক্স',
-      'প্রমোশনাল ব্যানার',
-      'পোস্টার ও ফ্লায়ার',
-      'মার্কেটিং ক্রিয়েটিভস',
+      'Logo & Complete Brand Guidelines',
+      'UI/UX Interface & Design Systems',
+      'Social Media & Ad Creatives',
+      'Packaging & Print Layouts',
+      'Production Vector Source Files',
     ],
-    accentColor: '#C084FC',
-    imageUrl: '/src/assets/images/service_graphic_design_1796813554398.jpg',
+    accentColor: '#F16A4C',
+    imageUrl: '/src/assets/images/service_dark_graphics_design_1797784971169.jpg',
     displayOrder: 2,
   },
   {
     slug: 'video-editing-motion',
-    title: 'ভিডিও এডিটিং ও মোশন গ্রাফিক্স',
-    tagline: 'সিনেমাটিক স্টোরিটেলিং ও ডাইনামিক ভিজ্যুয়াল',
+    title: 'Video Editing',
+    tagline: 'Commercial Reels, Motion Graphics & Sound',
     description:
-      'নিখুঁত পেসিংয়ের কমার্শিয়াল ভিডিও এডিট, হাই-রিটেনশন সোশ্যাল রিলস এবং কাস্টম ২ডি মোশন গ্রাফিক্স যা প্রোডাক্ট লঞ্চ ও ব্র্যান্ড গল্পকে প্রাণবন্ত করে তোলে।',
+      'Crisp commercial video edits, high-retention social reels, and custom 2D motion graphics that bring product launches and brand stories to life.',
     features: [
-      'প্রফেশনাল ভিডিও এডিটিং',
-      'রিলস ও শর্টস',
-      'প্রমোশনাল ভিডিও',
-      'মোশন গ্রাফিক্স',
-      '২ডি অ্যানিমেশন',
-      'ব্র্যান্ড বিজ্ঞাপন',
-      'ভিজ্যুয়াল স্টোরিটেলিং',
+      'High-Retention Reels & Shorts',
+      '2D Motion Graphics & Logo Reveals',
+      'Color Grading & Sound Design',
+      'Commercial & Brand Ad Edits',
+      'Multi-Platform Master Exports',
     ],
-    accentColor: '#A855F7',
-    imageUrl: '/src/assets/images/service_videography_motion_1796813555091.jpg',
+    accentColor: '#F5A623',
+    imageUrl: '/src/assets/images/service_dark_video_editing_1797784971131.jpg',
     displayOrder: 3,
   },
   {
     slug: 'full-stack-web-development',
-    title: 'ফুল-স্ট্যাক ওয়েব ডেভেলপমেন্ট',
-    tagline: 'কাস্টম ওয়েব প্ল্যাটফর্ম ও অপারেশনাল সিস্টেম',
+    title: 'Full Stack Development',
+    tagline: 'React, Node.js, APIs & Custom Admin Portals',
     description:
-      'বিজনেস ওয়েবসাইট, ই-কমার্স প্ল্যাটফর্ম, কাস্টম অ্যাডমিন ড্যাশবোর্ড এবং নিরাপদ API ইন্টিগ্রেশনের এন্ড-টু-এন্ড ইঞ্জিনিয়ারিং—দ্রুতগতি ও স্কেলযোগ্যতার নিশ্চয়তাসহ।',
+      'End-to-end engineering for business websites, e-commerce platforms, custom admin dashboards, and secure REST APIs built for speed and scale.',
     features: [
-      'বিজনেস ওয়েবসাইট',
-      'ই-কমার্স ওয়েবসাইট',
-      'কাস্টম ওয়েব অ্যাপ্লিকেশন',
-      'ফ্রন্টএন্ড ডেভেলপমেন্ট',
-      'ব্যাকএন্ড ডেভেলপমেন্ট',
-      'ডাটাবেজ ইন্টিগ্রেশন',
-      'অ্যাডমিন ড্যাশবোর্ড ডেভেলপমেন্ট',
-      'API ইন্টিগ্রেশন',
+      'Custom Web Apps & Landing Pages',
+      'Admin Dashboards & Database Sync',
+      'Secure Authentication & REST APIs',
+      'Frontend & Backend Architecture',
+      'Speed, SEO & Cloud Deployment',
     ],
-    accentColor: '#C084FC',
-    imageUrl: '/src/assets/images/service_web_development_1796813525506.jpg',
+    accentColor: '#E84388',
+    imageUrl: '/src/assets/images/service_dark_fullstack_dev_1797784968883.jpg',
     displayOrder: 4,
   },
 ];
@@ -1365,7 +1357,7 @@ async function seedInitialData(): Promise<void> {
     );
     await db.run(
       'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
-      ['migration_bn_purple_v2', JSON.stringify({ seededAt: now }), now]
+      ['migration_en_dark_light_v1', JSON.stringify({ seededAt: now }), now]
     );
     await db.run(
       'INSERT INTO website_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING',
@@ -1379,7 +1371,7 @@ async function seedInitialData(): Promise<void> {
   const servicesCount = Number(servicesCountRow?.cnt ?? 0);
 
   if (servicesCount === 0) {
-    for (const s of SEEDED_SERVICES_BENGALI) {
+    for (const s of SEEDED_SERVICES_ENGLISH) {
       await db.insert(
         `INSERT INTO services (slug, title, tagline, description, features_json, accent_color, image_url, display_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1433,14 +1425,16 @@ export async function resetAllStudioData(options?: {
   });
 }
 
-async function migrateExistingToBengaliPurple(): Promise<void> {
-  const migrationKey = 'migration_bn_purple_v2';
+async function migrateExistingToEnglishTheme(): Promise<void> {
+  const migrationKey = 'migration_en_dark_light_v1';
   const alreadyMigrated = await db.get<{ value_json: string }>(
     'SELECT value_json FROM website_settings WHERE key = ?',
     [migrationKey]
   );
 
   if (alreadyMigrated) return;
+
+  const hasBengali = (v: unknown) => typeof v === 'string' && /[\u0980-\u09FF]/.test(v);
 
   try {
     await db.transaction(async (tx) => {
@@ -1456,25 +1450,30 @@ async function migrateExistingToBengaliPurple(): Promise<void> {
         } catch {
           current = {};
         }
-        const isLegacyEnglishHeadline =
-          !current.heroHeadline ||
-          /^[A-Za-z0-9\s.,'&!-]+$/.test(current.heroHeadline.trim());
-        const nextSite: WebsiteSettings = isLegacyEnglishHeadline
-          ? {
-              ...DEFAULT_WEBSITE_SETTINGS,
-              contactEmail: current.contactEmail || DEFAULT_WEBSITE_SETTINGS.contactEmail,
-              whatsappNumber: current.whatsappNumber || DEFAULT_WEBSITE_SETTINGS.whatsappNumber,
-              messengerUrl: current.messengerUrl || DEFAULT_WEBSITE_SETTINGS.messengerUrl,
-              socialLinks: current.socialLinks || DEFAULT_WEBSITE_SETTINGS.socialLinks,
-              currencySymbol: current.currencySymbol || DEFAULT_WEBSITE_SETTINGS.currencySymbol,
-              logoImageUrl: current.logoImageUrl || '',
-              aboutImageUrl: current.aboutImageUrl || DEFAULT_WEBSITE_SETTINGS.aboutImageUrl,
-              heroImageUrl: DEFAULT_WEBSITE_SETTINGS.heroImageUrl,
-            }
-          : {
-              ...DEFAULT_WEBSITE_SETTINGS,
-              ...current,
-            };
+        const nextSite: WebsiteSettings = {
+          ...DEFAULT_WEBSITE_SETTINGS,
+          ...current,
+          tagline: hasBengali(current.tagline) ? DEFAULT_WEBSITE_SETTINGS.tagline : current.tagline || DEFAULT_WEBSITE_SETTINGS.tagline,
+          heroHeadline: hasBengali(current.heroHeadline) ? DEFAULT_WEBSITE_SETTINGS.heroHeadline : current.heroHeadline || DEFAULT_WEBSITE_SETTINGS.heroHeadline,
+          heroDescription: hasBengali(current.heroDescription) ? DEFAULT_WEBSITE_SETTINGS.heroDescription : current.heroDescription || DEFAULT_WEBSITE_SETTINGS.heroDescription,
+          aboutIntro: hasBengali(current.aboutIntro) ? DEFAULT_WEBSITE_SETTINGS.aboutIntro : current.aboutIntro || DEFAULT_WEBSITE_SETTINGS.aboutIntro,
+          aboutMission: hasBengali(current.aboutMission) ? DEFAULT_WEBSITE_SETTINGS.aboutMission : current.aboutMission || DEFAULT_WEBSITE_SETTINGS.aboutMission,
+          aboutVision: hasBengali(current.aboutVision) ? DEFAULT_WEBSITE_SETTINGS.aboutVision : current.aboutVision || DEFAULT_WEBSITE_SETTINGS.aboutVision,
+          aboutValues:
+            Array.isArray(current.aboutValues) &&
+            current.aboutValues.length > 0 &&
+            !current.aboutValues.some((v) => hasBengali(v))
+              ? current.aboutValues
+              : DEFAULT_WEBSITE_SETTINGS.aboutValues,
+          aboutPhilosophy: hasBengali(current.aboutPhilosophy) ? DEFAULT_WEBSITE_SETTINGS.aboutPhilosophy : current.aboutPhilosophy || DEFAULT_WEBSITE_SETTINGS.aboutPhilosophy,
+          locationText: hasBengali(current.locationText) ? DEFAULT_WEBSITE_SETTINGS.locationText : current.locationText || DEFAULT_WEBSITE_SETTINGS.locationText,
+          footerDescription: hasBengali(current.footerDescription) ? DEFAULT_WEBSITE_SETTINGS.footerDescription : current.footerDescription || DEFAULT_WEBSITE_SETTINGS.footerDescription,
+          copyrightText: hasBengali(current.copyrightText) ? DEFAULT_WEBSITE_SETTINGS.copyrightText : current.copyrightText || DEFAULT_WEBSITE_SETTINGS.copyrightText,
+          heroImageUrl:
+            !current.heroImageUrl || current.heroImageUrl.includes('hero_digital_services_1796813524383')
+              ? ''
+              : current.heroImageUrl,
+        };
         await tx.run(
           "UPDATE website_settings SET value_json = ?, updated_at = ? WHERE key = 'site'",
           [JSON.stringify(nextSite), now]
@@ -1487,12 +1486,12 @@ async function migrateExistingToBengaliPurple(): Promise<void> {
         ]);
       }
 
-      for (const s of SEEDED_SERVICES_BENGALI) {
+      for (const s of SEEDED_SERVICES_ENGLISH) {
         const currentService = await tx.get<{ title: string }>(
           'SELECT title FROM services WHERE slug = ?',
           [s.slug]
         );
-        if (currentService && /^[A-Za-z0-9\s&/-]+$/.test(currentService.title.trim())) {
+        if (currentService && hasBengali(currentService.title)) {
           await tx.run(
             `UPDATE services
              SET title = ?, tagline = ?, description = ?, features_json = ?, accent_color = ?, image_url = ?
@@ -1516,7 +1515,7 @@ async function migrateExistingToBengaliPurple(): Promise<void> {
       );
     });
   } catch (err) {
-    console.error('Migration to Bengali/Purple failed:', err);
+    console.error('Migration to English theme failed:', err);
   }
 }
 
@@ -1560,7 +1559,7 @@ async function migrateDigitalServiceVisualsV2(): Promise<void> {
         );
       }
 
-      for (const s of SEEDED_SERVICES_BENGALI) {
+      for (const s of SEEDED_SERVICES_ENGLISH) {
         await tx.run('UPDATE services SET image_url = ? WHERE slug = ?', [s.imageUrl, s.slug]);
       }
 
