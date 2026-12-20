@@ -480,7 +480,13 @@ export function TeamMemberModal({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-medium capitalize text-white hover:border-[#E84388]"
                 >
-                  <span>{platform}</span>
+                  <span>
+                    {platform === 'website'
+                      ? 'Portfolio'
+                      : platform === 'linkedin'
+                      ? 'LinkedIn'
+                      : platform}
+                  </span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               ) : null

@@ -123,6 +123,42 @@ function sanitizeSafeUrl(url: string | undefined): string {
   return '';
 }
 
+function sanitizeExternalLink(url: string | undefined): string {
+  if (!url) return '';
+  let trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^(?!https?:\/\/|mailto:|tel:)([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(trimmed)) {
+    trimmed = `https://${trimmed}`;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+function sanitizeProfileImageUrl(url: string | undefined): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    if (trimmed.length <= 900_000) return trimmed;
+    return '';
+  }
+  return sanitizeSafeUrl(trimmed);
+}
+
+function sanitizeSocialLinksMap(raw: Record<string, string> | undefined): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, string> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    const cleanKey = key.trim().toLowerCase().slice(0, 32);
+    if (!cleanKey) continue;
+    const cleanUrl = sanitizeExternalLink(typeof val === 'string' ? val : '');
+    if (cleanUrl) out[cleanKey] = cleanUrl;
+  }
+  return out;
+}
+
 function getClientIp(req: express.Request): string {
   const fwd = req.headers['x-forwarded-for'];
   const raw = Array.isArray(fwd)
@@ -2875,9 +2911,9 @@ const teamMemberSchema = z.object({
   department: z.string().trim().max(100).optional().default(''),
   joiningDate: z.string().trim().max(30).optional().default(''),
   notes: z.string().trim().max(1500).optional().default(''),
-  profileImage: z.string().trim().max(2000).optional().default(''),
+  profileImage: z.string().trim().max(900_000).optional().default(''),
   skills: z.array(z.string().trim().max(80)).optional().default([]),
-  socialLinks: z.record(z.string(), z.string()).optional().default({}),
+  socialLinks: z.record(z.string(), z.string().max(1000)).optional().default({}),
 });
 
 app.post(
@@ -2912,9 +2948,9 @@ app.post(
             d.department,
             d.joiningDate,
             d.notes,
-            sanitizeSafeUrl(d.profileImage),
+            sanitizeProfileImageUrl(d.profileImage),
             JSON.stringify(d.skills),
-            JSON.stringify(d.socialLinks),
+            JSON.stringify(sanitizeSocialLinksMap(d.socialLinks)),
             nextOrder,
           ]
         );
@@ -2979,9 +3015,9 @@ app.put(
           d.department !== undefined ? d.department : existing.department || '',
           d.joiningDate !== undefined ? d.joiningDate : existing.joining_date || '',
           d.notes !== undefined ? d.notes : existing.notes || '',
-          d.profileImage !== undefined ? sanitizeSafeUrl(d.profileImage) : existing.profile_image,
+          d.profileImage !== undefined ? sanitizeProfileImageUrl(d.profileImage) : existing.profile_image,
           d.skills ? JSON.stringify(d.skills) : existing.skills_json,
-          d.socialLinks ? JSON.stringify(d.socialLinks) : existing.social_links_json,
+          d.socialLinks ? JSON.stringify(sanitizeSocialLinksMap(d.socialLinks)) : existing.social_links_json,
           id,
         ]
       );

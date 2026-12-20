@@ -22,7 +22,15 @@ import type {
   TeamEarningRecord,
 } from '../../types/studio';
 import type { CompanyFinancialSummary } from '../../lib/finance';
+import { motion } from 'motion/react';
 import { Tilt3DCard } from '../public/Motion3DPrimitives';
+import {
+  AdminCountUp,
+  AdminMoneyCountUp,
+  AdminMotionPanel,
+  AdminStaggerGrid,
+  AdminStaggerItem,
+} from './AdminMotionPrimitives';
 
 interface OverviewModuleProps {
   user: AuthUser;
@@ -124,103 +132,127 @@ export function OverviewModule({
 
   return (
     <div className="space-y-8">
-      {/* 3D Interactive KPI Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.22)" className={kpiCardClass}>
-          <p className="text-xs font-medium text-[#A1A1AA]">Total Orders</p>
-          <p className="mt-2 font-display text-2xl font-bold text-[#FFFFFF] tabular-nums">
-            {orders.length}
-          </p>
-        </Tilt3DCard>
-        <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
-          <p className="text-xs font-medium text-[#A1A1AA]">Active Projects</p>
-          <p className="mt-2 font-display text-2xl font-bold text-[#F16A4C] tabular-nums">
-            {activeProjects}
-          </p>
-        </Tilt3DCard>
-        <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
-          <p className="text-xs font-medium text-[#A1A1AA]">Completed Projects</p>
-          <p className="mt-2 font-display text-2xl font-bold text-[#F472B6] tabular-nums">
-            {completedProjects}
-          </p>
-        </Tilt3DCard>
-        <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.20)" className={kpiCardClass}>
-          <p className="text-xs font-medium text-[#A1A1AA]">Pending Orders</p>
-          <p className="mt-2 font-display text-2xl font-bold text-amber-400 tabular-nums">
-            {pendingOrders}
-          </p>
-        </Tilt3DCard>
+      {/* 3D Interactive KPI Grid with rapid 0 -> target count-up */}
+      <AdminStaggerGrid className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <AdminStaggerItem>
+          <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.22)" className={kpiCardClass}>
+            <p className="text-xs font-medium text-[#A1A1AA]">Total Orders</p>
+            <p className="mt-2 font-display text-2xl font-bold text-[#FFFFFF]">
+              <AdminCountUp value={orders.length} />
+            </p>
+          </Tilt3DCard>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
+            <p className="text-xs font-medium text-[#A1A1AA]">Active Projects</p>
+            <p className="mt-2 font-display text-2xl font-bold text-[#F16A4C]">
+              <AdminCountUp value={activeProjects} />
+            </p>
+          </Tilt3DCard>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
+            <p className="text-xs font-medium text-[#A1A1AA]">Completed Projects</p>
+            <p className="mt-2 font-display text-2xl font-bold text-[#F472B6]">
+              <AdminCountUp value={completedProjects} />
+            </p>
+          </Tilt3DCard>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.20)" className={kpiCardClass}>
+            <p className="text-xs font-medium text-[#A1A1AA]">Pending Orders</p>
+            <p className="mt-2 font-display text-2xl font-bold text-amber-400">
+              <AdminCountUp value={pendingOrders} />
+            </p>
+          </Tilt3DCard>
+        </AdminStaggerItem>
 
         {canViewFinance && financialSummary && (
           <>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">Total Received Income</p>
-              <p className="mt-2 font-mono text-xl font-bold text-[#F472B6] tabular-nums">
-                {formatMoney(financialSummary.totalReceivedRevenue, currency)}
-              </p>
-            </Tilt3DCard>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">Total Expenses</p>
-              <p className="mt-2 font-mono text-xl font-bold text-[#F5F5F5] tabular-nums">
-                {formatMoney(financialSummary.totalBusinessExpenses, currency)}
-              </p>
-            </Tilt3DCard>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(166,162,144,0.20)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">Marketing Expenses</p>
-              <p className="mt-2 font-mono text-xl font-bold text-[#F5F5F5] tabular-nums">
-                {formatMoney(financialSummary.totalMarketingExpenses, currency)}
-              </p>
-            </Tilt3DCard>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">Net Business Profit</p>
-              <p
-                className={`mt-2 font-mono text-xl font-bold tabular-nums ${
-                  financialSummary.netBusinessProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
-                }`}
-              >
-                {formatMoney(financialSummary.netBusinessProfit, currency)}
-              </p>
-            </Tilt3DCard>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">Outstanding Payments</p>
-              <p className="mt-2 font-mono text-xl font-bold text-amber-400 tabular-nums">
-                {formatMoney(financialSummary.outstandingPayments, currency)}
-              </p>
-            </Tilt3DCard>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">Total Received Income</p>
+                <p className="mt-2 font-mono text-xl font-bold text-[#F472B6]">
+                  <AdminMoneyCountUp amount={financialSummary.totalReceivedRevenue} currency={currency} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">Total Expenses</p>
+                <p className="mt-2 font-mono text-xl font-bold text-[#F5F5F5]">
+                  <AdminMoneyCountUp amount={financialSummary.totalBusinessExpenses} currency={currency} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(166,162,144,0.20)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">Marketing Expenses</p>
+                <p className="mt-2 font-mono text-xl font-bold text-[#F5F5F5]">
+                  <AdminMoneyCountUp amount={financialSummary.totalMarketingExpenses} currency={currency} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">Net Business Profit</p>
+                <p
+                  className={`mt-2 font-mono text-xl font-bold ${
+                    financialSummary.netBusinessProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  <AdminMoneyCountUp amount={financialSummary.netBusinessProfit} currency={currency} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">Outstanding Payments</p>
+                <p className="mt-2 font-mono text-xl font-bold text-amber-400">
+                  <AdminMoneyCountUp amount={financialSummary.outstandingPayments} currency={currency} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
           </>
         )}
 
         {canViewOps && (
           <>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.22)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">Upcoming Meetings</p>
-              <p className="mt-2 font-display text-2xl font-bold text-[#FFFFFF] tabular-nums">
-                {upcomingMeetings.length}
-              </p>
-            </Tilt3DCard>
-            <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
-              <p className="text-xs font-medium text-[#A1A1AA]">New Client Inquiries</p>
-              <p className="mt-2 font-display text-2xl font-bold text-[#F16A4C] tabular-nums">
-                {newInquiries}
-              </p>
-            </Tilt3DCard>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.22)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">Upcoming Meetings</p>
+                <p className="mt-2 font-display text-2xl font-bold text-[#FFFFFF]">
+                  <AdminCountUp value={upcomingMeetings.length} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
+            <AdminStaggerItem>
+              <Tilt3DCard maxTilt={6} glareColor="rgba(245,166,35,0.22)" className={kpiCardClass}>
+                <p className="text-xs font-medium text-[#A1A1AA]">New Client Inquiries</p>
+                <p className="mt-2 font-display text-2xl font-bold text-[#F16A4C]">
+                  <AdminCountUp value={newInquiries} />
+                </p>
+              </Tilt3DCard>
+            </AdminStaggerItem>
           </>
         )}
 
         {user.role === 'Team Member' && (
-          <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
-            <p className="text-xs font-medium text-[#A1A1AA]">My Net-Profit Share</p>
-            <p className="mt-2 font-mono text-xl font-bold text-emerald-400 tabular-nums">
-              {formatMoney(myEarningsTotal, currency)}
-            </p>
-          </Tilt3DCard>
+          <AdminStaggerItem>
+            <Tilt3DCard maxTilt={6} glareColor="rgba(232,67,136,0.24)" className={kpiCardClass}>
+              <p className="text-xs font-medium text-[#A1A1AA]">My Net-Profit Share</p>
+              <p className="mt-2 font-mono text-xl font-bold text-emerald-400">
+                <AdminMoneyCountUp amount={myEarningsTotal} currency={currency} />
+              </p>
+            </Tilt3DCard>
+          </AdminStaggerItem>
         )}
-      </div>
+      </AdminStaggerGrid>
 
       {/* Charts */}
       {canViewFinance && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-6 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.45)] lg:col-span-7">
+          <AdminMotionPanel delay={0.08} className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-6 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.45)] lg:col-span-7">
             <h2 className="font-display text-base font-bold text-[#FFFFFF]">
               Monthly Revenue, Expenses & Net Profit
             </h2>
@@ -246,16 +278,16 @@ export function OverviewModule({
                         color: '#F5F5F5',
                       }}
                     />
-                    <Bar dataKey="revenue" name="Received Income" fill="#E84388" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="expenses" name="Expenses" fill="#F5A623" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="profit" name="Net Profit" fill="#A1A1AA" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="revenue" name="Received Income" fill="#E84388" radius={[6, 6, 0, 0]} isAnimationActive animationDuration={600} />
+                    <Bar dataKey="expenses" name="Expenses" fill="#F5A623" radius={[6, 6, 0, 0]} isAnimationActive animationDuration={650} />
+                    <Bar dataKey="profit" name="Net Profit" fill="#A1A1AA" radius={[6, 6, 0, 0]} isAnimationActive animationDuration={700} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
             </div>
-          </div>
+          </AdminMotionPanel>
 
-          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-6 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.45)] lg:col-span-5">
+          <AdminMotionPanel delay={0.14} className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-6 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.45)] lg:col-span-5">
             <h2 className="font-display text-base font-bold text-[#FFFFFF]">
               Expense Categories & Service Mix
             </h2>
@@ -278,7 +310,8 @@ export function OverviewModule({
                       cy="50%"
                       innerRadius={44}
                       outerRadius={72}
-                      isAnimationActive={false}
+                      isAnimationActive
+                      animationDuration={650}
                     >
                       {expenseBreakdown.map((entry, idx) => (
                         <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
@@ -320,27 +353,36 @@ export function OverviewModule({
                 </div>
               ))}
             </div>
-          </div>
+          </AdminMotionPanel>
         </div>
       )}
 
       {/* Recent Operational Feeds */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-5 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.4)]">
+        <AdminMotionPanel delay={0.18} className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-5 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.4)]">
           <div className="flex items-center justify-between border-b border-[#A1A1AA]/18 pb-3">
             <h3 className="font-display text-base font-bold text-[#FFFFFF]">Recent Orders</h3>
-            <button
+            <motion.button
               type="button"
+              whileHover={{ x: 2 }}
+              whileTap={{ scale: 0.96 }}
               onClick={() => onNavigateSection('orders')}
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#F472B6] transition-colors hover:text-[#FFFFFF]"
             >
               <span>Manage All</span>
               <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            </motion.button>
           </div>
           <div className="mt-3 divide-y divide-[#A1A1AA]/12">
-            {orders.slice(0, 5).map((o) => (
-              <div key={o.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+            {orders.slice(0, 5).map((o, idx) => (
+              <motion.div
+                key={o.id}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.22 + idx * 0.04, duration: 0.28 }}
+                whileHover={{ x: 4 }}
+                className="flex items-center justify-between gap-4 py-3 text-sm"
+              >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-[#FFFFFF]">{o.projectName}</p>
                   <p className="text-xs text-[#A1A1AA]">
@@ -352,32 +394,41 @@ export function OverviewModule({
                     {formatMoney(o.agreedAmount, currency)}
                   </span>
                 )}
-              </div>
+              </motion.div>
             ))}
             {orders.length === 0 && (
               <p className="py-6 text-center text-sm text-[#A1A1AA]">No orders yet.</p>
             )}
           </div>
-        </div>
+        </AdminMotionPanel>
 
         {canViewOps && (
-          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-5 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.4)]">
+          <AdminMotionPanel delay={0.22} className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-5 backdrop-blur-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,0.4)]">
             <div className="flex items-center justify-between border-b border-[#A1A1AA]/18 pb-3">
               <h3 className="font-display text-base font-bold text-[#FFFFFF]">
                 Upcoming & Requested Meetings
               </h3>
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ x: 2 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => onNavigateSection('bookings')}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#F472B6] transition-colors hover:text-[#FFFFFF]"
               >
                 <span>Open Bookings</span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              </motion.button>
             </div>
             <div className="mt-3 divide-y divide-[#A1A1AA]/12">
-              {upcomingMeetings.slice(0, 5).map((m) => (
-                <div key={m.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+              {upcomingMeetings.slice(0, 5).map((m, idx) => (
+                <motion.div
+                  key={m.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.24 + idx * 0.04, duration: 0.28 }}
+                  whileHover={{ x: 4 }}
+                  className="flex items-center justify-between gap-4 py-3 text-sm"
+                >
                   <div className="min-w-0">
                     <p className="truncate font-medium text-[#FFFFFF]">{m.clientName}</p>
                     <p className="text-xs text-[#A1A1AA]">
@@ -386,7 +437,7 @@ export function OverviewModule({
                     </p>
                   </div>
                   <span className="font-mono text-xs font-semibold text-[#F16A4C] shrink-0">{m.status}</span>
-                </div>
+                </motion.div>
               ))}
               {upcomingMeetings.length === 0 && (
                 <p className="py-6 text-center text-sm text-[#A1A1AA]">
@@ -394,7 +445,7 @@ export function OverviewModule({
                 </p>
               )}
             </div>
-          </div>
+          </AdminMotionPanel>
         )}
       </div>
     </div>

@@ -21,6 +21,12 @@ import {
 } from '../../lib/finance';
 import { formatMoney } from './OverviewModule';
 import { Spinner } from '../common/LoadingSpinner';
+import {
+  AdminCountUp,
+  AdminMoneyCountUp,
+  AdminStaggerGrid,
+  AdminStaggerItem,
+} from './AdminMotionPrimitives';
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'Marketing Expenses',
@@ -165,28 +171,34 @@ export function IncomeModule({
   return (
     <div className="space-y-6">
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-emerald-400/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#A1A1AA]">Received Income (Paid)</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
-            {formatMoney(totalPaid, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-amber-400/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#A1A1AA]">
-            Pending Invoices ({pendingTxList.length})
-          </span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
-            {formatMoney(totalPending, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#A1A1AA]">Total Income Entries</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#F472B6] tabular-nums">
-            {incomeTransactions.length}
-          </p>
-        </div>
-      </div>
+      <AdminStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-emerald-400/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4 transition-transform hover:-translate-y-0.5 hover:border-emerald-400/45">
+            <span className="text-xs text-[#A1A1AA]">Received Income (Paid)</span>
+            <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400">
+              <AdminMoneyCountUp amount={totalPaid} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-amber-400/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4 transition-transform hover:-translate-y-0.5 hover:border-amber-400/45">
+            <span className="text-xs text-[#A1A1AA]">
+              Pending Invoices (<AdminCountUp value={pendingTxList.length} />)
+            </span>
+            <p className="mt-1 font-mono text-2xl font-semibold text-amber-400">
+              <AdminMoneyCountUp amount={totalPending} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4 transition-transform hover:-translate-y-0.5 hover:border-[#E84388]/45">
+            <span className="text-xs text-[#A1A1AA]">Total Income Entries</span>
+            <p className="mt-1 font-mono text-2xl font-semibold text-[#F472B6]">
+              <AdminCountUp value={incomeTransactions.length} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+      </AdminStaggerGrid>
 
       {/* Quick Add Income Card */}
       <div className="rounded-2xl border border-[#E84388]/35 bg-gradient-to-br from-[#1B1B1D]/95 via-[#1B1B1D]/90 to-[#1E161B]/85 p-5 backdrop-blur-xl">
@@ -659,26 +671,34 @@ export function ExpenseModule({
   return (
     <div className="space-y-6">
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-amber-400/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#A1A1AA]">Total Expenses ({expenses.length})</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
-            {formatMoney(totalExpenses, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#F5A623]/25 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#A1A1AA]">Marketing & Ads</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#F16A4C] tabular-nums">
-            {formatMoney(marketingExpenses, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4">
-          <span className="text-xs text-[#A1A1AA]">Studio & Project Costs</span>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#F472B6] tabular-nums">
-            {formatMoney(studioProjectExpenses, currency)}
-          </p>
-        </div>
-      </div>
+      <AdminStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-amber-400/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4 transition-transform hover:-translate-y-0.5 hover:border-amber-400/45">
+            <span className="text-xs text-[#A1A1AA]">
+              Total Expenses (<AdminCountUp value={expenses.length} />)
+            </span>
+            <p className="mt-1 font-mono text-2xl font-semibold text-amber-400">
+              <AdminMoneyCountUp amount={totalExpenses} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#F5A623]/25 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4 transition-transform hover:-translate-y-0.5 hover:border-[#F5A623]/55">
+            <span className="text-xs text-[#A1A1AA]">Marketing & Ads</span>
+            <p className="mt-1 font-mono text-2xl font-semibold text-[#F16A4C]">
+              <AdminMoneyCountUp amount={marketingExpenses} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-5 py-4 transition-transform hover:-translate-y-0.5 hover:border-[#E84388]/45">
+            <span className="text-xs text-[#A1A1AA]">Studio & Project Costs</span>
+            <p className="mt-1 font-mono text-2xl font-semibold text-[#F472B6]">
+              <AdminMoneyCountUp amount={studioProjectExpenses} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+      </AdminStaggerGrid>
 
       {/* Quick Add Expense Card */}
       <div className="rounded-2xl border border-[#F5A623]/35 bg-gradient-to-br from-[#1B1B1D]/95 via-[#1F1816]/90 to-[#221814]/85 p-5 backdrop-blur-xl">
@@ -1105,48 +1125,60 @@ export function FinancialOverviewModule({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#A1A1AA]">Total Agreed Project Value</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
-            {formatMoney(summary.totalProjectValue, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#A1A1AA]">Total Received Revenue</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#F472B6] tabular-nums">
-            {formatMoney(summary.totalReceivedRevenue, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#A1A1AA]">Outstanding Client Payments</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-amber-400 tabular-nums">
-            {formatMoney(summary.outstandingPayments, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#A1A1AA]">Total Business Expenses</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
-            {formatMoney(summary.totalBusinessExpenses, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#A1A1AA]">Total Marketing & Ad Expenses</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
-            {formatMoney(summary.totalMarketingExpenses, currency)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-          <p className="text-xs text-[#A1A1AA]">Net Business Profit</p>
-          <p
-            className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
-              summary.netBusinessProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
-            }`}
-          >
-            {formatMoney(summary.netBusinessProfit, currency)}
-          </p>
-        </div>
-      </div>
+      <AdminStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5 transition-transform hover:-translate-y-0.5 hover:border-[#E84388]/40">
+            <p className="text-xs text-[#A1A1AA]">Total Agreed Project Value</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-white">
+              <AdminMoneyCountUp amount={summary.totalProjectValue} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5 transition-transform hover:-translate-y-0.5 hover:border-[#E84388]/40">
+            <p className="text-xs text-[#A1A1AA]">Total Received Revenue</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-[#F472B6]">
+              <AdminMoneyCountUp amount={summary.totalReceivedRevenue} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5 transition-transform hover:-translate-y-0.5 hover:border-amber-400/40">
+            <p className="text-xs text-[#A1A1AA]">Outstanding Client Payments</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-amber-400">
+              <AdminMoneyCountUp amount={summary.outstandingPayments} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5 transition-transform hover:-translate-y-0.5 hover:border-[#E84388]/40">
+            <p className="text-xs text-[#A1A1AA]">Total Business Expenses</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-white">
+              <AdminMoneyCountUp amount={summary.totalBusinessExpenses} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5 transition-transform hover:-translate-y-0.5 hover:border-[#E84388]/40">
+            <p className="text-xs text-[#A1A1AA]">Total Marketing & Ad Expenses</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-white">
+              <AdminMoneyCountUp amount={summary.totalMarketingExpenses} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5 transition-transform hover:-translate-y-0.5 hover:border-emerald-400/40">
+            <p className="text-xs text-[#A1A1AA]">Net Business Profit</p>
+            <p
+              className={`mt-1 font-mono text-2xl font-semibold ${
+                summary.netBusinessProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
+              }`}
+            >
+              <AdminMoneyCountUp amount={summary.netBusinessProfit} currency={currency} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+      </AdminStaggerGrid>
 
       <div className="overflow-x-auto rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl">
         <div className="border-b border-[#A1A1AA]/20 px-5 py-3">

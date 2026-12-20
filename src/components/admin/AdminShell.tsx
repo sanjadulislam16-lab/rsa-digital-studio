@@ -292,9 +292,12 @@ export function AdminShell({
             const Icon = item.icon;
             const active = currentNav?.id === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileHover={{ x: 3 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: 'spring', stiffness: 450, damping: 28 }}
                 onClick={() => selectSection(item.id)}
                 className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors whitespace-nowrap ${
                   active ? 'text-[#FFFFFF]' : 'text-[#A1A1AA] hover:bg-[#F5F5F5]/[0.06] hover:text-[#F5F5F5]'
@@ -309,7 +312,7 @@ export function AdminShell({
                 )}
                 <Icon className="relative z-10 h-4 w-4 shrink-0" />
                 <span className="relative z-10 truncate">{item.label}</span>
-              </button>
+              </motion.button>
             );
           })}
         </nav>
@@ -398,13 +401,23 @@ export function AdminShell({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="min-w-0">
-              <p className="truncate text-[11px] font-medium text-[#F472B6]">
-                RSA Digital Studio / {currentNav?.label}
-              </p>
-              <h1 className="truncate font-display text-lg font-bold text-[#FFFFFF]">
-                {currentNav?.label}
-              </h1>
+            <div className="min-w-0 overflow-hidden">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentNav?.id || 'overview'}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2, ease: PREMIUM_EASE }}
+                >
+                  <p className="truncate text-[11px] font-medium text-[#F472B6]">
+                    RSA Digital Studio / {currentNav?.label}
+                  </p>
+                  <h1 className="truncate font-display text-lg font-bold text-[#FFFFFF]">
+                    {currentNav?.label}
+                  </h1>
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
 

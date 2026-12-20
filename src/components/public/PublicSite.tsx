@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  Globe,
+  Linkedin,
   Mail,
   Menu,
   MessageCircle,
@@ -46,6 +48,14 @@ import {
 } from './Motion3DPrimitives';
 import { Spinner } from '../common/LoadingSpinner';
 import { ThemeToggleButton } from '../../lib/theme';
+import {
+  HeroStatCounter,
+  KineticChars,
+  KineticEyebrow,
+  KineticLine,
+  KineticWords,
+  TypewriterAccent,
+} from './AnimatedTypography';
 
 const HAS_BENGALI = /[\u0980-\u09FF]/;
 function preferEnglish(value: string | undefined, fallback: string): string {
@@ -668,28 +678,55 @@ export function PublicSite({
         {/* Centered Editorial 3-Column Hero Section */}
         <section id="home" className="relative pt-10 pb-14 lg:pt-14 lg:pb-16">
           <div className="mx-auto max-w-[1200px] px-6">
-            {/* Centered Massive 2-Line Headline */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, ease: PREMIUM_EASE }}
-              className="mx-auto max-w-4xl text-center"
-            >
+            {/* Centered Massive Editorial Headline with 3D Kinetic Typography */}
+            <div className="mx-auto max-w-4xl text-center">
               <h1
-                className="font-display font-bold tracking-tight"
+                className="font-display font-extrabold"
                 style={{
-                  fontSize: 'clamp(3rem, 7.2vw, 5.75rem)',
-                  lineHeight: 1.03,
+                  fontSize: 'clamp(3.25rem, 7.8vw, 6.2rem)',
+                  lineHeight: 0.98,
                   textWrap: 'balance',
                 }}
               >
                 <span className="block">
-                  <span className="text-white">Ideas</span>{' '}
-                  <span className="text-[#5E5E62]">into</span>
+                  <KineticLine immediate delay={0.04}>
+                    <span className="text-white">Ideas</span>
+                  </KineticLine>{' '}
+                  <KineticLine immediate delay={0.14}>
+                    <span className="font-editorial italic font-normal text-[#7E7E85] text-[1.12em] pr-1">
+                      into
+                    </span>
+                  </KineticLine>
                 </span>
-                <span className="rsa-gradient-text block pb-2">Impact.</span>
+                <span className="block mt-1">
+                  <KineticChars
+                    text="Impact."
+                    delay={0.22}
+                    stagger={0.048}
+                    charClassName="rsa-gradient-text font-editorial italic font-normal text-[1.16em] tracking-[-0.02em] px-[0.01em]"
+                  />
+                </span>
               </h1>
-            </motion.div>
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.48, ease: PREMIUM_EASE }}
+                className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-[#A1A1AA] sm:text-base"
+              >
+                <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8E8E93]">
+                  Crafting
+                </span>
+                <TypewriterAccent
+                  words={[
+                    'Bold Brand Identities',
+                    'High-Retention Videos',
+                    'Full-Stack Web Apps',
+                    'Digital Growth Engines',
+                  ]}
+                  intervalMs={2600}
+                />
+              </motion.div>
+            </div>
 
             {/* 3-Column Hero Grid: Left Stat Cards | Center 3D Mosaic Sculpture | Right Value Prop & White Pill CTA */}
             <div className="mt-8 grid grid-cols-1 items-center gap-10 lg:mt-4 lg:grid-cols-12 lg:gap-6">
@@ -700,10 +737,10 @@ export function PublicSite({
                   maxTilt={10}
                   className="w-full max-w-[190px] rounded-2xl border border-white/10 bg-[#1B1B1D]/75 px-5 py-4 backdrop-blur-md hover:border-white/25"
                 >
-                  <p className="font-display text-2xl font-bold tracking-tight text-white tabular-nums sm:text-3xl">
-                    4
+                  <p className="font-display text-3xl font-extrabold tracking-tight text-white tabular-nums sm:text-4xl">
+                    <HeroStatCounter value={4} durationMs={520} />
                   </p>
-                  <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8E8E93]">
+                  <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#8E8E93]">
                     Core Services
                   </p>
                 </Tilt3DCard>
@@ -713,10 +750,14 @@ export function PublicSite({
                   maxTilt={10}
                   className="w-full max-w-[190px] rounded-2xl border border-white/10 bg-[#1B1B1D]/75 px-5 py-4 backdrop-blur-md hover:border-white/25"
                 >
-                  <p className="font-display text-2xl font-bold tracking-tight text-white tabular-nums sm:text-3xl">
-                    {portfolio.length > 0 ? portfolio.length : '100%'}
+                  <p className="font-display text-3xl font-extrabold tracking-tight text-white tabular-nums sm:text-4xl">
+                    {portfolio.length > 0 ? (
+                      <HeroStatCounter value={portfolio.length} durationMs={640} />
+                    ) : (
+                      <HeroStatCounter value={100} suffix="%" durationMs={680} />
+                    )}
                   </p>
-                  <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8E8E93]">
+                  <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#8E8E93]">
                     {portfolio.length > 0 ? 'Published Works' : 'Custom Built'}
                   </p>
                 </Tilt3DCard>
@@ -760,9 +801,19 @@ export function PublicSite({
             {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
               <span
                 key={`${item}-${idx}`}
-                className="inline-flex items-center gap-10 whitespace-nowrap font-display text-base font-medium tracking-wide text-[#E4E4E7] sm:text-lg"
+                className="inline-flex items-center gap-10 whitespace-nowrap text-lg tracking-wide text-[#E4E4E7] sm:text-xl"
               >
-                <span>{item}</span>
+                <span
+                  className={
+                    idx % 3 === 1
+                      ? 'font-editorial italic text-[1.22em] tracking-normal text-[#F4F4F5]'
+                      : idx % 3 === 2
+                      ? 'font-display font-bold uppercase tracking-[0.06em] rsa-word-stroke'
+                      : 'font-display font-semibold tracking-tight text-[#F4F4F5]'
+                  }
+                >
+                  {item}
+                </span>
                 <MarqueeStar />
               </span>
             ))}
@@ -780,20 +831,17 @@ export function PublicSite({
           />
 
           <div className="mx-auto max-w-[1160px] px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.5, ease: PREMIUM_EASE }}
-              className="text-center"
-            >
+            <div className="text-center">
+              <KineticEyebrow accentColor="#F472B6" centered>
+                What We Craft
+              </KineticEyebrow>
               <h2
-                className="font-display font-bold tracking-tight text-white"
-                style={{ fontSize: 'clamp(2.25rem, 4.4vw, 3.35rem)', lineHeight: 1.1 }}
+                className="mt-3 font-display font-bold text-white"
+                style={{ fontSize: 'clamp(2.4rem, 4.8vw, 3.8rem)', lineHeight: 1.06 }}
               >
-                Our Services
+                <KineticWords text="Our Services" accentWord="Services" />
               </h2>
-            </motion.div>
+            </div>
 
             <div className="mt-16 space-y-20 lg:mt-20 lg:space-y-28">
               {SHOWCASE_SERVICES.map((card, idx) => {
@@ -817,8 +865,8 @@ export function PublicSite({
                       transition={{ duration: 0.5, ease: PREMIUM_EASE }}
                       className={`lg:col-span-5 ${isReversed ? 'lg:order-2' : 'lg:order-1'}`}
                     >
-                      <h3 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                        {card.title}
+                      <h3 className="font-display text-3xl font-bold text-white sm:text-4xl">
+                        <KineticLine delay={0.05}>{card.title}</KineticLine>
                       </h3>
                       <p className="mt-4 text-sm leading-relaxed text-[#8E8E93] sm:text-[15px]">
                         {card.description}
@@ -931,11 +979,14 @@ export function PublicSite({
               className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left"
             >
               <div>
+                <KineticEyebrow accentColor="#F5A623">
+                  Trusted Voices
+                </KineticEyebrow>
                 <h2
-                  className="font-display font-bold tracking-tight text-white"
-                  style={{ fontSize: 'clamp(2rem, 3.8vw, 3rem)', lineHeight: 1.12 }}
+                  className="mt-2 font-display font-bold text-white"
+                  style={{ fontSize: 'clamp(2.2rem, 4.2vw, 3.35rem)', lineHeight: 1.08 }}
                 >
-                  Client Testimonials
+                  <KineticWords text="Client Testimonials" accentWord="Testimonials" />
                 </h2>
                 <p className="mt-2 text-sm text-[#8E8E93]">
                   Verified feedback from brands and founders we have partnered with.
@@ -996,21 +1047,24 @@ export function PublicSite({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.1 }}
               transition={{ duration: 0.45, ease: PREMIUM_EASE }}
-              className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"
+              className="flex flex-col items-start gap-6"
             >
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F472B6]">
+                <KineticEyebrow accentColor="#F472B6">
                   Selected Work
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  Projects &amp; Case Studies
+                </KineticEyebrow>
+                <h2
+                  className="mt-2 font-display font-bold text-white"
+                  style={{ fontSize: 'clamp(2.2rem, 4.2vw, 3.35rem)', lineHeight: 1.08 }}
+                >
+                  <KineticWords text="Projects & Case Studies" accentWord="Studies" />
                 </h2>
               </div>
 
               <div
                 role="tablist"
                 aria-label="Filter projects by category"
-                className="flex flex-wrap gap-1.5 rounded-full border border-white/10 bg-[#1B1B1D] p-1.5"
+                className="flex w-full flex-wrap items-center justify-start gap-1.5 rounded-2xl border border-white/10 bg-[#1B1B1D] p-1.5 sm:w-auto lg:inline-flex lg:flex-nowrap"
               >
                 {PORTFOLIO_CATEGORIES.map((category) => {
                   const active = activeCategory === category.value;
@@ -1023,7 +1077,7 @@ export function PublicSite({
                       data-portfolio-active-btn={active ? 'true' : undefined}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => setActiveCategory(category.value)}
-                      className={`relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      className={`relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-4 py-2 text-center text-xs font-medium leading-none transition-colors ${
                         active ? 'text-[#111111]' : 'text-[#A1A1AA] hover:text-white'
                       }`}
                     >
@@ -1032,7 +1086,7 @@ export function PublicSite({
                           layoutId="portfolioFilterHighlight"
                           data-portfolio-active="true"
                           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                          className="absolute inset-0 rounded-full bg-white"
+                          className="absolute inset-0 rounded-xl bg-white"
                         />
                       )}
                       <span className="relative z-10">{category.label}</span>
@@ -1154,11 +1208,17 @@ export function PublicSite({
                 transition={{ duration: 0.45, delay: 0.08, ease: PREMIUM_EASE }}
                 className="flex flex-col justify-center lg:col-span-7"
               >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F5A623]">
+                <KineticEyebrow accentColor="#F5A623">
                   About RSA Studio
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  Your creative partner for bold craft &amp; sustainable digital growth
+                </KineticEyebrow>
+                <h2
+                  className="mt-2 font-display font-bold text-white"
+                  style={{ fontSize: 'clamp(2rem, 3.8vw, 3rem)', lineHeight: 1.1 }}
+                >
+                  <KineticWords
+                    text="Your creative partner for bold craft & sustainable digital growth"
+                    accentWord="bold"
+                  />
                 </h2>
                 <p className="mt-4 text-base leading-relaxed text-[#A1A1AA]">
                   {preferEnglish(
@@ -1213,11 +1273,17 @@ export function PublicSite({
               transition={{ duration: 0.45, ease: PREMIUM_EASE }}
               className="max-w-2xl"
             >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F472B6]">
+              <KineticEyebrow accentColor="#F472B6">
                 Our Workflow
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Four steps from first idea to live impact
+              </KineticEyebrow>
+              <h2
+                className="mt-2 font-display font-bold text-white"
+                style={{ fontSize: 'clamp(2rem, 3.9vw, 3.1rem)', lineHeight: 1.08 }}
+              >
+                <KineticWords
+                  text="Four steps from first idea to live impact"
+                  accentWord="impact"
+                />
               </h2>
             </motion.div>
 
@@ -1235,11 +1301,17 @@ export function PublicSite({
               transition={{ duration: 0.45, ease: PREMIUM_EASE }}
               className="max-w-2xl"
             >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F5A623]">
+              <KineticEyebrow accentColor="#F5A623">
                 Studio Team
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Meet the specialists behind every launch
+              </KineticEyebrow>
+              <h2
+                className="mt-2 font-display font-bold text-white"
+                style={{ fontSize: 'clamp(2rem, 3.9vw, 3.1rem)', lineHeight: 1.08 }}
+              >
+                <KineticWords
+                  text="Meet the specialists behind every launch"
+                  accentWord="launch"
+                />
               </h2>
               <p className="mt-3 text-base text-[#8E8E93]">
                 Every campaign, visual identity, video edit, and software build is led directly by our
@@ -1275,9 +1347,39 @@ export function PublicSite({
                     </div>
 
                     <div className="mt-5 border-t border-white/10 pt-4">
-                      <p className="text-xs leading-relaxed text-[#8E8E93]">
-                        {member.skills.join(' · ')}
-                      </p>
+                      {member.skills.length > 0 && (
+                        <p className="text-xs leading-relaxed text-[#8E8E93]">
+                          {member.skills.join(' · ')}
+                        </p>
+                      )}
+                      {(member.socialLinks?.linkedin || member.socialLinks?.website) && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {member.socialLinks?.linkedin && (
+                            <a
+                              href={member.socialLinks.linkedin}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${member.name} LinkedIn`}
+                              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-[#0A66C2] hover:text-[#60A5FA]"
+                            >
+                              <Linkedin className="h-3 w-3" />
+                              <span>LinkedIn</span>
+                            </a>
+                          )}
+                          {member.socialLinks?.website && (
+                            <a
+                              href={member.socialLinks.website}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${member.name} Portfolio`}
+                              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-[#E84388] hover:text-[#F472B6]"
+                            >
+                              <Globe className="h-3 w-3" />
+                              <span>Portfolio</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSelectedMember(member)}
@@ -1317,11 +1419,17 @@ export function PublicSite({
                 transition={{ duration: 0.45, ease: PREMIUM_EASE }}
                 className="lg:col-span-5"
               >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F472B6]">
+                <KineticEyebrow accentColor="#F472B6">
                   Book a Meeting
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  Let&apos;s build something remarkable together.
+                </KineticEyebrow>
+                <h2
+                  className="mt-2 font-display font-bold text-white"
+                  style={{ fontSize: 'clamp(2.1rem, 4vw, 3.2rem)', lineHeight: 1.08 }}
+                >
+                  <KineticWords
+                    text="Let's build something remarkable together."
+                    accentWord="remarkable"
+                  />
                 </h2>
                 <p className="mt-4 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
                   Share your project goals and preferred schedule. Every meeting request is reviewed by our

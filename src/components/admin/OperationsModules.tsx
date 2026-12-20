@@ -1,5 +1,20 @@
 import React from 'react';
-import { Check, ChevronDown, Edit3, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Check,
+  ChevronDown,
+  Edit3,
+  ExternalLink,
+  Globe,
+  Image as ImageIcon,
+  Linkedin,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type {
   AuthUser,
   ClientRecord,
@@ -12,6 +27,14 @@ import type {
 } from '../../types/studio';
 import { formatMoney } from './OverviewModule';
 import { Spinner } from '../common/LoadingSpinner';
+import {
+  ADMIN_FAST_EASE,
+  ADMIN_SPRING,
+  AdminCountUp,
+  AdminMoneyCountUp,
+  AdminStaggerGrid,
+  AdminStaggerItem,
+} from './AdminMotionPrimitives';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'New',
@@ -289,30 +312,39 @@ export function OrdersModule({
   return (
     <div className="space-y-6">
       {/* Easy Overview Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl">
-          <p className="text-xs text-[#A1A1AA]">Active / Total Orders</p>
-          <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
-            {orderTotals.count} <span className="text-sm font-normal text-[#A1A1AA]">/ {orders.length}</span>
-          </p>
-        </div>
+      <AdminStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStaggerItem>
+          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E84388]/45">
+            <p className="text-xs text-[#A1A1AA]">Active / Total Orders</p>
+            <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+              <AdminCountUp value={orderTotals.count} durationMs={480} />{' '}
+              <span className="text-sm font-normal text-[#A1A1AA]">
+                / <AdminCountUp value={orders.length} durationMs={520} />
+              </span>
+            </p>
+          </div>
+        </AdminStaggerItem>
         {canViewFinance && (
           <>
-            <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl">
-              <p className="text-xs text-[#A1A1AA]">Total Project Deal Value</p>
-              <p className="mt-1 font-mono text-xl font-bold text-[#F472B6] tabular-nums">
-                {formatMoney(orderTotals.totalAgreed, currency)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl">
-              <p className="text-xs text-[#A1A1AA]">Remaining Client Due</p>
-              <p className="mt-1 font-mono text-xl font-bold text-amber-400 tabular-nums">
-                {formatMoney(orderTotals.totalDue, currency)}
-              </p>
-            </div>
+            <AdminStaggerItem>
+              <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E84388]/45">
+                <p className="text-xs text-[#A1A1AA]">Total Project Deal Value</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#F472B6] tabular-nums">
+                  <AdminMoneyCountUp amount={orderTotals.totalAgreed} currency={currency} durationMs={560} />
+                </p>
+              </div>
+            </AdminStaggerItem>
+            <AdminStaggerItem>
+              <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/45">
+                <p className="text-xs text-[#A1A1AA]">Remaining Client Due</p>
+                <p className="mt-1 font-mono text-xl font-bold text-amber-400 tabular-nums">
+                  <AdminMoneyCountUp amount={orderTotals.totalDue} currency={currency} durationMs={580} />
+                </p>
+              </div>
+            </AdminStaggerItem>
           </>
         )}
-      </div>
+      </AdminStaggerGrid>
 
       {/* Plain-Language Flow Guide */}
       <div className="rounded-xl border border-[#E84388]/35 bg-[#E84388]/[0.09] px-4 py-3 text-xs text-[#D4D4D8]">
@@ -1165,6 +1197,81 @@ export function ClientsModule({
 // ============================================================================
 // 3. TEAM MANAGEMENT & TASKS BOARD
 // ============================================================================
+function normalizeExternalUrlForSave(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed.replace(/^\/+/, '')}`;
+}
+
+function getSafeDisplayUrl(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return '';
+}
+
+async function compressEmployeePhotoToDataUrl(file: File): Promise<string> {
+  const allowedTypes = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/avif',
+  ]);
+  if (!allowedTypes.has(file.type.toLowerCase())) {
+    throw new Error('Please choose a JPG, PNG, WebP, GIF, or AVIF image file.');
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    throw new Error('Please choose an image smaller than 12 MB.');
+  }
+
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Could not process the selected image.'));
+    el.src = rawDataUrl;
+  });
+
+  const maxSide = 420;
+  const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+  const width = Math.max(1, Math.round((img.width || 1) * scale));
+  const height = Math.max(1, Math.round((img.height || 1) * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Image processing is not supported in this browser.');
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+
+  let dataUrl = canvas.toDataURL('image/webp', 0.82);
+  if (!dataUrl.startsWith('data:image/webp')) {
+    dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+  }
+  if (dataUrl.length > 850_000) {
+    dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+  }
+  if (dataUrl.length > 850_000) {
+    throw new Error('Image is still too large after compression. Please try a smaller photo.');
+  }
+  return dataUrl;
+}
+
 export function TeamManagementModule({
   user,
   teamMembers,
@@ -1190,8 +1297,15 @@ export function TeamManagementModule({
   const [notes, setNotes] = React.useState('');
   const [bio, setBio] = React.useState('');
   const [profileImage, setProfileImage] = React.useState('');
+  const [linkedinUrl, setLinkedinUrl] = React.useState('');
+  const [portfolioUrl, setPortfolioUrl] = React.useState('');
+  const [behanceUrl, setBehanceUrl] = React.useState('');
+  const [githubUrl, setGithubUrl] = React.useState('');
   const [skillsText, setSkillsText] = React.useState('');
+  const [photoProcessing, setPhotoProcessing] = React.useState(false);
+  const [savingMember, setSavingMember] = React.useState(false);
   const [memberError, setMemberError] = React.useState('');
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const canEditTeam = user.role === 'Super Admin' || user.role === 'Admin / Manager';
 
@@ -1207,6 +1321,10 @@ export function TeamManagementModule({
     setNotes('');
     setBio('');
     setProfileImage('');
+    setLinkedinUrl('');
+    setPortfolioUrl('');
+    setBehanceUrl('');
+    setGithubUrl('');
     setSkillsText('');
     setMemberError('');
     setShowMemberModal(true);
@@ -1224,9 +1342,29 @@ export function TeamManagementModule({
     setNotes(m.notes || '');
     setBio(m.bio);
     setProfileImage(m.profileImage || '');
+    setLinkedinUrl(m.socialLinks?.linkedin || '');
+    setPortfolioUrl(m.socialLinks?.website || '');
+    setBehanceUrl(m.socialLinks?.behance || '');
+    setGithubUrl(m.socialLinks?.github || '');
     setSkillsText(m.skills.join(', '));
     setMemberError('');
     setShowMemberModal(true);
+  }
+
+  async function handlePhotoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setMemberError('');
+    setPhotoProcessing(true);
+    try {
+      const compressed = await compressEmployeePhotoToDataUrl(file);
+      setProfileImage(compressed);
+    } catch (err) {
+      setMemberError(err instanceof Error ? err.message : 'Could not process image.');
+    } finally {
+      setPhotoProcessing(false);
+    }
   }
 
   async function handleSaveMember(e: React.FormEvent) {
@@ -1247,6 +1385,16 @@ export function TeamManagementModule({
       setMemberError('Enter a valid Gmail / email address or leave blank.');
       return;
     }
+    const socialLinks: Record<string, string> = {};
+    const cleanLinkedin = normalizeExternalUrlForSave(linkedinUrl);
+    const cleanPortfolio = normalizeExternalUrlForSave(portfolioUrl);
+    const cleanBehance = normalizeExternalUrlForSave(behanceUrl);
+    const cleanGithub = normalizeExternalUrlForSave(githubUrl);
+    if (cleanLinkedin) socialLinks.linkedin = cleanLinkedin;
+    if (cleanPortfolio) socialLinks.website = cleanPortfolio;
+    if (cleanBehance) socialLinks.behance = cleanBehance;
+    if (cleanGithub) socialLinks.github = cleanGithub;
+
     const payload = {
       name: trimmedName,
       designation: trimmedDesignation,
@@ -1258,27 +1406,33 @@ export function TeamManagementModule({
       notes: notes.trim(),
       bio: bio.trim(),
       profileImage: profileImage.trim(),
+      socialLinks,
       skills: skillsText
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
     };
-    const res = editing
-      ? await apiFetch(`/api/admin/team/${editing.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        })
-      : await apiFetch('/api/admin/team', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-    if (res.ok) {
-      setShowMemberModal(false);
-      setEditing(null);
-      await onReload();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setMemberError(data.error || 'Could not save team member.');
+    setSavingMember(true);
+    try {
+      const res = editing
+        ? await apiFetch(`/api/admin/team/${editing.id}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          })
+        : await apiFetch('/api/admin/team', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+      if (res.ok) {
+        setShowMemberModal(false);
+        setEditing(null);
+        await onReload();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMemberError(data.error || 'Could not save team member.');
+      }
+    } finally {
+      setSavingMember(false);
     }
   }
 
@@ -1301,22 +1455,61 @@ export function TeamManagementModule({
     if (res.ok) await onReload();
   }
 
+  const completedTasksCount = tasks.filter((t) => t.status === 'Completed').length;
+  const membersWithPhotoCount = teamMembers.filter((m) => Boolean(m.profileImage?.trim())).length;
+
   return (
     <div className="space-y-8">
+      {/* Quick Team Summary Strip with Fast Count-Up */}
+      <AdminStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStaggerItem>
+          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E84388]/45">
+            <p className="text-xs text-[#A1A1AA]">Total Team Members</p>
+            <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+              <AdminCountUp value={teamMembers.length} durationMs={480} />
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5A623]/45">
+            <p className="text-xs text-[#A1A1AA]">Profiles With Photo</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#F5A623] tabular-nums">
+              <AdminCountUp value={membersWithPhotoCount} durationMs={520} />{' '}
+              <span className="text-sm font-normal text-[#A1A1AA]">
+                / <AdminCountUp value={teamMembers.length} durationMs={520} />
+              </span>
+            </p>
+          </div>
+        </AdminStaggerItem>
+        <AdminStaggerItem>
+          <div className="rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-5 py-4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400/45">
+            <p className="text-xs text-[#A1A1AA]">Completed Tasks</p>
+            <p className="mt-1 font-display text-2xl font-bold text-emerald-400 tabular-nums">
+              <AdminCountUp value={completedTasksCount} durationMs={520} />{' '}
+              <span className="text-sm font-normal text-[#A1A1AA]">
+                / <AdminCountUp value={tasks.length} durationMs={540} />
+              </span>
+            </p>
+          </div>
+        </AdminStaggerItem>
+      </AdminStaggerGrid>
+
       <div>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-display text-lg font-semibold text-white">
             Studio Employees & Team Members (Synced to Public Website)
           </h2>
           {canEditTeam && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
               onClick={openAdd}
               className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-4 py-2 text-sm font-medium text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Add Employee / Member</span>
-            </button>
+            </motion.button>
           )}
         </div>
 
@@ -1327,174 +1520,406 @@ export function TeamManagementModule({
         )}
 
         {teamMembers.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-8 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: ADMIN_FAST_EASE }}
+            className="mt-4 rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-8 text-center"
+          >
             <p className="text-sm text-[#A1A1AA]">
-              No employees or team members added yet. Add your team members with their Gmail, phone number, and role to save in the database and assign orders or revenue shares.
+              No employees or team members added yet. Add your team members with their photo, LinkedIn, portfolio link, Gmail, and role to save permanently in the database.
             </p>
-          </div>
+          </motion.div>
         ) : (
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {teamMembers.map((m) => (
-              <div key={m.id} className="flex items-start justify-between gap-4 rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-5">
-                <div className="min-w-0">
-                  <p className="font-display text-base font-semibold text-white">{m.name}</p>
-                  <p className="text-xs text-[#F472B6]">
-                    {m.designation} {m.department ? `· ${m.department}` : ''}
-                  </p>
-                  {(m.email || m.phone || m.whatsapp) && (
-                    <div className="mt-2 space-y-0.5 text-xs text-white/90">
-                      {m.email && <p>Gmail: {m.email}</p>}
-                      {(m.phone || m.whatsapp) && (
-                        <p className="font-mono tabular-nums">
-                          {m.phone ? `Phone: ${m.phone}` : ''}
-                          {m.phone && m.whatsapp ? ' · ' : ''}
-                          {m.whatsapp ? `WhatsApp: ${m.whatsapp}` : ''}
-                        </p>
+          <AdminStaggerGrid className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2" stagger={0.055}>
+            {teamMembers.map((m) => {
+              const linkedinHref = getSafeDisplayUrl(m.socialLinks?.linkedin);
+              const portfolioHref = getSafeDisplayUrl(m.socialLinks?.website);
+              const behanceHref = getSafeDisplayUrl(m.socialLinks?.behance);
+              const githubHref = getSafeDisplayUrl(m.socialLinks?.github);
+              const initials = m.name
+                .split(/\s+/)
+                .filter(Boolean)
+                .map((part) => part[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase();
+
+              return (
+                <AdminStaggerItem key={m.id}>
+                  <motion.div
+                    whileHover={{ y: -3 }}
+                    transition={ADMIN_SPRING}
+                    className="flex h-full items-start justify-between gap-4 rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-5 backdrop-blur-xl transition-colors hover:border-[#E84388]/45"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-4">
+                      {m.profileImage ? (
+                        <img
+                          src={m.profileImage}
+                          alt={m.name}
+                          className="h-14 w-14 shrink-0 rounded-2xl border border-white/15 object-cover shadow-lg shadow-black/35"
+                        />
+                      ) : (
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E84388] via-[#F16A4C] to-[#F5A623] font-display text-base font-bold text-white shadow-lg shadow-[#E84388]/20">
+                          {initials || 'RS'}
+                        </div>
                       )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-base font-semibold text-white">{m.name}</p>
+                        <p className="text-xs text-[#F472B6]">
+                          {m.designation} {m.department ? `· ${m.department}` : ''}
+                        </p>
+                        {(m.email || m.phone || m.whatsapp) && (
+                          <div className="mt-2 space-y-0.5 text-xs text-white/90">
+                            {m.email && <p className="truncate">Gmail: {m.email}</p>}
+                            {(m.phone || m.whatsapp) && (
+                              <p className="font-mono tabular-nums">
+                                {m.phone ? `Phone: ${m.phone}` : ''}
+                                {m.phone && m.whatsapp ? ' · ' : ''}
+                                {m.whatsapp ? `WhatsApp: ${m.whatsapp}` : ''}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {m.bio && (
+                          <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">{m.bio}</p>
+                        )}
+                        {m.skills.length > 0 && (
+                          <p className="mt-2 text-xs text-white/80">{m.skills.join(' · ')}</p>
+                        )}
+                        {(linkedinHref || portfolioHref || behanceHref || githubHref) && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {linkedinHref && (
+                              <a
+                                href={linkedinHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/12 px-2.5 py-1 text-[11px] font-semibold text-sky-300 transition-all hover:scale-105 hover:border-sky-300/60 hover:bg-sky-500/22"
+                              >
+                                <Linkedin className="h-3 w-3" />
+                                <span>LinkedIn</span>
+                                <ExternalLink className="h-2.5 w-2.5 opacity-75" />
+                              </a>
+                            )}
+                            {portfolioHref && (
+                              <a
+                                href={portfolioHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E84388]/40 bg-[#E84388]/12 px-2.5 py-1 text-[11px] font-semibold text-[#F472B6] transition-all hover:scale-105 hover:border-[#E84388]/70 hover:bg-[#E84388]/22"
+                              >
+                                <Globe className="h-3 w-3" />
+                                <span>Portfolio</span>
+                                <ExternalLink className="h-2.5 w-2.5 opacity-75" />
+                              </a>
+                            )}
+                            {behanceHref && (
+                              <a
+                                href={behanceHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A1A1AA]/25 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/85 transition-all hover:scale-105 hover:border-[#F5A623]/55 hover:text-white"
+                              >
+                                <span>Behance</span>
+                                <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                              </a>
+                            )}
+                            {githubHref && (
+                              <a
+                                href={githubHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A1A1AA]/25 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/85 transition-all hover:scale-105 hover:border-[#F5A623]/55 hover:text-white"
+                              >
+                                <span>GitHub</span>
+                                <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                              </a>
+                            )}
+                          </div>
+                        )}
+                        {(m.joiningDate || m.notes) && (
+                          <p className="mt-2 text-[11px] text-[#A1A1AA]">
+                            {m.joiningDate ? `Joined: ${m.joiningDate}` : ''}
+                            {m.joiningDate && m.notes ? ' · ' : ''}
+                            {m.notes || ''}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  )}
-                  {m.bio && (
-                    <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">{m.bio}</p>
-                  )}
-                  {m.skills.length > 0 && (
-                    <p className="mt-2 text-xs text-white/80">{m.skills.join(' · ')}</p>
-                  )}
-                  {(m.joiningDate || m.notes) && (
-                    <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
-                      {m.joiningDate ? `Joined: ${m.joiningDate}` : ''}
-                      {m.joiningDate && m.notes ? ' · ' : ''}
-                      {m.notes || ''}
-                    </p>
-                  )}
-                </div>
-                {canEditTeam && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(m)}
-                      className="rounded-lg border border-[#A1A1AA]/20 px-3 py-1.5 text-xs text-white hover:border-[#E84388]/55"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${m.name}`}
-                      onClick={() => handleDeleteMember(m.id)}
-                      className="rounded-lg border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                    {canEditTeam && (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(m)}
+                          className="rounded-lg border border-[#A1A1AA]/20 px-3 py-1.5 text-xs text-white transition-colors hover:border-[#E84388]/55"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${m.name}`}
+                          onClick={() => handleDeleteMember(m.id)}
+                          className="rounded-lg border border-[#A1A1AA]/20 p-1.5 text-red-400 transition-colors hover:bg-red-500/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </motion.div>
+                </AdminStaggerItem>
+              );
+            })}
+          </AdminStaggerGrid>
         )}
       </div>
 
       <div>
         <h2 className="font-display text-lg font-semibold text-white">Assigned Project Tasks</h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {TASK_STATUSES.map((colStatus) => (
-            <div key={colStatus} className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/80 backdrop-blur-xl p-4">
-              <div className="mb-3 flex items-center justify-between border-b border-[#A1A1AA]/14 pb-2">
-                <span className="text-xs font-semibold text-white">{colStatus}</span>
-                <span className="font-mono text-xs text-[#A1A1AA] tabular-nums">
-                  {tasks.filter((t) => t.status === colStatus).length}
-                </span>
-              </div>
-              <div className="space-y-2.5">
-                {tasks
-                  .filter((t) => t.status === colStatus)
-                  .map((t) => (
-                    <div key={t.id} className="rounded-lg border border-[#A1A1AA]/14 bg-[#141414]/90 p-3">
-                      <p className="text-xs font-medium text-white">{t.title}</p>
-                      <p className="mt-1 text-[11px] text-[#A1A1AA]">
-                        {t.orderNumber} · {t.assignedMemberName}
-                      </p>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#F472B6]">{t.priority}</span>
-                        <select
-                          aria-label={`Change status for ${t.title}`}
-                          value={t.status}
-                          onChange={(e) => handleTaskStatus(t.id, e.target.value as TaskStatus)}
-                          className="rounded border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-1.5 py-0.5 text-[11px] text-white"
-                        >
-                          {TASK_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <AdminStaggerGrid className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4" stagger={0.05}>
+          {TASK_STATUSES.map((colStatus) => {
+            const colTasks = tasks.filter((t) => t.status === colStatus);
+            return (
+              <AdminStaggerItem key={colStatus}>
+                <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/80 p-4 backdrop-blur-xl">
+                  <div className="mb-3 flex items-center justify-between border-b border-[#A1A1AA]/14 pb-2">
+                    <span className="text-xs font-semibold text-white">{colStatus}</span>
+                    <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-xs font-semibold text-[#F472B6] tabular-nums">
+                      <AdminCountUp value={colTasks.length} durationMs={460} />
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {colTasks.map((t) => (
+                      <motion.div
+                        key={t.id}
+                        layout
+                        whileHover={{ y: -2, scale: 1.01 }}
+                        transition={ADMIN_SPRING}
+                        className="rounded-lg border border-[#A1A1AA]/14 bg-[#141414]/90 p-3"
+                      >
+                        <p className="text-xs font-medium text-white">{t.title}</p>
+                        <p className="mt-1 text-[11px] text-[#A1A1AA]">
+                          {t.orderNumber} · {t.assignedMemberName}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#F472B6]">{t.priority}</span>
+                          <select
+                            aria-label={`Change status for ${t.title}`}
+                            value={t.status}
+                            onChange={(e) => handleTaskStatus(t.id, e.target.value as TaskStatus)}
+                            className="rounded border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-1.5 py-0.5 text-[11px] text-white"
+                          >
+                            {TASK_STATUSES.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </div>
+              </AdminStaggerItem>
+            );
+          })}
+        </AdminStaggerGrid>
       </div>
 
-      {showMemberModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-6">
-            <div className="flex items-center justify-between border-b border-[#A1A1AA]/20 pb-3">
-              <h3 className="font-display text-lg font-semibold text-white">
-                {editing ? 'Edit Team Member' : 'Add Employee / Team Member'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowMemberModal(false);
-                  setEditing(null);
-                }}
-                className="text-[#A1A1AA]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveMember} className="mt-4 space-y-3">
-              {memberError && (
-                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-                  {memberError}
-                </div>
-              )}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-                <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Gmail / Email (Admin Only)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone Number (Admin Only)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-                <input type="text" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Department" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-                <input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} aria-label="Joining Date" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              </div>
-              <textarea rows={2} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated, optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              <input type="text" value={profileImage} onChange={(e) => setProfileImage(e.target.value)} placeholder="Profile Image URL (optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Internal Admin Notes (optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
-              <div className="flex justify-end gap-2 pt-2">
+      <AnimatePresence>
+        {showMemberModal && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={ADMIN_SPRING}
+              className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/95 p-6 shadow-2xl backdrop-blur-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[#A1A1AA]/20 pb-3">
+                <h3 className="font-display text-lg font-semibold text-white">
+                  {editing ? 'Edit Team Member' : 'Add Employee / Team Member'}
+                </h3>
                 <button
                   type="button"
                   onClick={() => {
                     setShowMemberModal(false);
                     setEditing(null);
                   }}
-                  className="rounded-lg border border-[#A1A1AA]/20 px-4 py-2 text-sm text-[#A1A1AA]"
+                  className="rounded-lg p-1 text-[#A1A1AA] hover:bg-white/[0.06] hover:text-white"
                 >
-                  Cancel
-                </button>
-                <button type="submit" className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-4 py-2 text-sm font-medium text-white">
-                  {editing ? 'Save Profile' : 'Add Member'}
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+              <form onSubmit={handleSaveMember} className="mt-4 space-y-4">
+                {memberError && (
+                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                    {memberError}
+                  </div>
+                )}
+
+                {/* Employee Photo Upload (Saved directly in Database) */}
+                <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#141414]/75 p-4">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#E84388]/25 via-[#1B1B1D] to-[#F5A623]/25">
+                      {photoProcessing ? (
+                        <Spinner size="sm" />
+                      ) : profileImage ? (
+                        <img
+                          src={profileImage}
+                          alt="Employee preview"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <ImageIcon className="h-6 w-6 text-[#A1A1AA]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-white">
+                        Employee Photo (Stored in Database)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#A1A1AA]">
+                        Upload JPG, PNG, WebP, or GIF. Automatically optimized and saved permanently.
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                          onChange={handlePhotoFileChange}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          disabled={photoProcessing}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E84388]/45 bg-[#E84388]/15 px-3 py-1.5 text-xs font-semibold text-[#F472B6] transition-colors hover:bg-[#E84388]/25 disabled:opacity-50"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{photoProcessing ? 'Processing...' : profileImage ? 'Change Photo' : 'Upload Photo'}</span>
+                        </button>
+                        {profileImage && (
+                          <button
+                            type="button"
+                            onClick={() => setProfileImage('')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#A1A1AA]/20 px-2.5 py-1.5 text-xs text-[#A1A1AA] transition-colors hover:border-red-400/50 hover:text-red-300"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Remove Photo</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={profileImage.startsWith('data:image/') ? '' : profileImage}
+                    onChange={(e) => setProfileImage(e.target.value)}
+                    placeholder={
+                      profileImage.startsWith('data:image/')
+                        ? 'Uploaded photo ready to save (or paste an image URL to replace)'
+                        : 'Or paste an external image URL (optional)'
+                    }
+                    className="mt-3 w-full rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-3 py-1.5 text-xs text-white placeholder:text-[#71717A]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input type="text" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                  <input type="text" required minLength={2} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Role / Designation *" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                </div>
+
+                {/* Clickable Portfolio & LinkedIn Links */}
+                <div className="rounded-xl border border-[#A1A1AA]/20 bg-[#141414]/65 p-3.5 space-y-2.5">
+                  <p className="text-xs font-semibold text-white">
+                    LinkedIn & Portfolio Links (Clickable on Admin & Public Website)
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="relative">
+                      <Linkedin className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-sky-400" />
+                      <input
+                        type="text"
+                        value={linkedinUrl}
+                        onChange={(e) => setLinkedinUrl(e.target.value)}
+                        placeholder="LinkedIn URL (e.g. linkedin.com/in/...)"
+                        className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/90 py-2 pl-8 pr-3 text-xs text-white focus:border-sky-400 focus:outline-none"
+                      />
+                    </div>
+                    <div className="relative">
+                      <Globe className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#F472B6]" />
+                      <input
+                        type="text"
+                        value={portfolioUrl}
+                        onChange={(e) => setPortfolioUrl(e.target.value)}
+                        placeholder="Portfolio / Website URL"
+                        className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/90 py-2 pl-8 pr-3 text-xs text-white focus:border-[#E84388] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={behanceUrl}
+                      onChange={(e) => setBehanceUrl(e.target.value)}
+                      placeholder="Behance URL (optional)"
+                      className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/90 px-3 py-1.5 text-xs text-white focus:border-[#F5A623] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={githubUrl}
+                      onChange={(e) => setGithubUrl(e.target.value)}
+                      placeholder="GitHub URL (optional)"
+                      className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/90 px-3 py-1.5 text-xs text-white focus:border-[#F5A623] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Gmail / Email (Admin Only)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                  <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone Number (Admin Only)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                  <input type="text" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Department" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                  <input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} aria-label="Joining Date" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                </div>
+                <textarea rows={2} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Short Biography (optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                <input type="text" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Skills (comma-separated, optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Internal Admin Notes (optional)" className="w-full rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-2 text-sm text-white" />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMemberModal(false);
+                      setEditing(null);
+                    }}
+                    className="rounded-lg border border-[#A1A1AA]/20 px-4 py-2 text-sm text-[#A1A1AA] hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    disabled={savingMember || photoProcessing}
+                    className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient px-4 py-2 text-sm font-medium text-white shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] disabled:opacity-60"
+                  >
+                    {savingMember && <Spinner size="xs" />}
+                    <span>{editing ? 'Save Profile' : 'Add Member'}</span>
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Outfit", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-editorial: "Instrument Serif", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -12,6 +13,8 @@
     background-color: #141414;
     color: #F5F5F5;
     -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+    font-optical-sizing: auto;
   }
 
   html[data-theme="light"] {
@@ -26,6 +29,25 @@
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    font-optical-sizing: auto;
+  }
+
+  h1 {
+    letter-spacing: -0.038em;
+  }
+
+  h2 {
+    letter-spacing: -0.03em;
+  }
+
+  h3 {
+    letter-spacing: -0.02em;
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
+    font-weight: 400;
+    letter-spacing: -0.015em;
   }
 
   .tabular-nums {
@@ -55,13 +77,77 @@
   }
 }
 
+@keyframes rsa-cursor-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  52%, 100% {
+    opacity: 0;
+  }
+}
+
 .rsa-gradient-text {
-  background: linear-gradient(90deg, #E84388 0%, #F16A4C 45%, #F5A623 78%, #E84388 100%);
-  background-size: 220% 220%;
-  animation: rsa-gradient-shift 7s ease-in-out infinite;
+  background: linear-gradient(
+    105deg,
+    #E84388 0%,
+    #F472B6 22%,
+    #F16A4C 44%,
+    #FCD34D 62%,
+    #F5A623 78%,
+    #E84388 100%
+  );
+  background-size: 260% 260%;
+  animation: rsa-gradient-shift 6.2s ease-in-out infinite;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+html[data-theme="light"] .rsa-gradient-text {
+  background: linear-gradient(
+    105deg,
+    #BE185D 0%,
+    #E84388 28%,
+    #EA580C 58%,
+    #D97706 82%,
+    #BE185D 100%
+  );
+  background-size: 260% 260%;
+  animation: rsa-gradient-shift 6.2s ease-in-out infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.rsa-caret {
+  animation: rsa-cursor-blink 1s step-end infinite;
+}
+
+.rsa-word-stroke {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(244, 244, 245, 0.58);
+}
+
+.rsa-underline-sweep {
+  position: relative;
+}
+
+.rsa-underline-sweep::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 1.5px;
+  width: 100%;
+  background: linear-gradient(90deg, #E84388, #F16A4C, #F5A623);
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rsa-underline-sweep:hover::after {
+  transform: scaleX(1);
+  transform-origin: left center;
 }
 
 .rsa-cta-gradient {
@@ -215,7 +301,7 @@ html[data-theme="light"] [data-marquee-band="true"] {
   border-color: #27272A !important;
   box-shadow: 0 20px 44px -12px rgba(17, 17, 19, 0.25) !important;
 }
-html[data-theme="light"] [data-marquee-band="true"] span {
+html[data-theme="light"] [data-marquee-band="true"] span:not(.rsa-word-stroke) {
   color: #F4F4F5 !important;
 }
 
