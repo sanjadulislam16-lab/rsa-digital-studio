@@ -16,6 +16,40 @@ export function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+const BENGALI_DIGITS: Record<string, string> = {
+  '০': '0',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  '৫': '5',
+  '৬': '6',
+  '৭': '7',
+  '৮': '8',
+  '৯': '9',
+};
+
+/**
+ * Normalizes user-typed numeric strings from English or Bengali keyboards,
+ * stripping commas, spaces, and currency symbols while keeping a single decimal point.
+ */
+export function sanitizeNumericInput(raw: string): string {
+  const ascii = Array.from(String(raw ?? ''))
+    .map((ch) => BENGALI_DIGITS[ch] ?? ch)
+    .join('');
+  const stripped = ascii.replace(/[^\d.]/g, '');
+  const dotIdx = stripped.indexOf('.');
+  if (dotIdx === -1) return stripped;
+  return stripped.slice(0, dotIdx + 1) + stripped.slice(dotIdx + 1).replace(/\./g, '');
+}
+
+export function parseLocalizedNumber(raw: string): number {
+  const cleaned = sanitizeNumericInput(raw);
+  if (!cleaned || cleaned === '.') return 0;
+  const num = Number(cleaned);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
 export function validateDistributionPercentages(
   shares: DistributionShare[],
   maxMembers = 50
@@ -76,6 +110,92 @@ export function validateDistributionPercentages(
     valid: true,
     totalPercentage: roundedTotal,
     unallocatedPercentage: roundMoney(100 - roundedTotal),
+  };
+}
+
+export interface AmountToPercentageResult {
+  basisAmount: number;
+  totalEnteredAmount: number;
+  shares: { memberId: number; amount: number; percentage: number }[];
+  totalPercentage: number;
+  unallocatedAmount: number;
+  unallocatedPercentage: number;
+  exceedsBasis: boolean;
+}
+
+/**
+ * Converts per-member monetary amounts (৳) into share percentages automatically.
+ * - When `targetPool > 0`, percentages are calculated against that fixed pool (`amount / targetPool * 100`).
+ * - When `targetPool <= 0`, percentages normalize proportionally against the sum of all entered amounts.
+ */
+export function calculatePercentagesFromAmounts(
+  entries: { memberId: number; amount: number }[],
+  targetPool: number
+): AmountToPercentageResult {
+  const sanitized = entries.map((e) => ({
+    memberId: e.memberId,
+    amount: roundMoney(Math.max(0, Number.isFinite(e.amount) ? e.amount : 0)),
+  }));
+  const totalEnteredAmount = roundMoney(
+    sanitized.reduce((sum, e) => sum + e.amount, 0)
+  );
+  const cleanPool = roundMoney(Math.max(0, Number.isFinite(targetPool) ? targetPool : 0));
+  const usePool = cleanPool > 0;
+  const basisAmount = usePool ? cleanPool : totalEnteredAmount;
+  const exceedsBasis = usePool && totalEnteredAmount > cleanPool + 0.01;
+
+  if (basisAmount <= 0) {
+    return {
+      basisAmount: 0,
+      totalEnteredAmount: 0,
+      shares: sanitized.map((e) => ({ ...e, percentage: 0 })),
+      totalPercentage: 0,
+      unallocatedAmount: 0,
+      unallocatedPercentage: 100,
+      exceedsBasis: false,
+    };
+  }
+
+  const shares = sanitized.map((e) => ({
+    ...e,
+    percentage: roundMoney((e.amount / basisAmount) * 100),
+  }));
+
+  if (!exceedsBasis) {
+    const sumPct = roundMoney(shares.reduce((s, r) => s + r.percentage, 0));
+    if (sumPct > 100 && sumPct <= 100.05) {
+      const largestIdx = shares.reduce(
+        (best, row, idx) => (row.percentage > shares[best].percentage ? idx : best),
+        0
+      );
+      shares[largestIdx] = {
+        ...shares[largestIdx],
+        percentage: roundMoney(shares[largestIdx].percentage - (sumPct - 100)),
+      };
+    } else if (!usePool && totalEnteredAmount > 0 && sumPct !== 100 && Math.abs(100 - sumPct) <= 0.05) {
+      const largestIdx = shares.reduce(
+        (best, row, idx) => (row.percentage > shares[best].percentage ? idx : best),
+        0
+      );
+      shares[largestIdx] = {
+        ...shares[largestIdx],
+        percentage: roundMoney(shares[largestIdx].percentage + (100 - sumPct)),
+      };
+    }
+  }
+
+  const totalPercentage = roundMoney(shares.reduce((s, r) => s + r.percentage, 0));
+  const unallocatedAmount = roundMoney(Math.max(0, basisAmount - totalEnteredAmount));
+  const unallocatedPercentage = roundMoney(Math.max(0, 100 - totalPercentage));
+
+  return {
+    basisAmount,
+    totalEnteredAmount,
+    shares,
+    totalPercentage,
+    unallocatedAmount,
+    unallocatedPercentage,
+    exceedsBasis,
   };
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Plus, Receipt, Sparkles, Trash2, Wallet, X, Zap } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, Receipt, RotateCcw, Sparkles, Trash2, Wallet, X, Zap } from 'lucide-react';
 import type {
   AuthUser,
   DistributionShare,
@@ -16,12 +16,17 @@ import type {
 } from '../../types/studio';
 import {
   calculateCompanyFinancials,
+  calculatePercentagesFromAmounts,
   calculateProjectDistribution,
+  parseLocalizedNumber,
+  roundMoney,
+  sanitizeNumericInput,
   validateDistributionPercentages,
 } from '../../lib/finance';
 import { formatMoney } from './OverviewModule';
 import { Spinner } from '../common/LoadingSpinner';
 import {
+  AdminAnimatedBar,
   AdminCountUp,
   AdminMoneyCountUp,
   AdminStaggerGrid,
@@ -1266,6 +1271,9 @@ export function RevenueDistributionModule({
   const canManageFinance = user.role === 'Super Admin' || user.role === 'Finance Manager';
 
   const [defaultDraft, setDefaultDraft] = React.useState<DistributionShare[]>(defaultDistribution);
+  const [defaultBasisInput, setDefaultBasisInput] = React.useState<string>('');
+  const [defaultAmountDrafts, setDefaultAmountDrafts] = React.useState<Record<number, string>>({});
+  const [defaultPctDrafts, setDefaultPctDrafts] = React.useState<Record<number, string>>({});
   const [defaultMsg, setDefaultMsg] = React.useState('');
   const [defaultErr, setDefaultErr] = React.useState('');
   const [defaultSaving, setDefaultSaving] = React.useState(false);
@@ -1273,6 +1281,8 @@ export function RevenueDistributionModule({
   const [selectedOrderId, setSelectedOrderId] = React.useState<number>(orders[0]?.id || 0);
   const [orderMode, setOrderMode] = React.useState<'default' | 'custom'>('default');
   const [orderDraft, setOrderDraft] = React.useState<DistributionShare[]>(defaultDistribution);
+  const [orderAmountDrafts, setOrderAmountDrafts] = React.useState<Record<number, string>>({});
+  const [orderPctDrafts, setOrderPctDrafts] = React.useState<Record<number, string>>({});
   const [orderMsg, setOrderMsg] = React.useState('');
   const [orderErr, setOrderErr] = React.useState('');
   const [orderSaving, setOrderSaving] = React.useState(false);
@@ -1288,9 +1298,17 @@ export function RevenueDistributionModule({
   const [payoutErr, setPayoutErr] = React.useState('');
   const [payoutSaving, setPayoutSaving] = React.useState(false);
 
+  const defaultDistKey = React.useMemo(
+    () => defaultDistribution.map((s) => `${s.memberId}:${s.percentage}`).join('|'),
+    [defaultDistribution]
+  );
+
   React.useEffect(() => {
     setDefaultDraft(defaultDistribution);
-  }, [defaultDistribution]);
+    setDefaultAmountDrafts({});
+    setDefaultPctDrafts({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultDistKey]);
 
   React.useEffect(() => {
     if (orders.length > 0 && !orders.some((o) => o.id === selectedOrderId)) {
@@ -1309,10 +1327,25 @@ export function RevenueDistributionModule({
   const selectedOrder = orders.find((o) => o.id === selectedOrderId) || orders[0];
   const selectedRule = projectDistributions.find((r) => r.orderId === selectedOrder?.id);
 
+  const selectedRuleKey = React.useMemo(() => {
+    if (!selectedRule) return 'none';
+    return `${selectedRule.mode}:${selectedRule.shares.map((s) => `${s.memberId}:${s.percentage}`).join('|')}`;
+  }, [selectedRule]);
+
+  const selectedOrderNetProfit = React.useMemo(() => {
+    if (!selectedOrder) return 0;
+    const net = roundMoney(
+      Number(selectedOrder.amountReceived || 0) - Number(selectedOrder.applicableExpenses || 0)
+    );
+    return net > 0 ? net : 0;
+  }, [selectedOrder]);
+
   React.useEffect(() => {
     if (!selectedOrder) {
       setOrderMode('default');
       setOrderDraft(defaultDistribution);
+      setOrderAmountDrafts({});
+      setOrderPctDrafts({});
       return;
     }
     if (selectedRule) {
@@ -1323,16 +1356,236 @@ export function RevenueDistributionModule({
           memberName: teamMembers.find((m) => m.id === s.memberId)?.name || s.memberName,
         }))
       );
+      setOrderAmountDrafts({});
+      setOrderPctDrafts({});
     } else {
       setOrderMode('default');
       setOrderDraft(defaultDistribution);
+      setOrderAmountDrafts({});
+      setOrderPctDrafts({});
     }
-  }, [selectedOrder?.id, selectedRule, defaultDistribution, teamMembers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOrder?.id, selectedRuleKey, defaultDistKey]);
+
+  const defaultBasisPool = React.useMemo(() => {
+    const parsed = parseLocalizedNumber(defaultBasisInput);
+    return parsed > 0 ? roundMoney(parsed) : 0;
+  }, [defaultBasisInput]);
+
+  const defaultAmountCalc = React.useMemo(() => {
+    const hasCustomAmounts = Object.values(defaultAmountDrafts).some((v) => v !== '');
+    if (!hasCustomAmounts) return null;
+    return calculatePercentagesFromAmounts(
+      defaultDraft.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(defaultAmountDrafts[row.memberId] || ''),
+      })),
+      defaultBasisPool
+    );
+  }, [defaultDraft, defaultAmountDrafts, defaultBasisPool]);
+
+  const orderAmountCalc = React.useMemo(() => {
+    const hasCustomAmounts = Object.values(orderAmountDrafts).some((v) => v !== '');
+    if (!hasCustomAmounts) return null;
+    const baseShares = orderMode === 'default' ? defaultDistribution : orderDraft;
+    return calculatePercentagesFromAmounts(
+      baseShares.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(orderAmountDrafts[row.memberId] || ''),
+      })),
+      selectedOrderNetProfit
+    );
+  }, [orderMode, defaultDistribution, orderDraft, orderAmountDrafts, selectedOrderNetProfit]);
 
   const defaultValidation = validateDistributionPercentages(defaultDraft);
   const orderValidation = validateDistributionPercentages(
     orderMode === 'default' ? defaultDraft : orderDraft
   );
+
+  function applyDefaultAmountChange(memberId: number, rawInput: string) {
+    const sanitized = sanitizeNumericInput(rawInput);
+    const nextAmounts: Record<number, string> = {
+      ...defaultAmountDrafts,
+      [memberId]: sanitized,
+    };
+    setDefaultAmountDrafts(nextAmounts);
+    setDefaultPctDrafts({});
+
+    const calc = calculatePercentagesFromAmounts(
+      defaultDraft.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(row.memberId === memberId ? sanitized : nextAmounts[row.memberId] || ''),
+      })),
+      defaultBasisPool
+    );
+    setDefaultDraft((prev) =>
+      prev.map((row) => {
+        const computed = calc.shares.find((s) => s.memberId === row.memberId);
+        return computed ? { ...row, percentage: computed.percentage } : row;
+      })
+    );
+  }
+
+  function applyDefaultBasisChange(rawBasis: string) {
+    const sanitized = sanitizeNumericInput(rawBasis);
+    setDefaultBasisInput(sanitized);
+    const pool = roundMoney(parseLocalizedNumber(sanitized));
+    const hasCustomAmounts = Object.values(defaultAmountDrafts).some((v) => v !== '');
+    if (!hasCustomAmounts) return;
+    setDefaultPctDrafts({});
+    const calc = calculatePercentagesFromAmounts(
+      defaultDraft.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(defaultAmountDrafts[row.memberId] || ''),
+      })),
+      pool
+    );
+    setDefaultDraft((prev) =>
+      prev.map((row) => {
+        const computed = calc.shares.find((s) => s.memberId === row.memberId);
+        return computed ? { ...row, percentage: computed.percentage } : row;
+      })
+    );
+  }
+
+  function applyDefaultPctChange(memberId: number, idx: number, rawInput: string) {
+    const sanitized = sanitizeNumericInput(rawInput);
+    setDefaultPctDrafts((prev) => ({ ...prev, [memberId]: sanitized }));
+    const numericVal = Math.min(100, parseLocalizedNumber(sanitized));
+    setDefaultDraft((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, percentage: numericVal } : row))
+    );
+    if (defaultBasisPool > 0) {
+      setDefaultAmountDrafts((prev) => ({
+        ...prev,
+        [memberId]:
+          sanitized === ''
+            ? ''
+            : String(roundMoney((defaultBasisPool * numericVal) / 100)),
+      }));
+    } else {
+      setDefaultAmountDrafts((prev) => {
+        const next = { ...prev };
+        delete next[memberId];
+        return next;
+      });
+    }
+  }
+
+  function normalizeDefaultAmountsTo100() {
+    const calc = calculatePercentagesFromAmounts(
+      defaultDraft.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(defaultAmountDrafts[row.memberId] || ''),
+      })),
+      0
+    );
+    setDefaultBasisInput(calc.totalEnteredAmount > 0 ? String(calc.totalEnteredAmount) : '');
+    setDefaultPctDrafts({});
+    setDefaultDraft((prev) =>
+      prev.map((row) => {
+        const computed = calc.shares.find((s) => s.memberId === row.memberId);
+        return computed ? { ...row, percentage: computed.percentage } : row;
+      })
+    );
+  }
+
+  function applyOrderAmountChange(memberId: number, rawInput: string) {
+    const sanitized = sanitizeNumericInput(rawInput);
+    const baseShares = orderMode === 'default' ? defaultDistribution : orderDraft;
+    if (orderMode === 'default') {
+      setOrderMode('custom');
+    }
+
+    const seededAmounts: Record<number, string> = {};
+    for (const row of baseShares) {
+      if (orderAmountDrafts[row.memberId] !== undefined) {
+        seededAmounts[row.memberId] = orderAmountDrafts[row.memberId];
+      } else if (selectedOrderNetProfit > 0 && row.memberId !== memberId) {
+        const currentAmt = roundMoney((selectedOrderNetProfit * Number(row.percentage || 0)) / 100);
+        seededAmounts[row.memberId] = currentAmt > 0 ? String(currentAmt) : '0';
+      } else {
+        seededAmounts[row.memberId] = '0';
+      }
+    }
+    seededAmounts[memberId] = sanitized;
+    setOrderAmountDrafts(seededAmounts);
+    setOrderPctDrafts({});
+
+    const calc = calculatePercentagesFromAmounts(
+      baseShares.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(seededAmounts[row.memberId] || ''),
+      })),
+      selectedOrderNetProfit
+    );
+
+    setOrderDraft(
+      baseShares.map((row) => {
+        const computed = calc.shares.find((s) => s.memberId === row.memberId);
+        return {
+          ...row,
+          memberName: teamMembers.find((m) => m.id === row.memberId)?.name || row.memberName,
+          percentage: computed ? computed.percentage : row.percentage,
+        };
+      })
+    );
+  }
+
+  function applyOrderPctChange(memberId: number, idx: number, rawInput: string) {
+    const sanitized = sanitizeNumericInput(rawInput);
+    setOrderPctDrafts((prev) => ({ ...prev, [memberId]: sanitized }));
+    const numericVal = Math.min(100, parseLocalizedNumber(sanitized));
+    if (orderMode === 'default') {
+      setOrderMode('custom');
+      setOrderDraft(
+        defaultDistribution.map((r, i) => (i === idx ? { ...r, percentage: numericVal } : r))
+      );
+    } else {
+      setOrderDraft((prev) =>
+        prev.map((r, i) => (i === idx ? { ...r, percentage: numericVal } : r))
+      );
+    }
+    if (selectedOrderNetProfit > 0) {
+      setOrderAmountDrafts((prev) => ({
+        ...prev,
+        [memberId]:
+          sanitized === ''
+            ? ''
+            : String(roundMoney((selectedOrderNetProfit * numericVal) / 100)),
+      }));
+    } else {
+      setOrderAmountDrafts((prev) => {
+        const next = { ...prev };
+        delete next[memberId];
+        return next;
+      });
+    }
+  }
+
+  function normalizeOrderAmountsTo100() {
+    const baseShares = orderMode === 'default' ? defaultDistribution : orderDraft;
+    const calc = calculatePercentagesFromAmounts(
+      baseShares.map((row) => ({
+        memberId: row.memberId,
+        amount: parseLocalizedNumber(orderAmountDrafts[row.memberId] || ''),
+      })),
+      0
+    );
+    const nextShares = baseShares.map((row) => {
+      const computed = calc.shares.find((s) => s.memberId === row.memberId);
+      return computed ? { ...row, percentage: computed.percentage } : row;
+    });
+    setOrderDraft(nextShares);
+    setOrderPctDrafts({});
+    if (selectedOrderNetProfit > 0) {
+      const synced: Record<number, string> = {};
+      for (const r of nextShares) {
+        synced[r.memberId] = String(roundMoney((selectedOrderNetProfit * r.percentage) / 100));
+      }
+      setOrderAmountDrafts(synced);
+    }
+  }
 
   const livePreview = React.useMemo(() => {
     if (!selectedOrder || !orderValidation.valid) return null;
@@ -1529,26 +1782,26 @@ export function RevenueDistributionModule({
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/80 p-4 sm:grid-cols-3">
         <div className="rounded-xl border border-[#A1A1AA]/14 bg-[#141414]/70 p-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F472B6]">
-            Step 1 · Net Profit
+            Step 1 · Enter Amount ({currency})
           </span>
           <p className="mt-1 text-xs text-[#F5F5F5]">
-            Net Profit is calculated by subtracting project expenses from received client payments.
+            Type directly how much money ({currency}) each member should receive — no fixed percentages required.
           </p>
         </div>
         <div className="rounded-xl border border-[#A1A1AA]/14 bg-[#141414]/70 p-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F16A4C]">
-            Step 2 · Member Share %
+            Step 2 · Auto % Calculation
           </span>
           <p className="mt-1 text-xs text-[#F5F5F5]">
-            Set default share percentages below or click &ldquo;Equal Split&rdquo; to divide evenly across members.
+            Each person&apos;s share % updates automatically right beside their amount against Net Profit (or proportional total).
           </p>
         </div>
         <div className="rounded-xl border border-[#A1A1AA]/14 bg-[#141414]/70 p-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-            Step 3 · Pay Due
+            Step 3 · Save &amp; Pay Due
           </span>
           <p className="mt-1 text-xs text-[#F5F5F5]">
-            When paying a member, click &ldquo;Pay Due&rdquo; on their card to log the payout entry.
+            Save the split, then click &ldquo;Pay Due&rdquo; whenever you pay a member to record the payout history.
           </p>
         </div>
       </div>
@@ -1620,76 +1873,201 @@ export function RevenueDistributionModule({
 
       {canManageFinance && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Option 1: Fixed Default Percentages */}
+          {/* Option 1: Default Team Share (Enter Amount -> Auto %) */}
           <form
             onSubmit={saveDefaultRules}
-            className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-6 lg:col-span-5"
+            className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-6 backdrop-blur-xl lg:col-span-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="font-display text-base font-semibold text-white">
-                  Default Team Share %
+                  Default Team Share (Amount → %)
                 </h3>
                 <p className="mt-1 text-xs text-[#A1A1AA]">
-                  Applied automatically to new orders (existing orders stay unchanged).
+                  Enter each person&apos;s amount ({currency}) to auto-calculate share % — nothing is locked.
                 </p>
               </div>
               {defaultDraft.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setDefaultDraft((prev) => splitPercentagesEqually(prev))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E84388]/40 bg-[#E84388]/15 px-2.5 py-1 text-[11px] font-medium text-[#F472B6] hover:bg-[#E84388]/25"
-                >
-                  <Sparkles className="h-3 w-3" />
-                  <span>Equal Split</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const equal = splitPercentagesEqually(defaultDraft);
+                      setDefaultDraft(equal);
+                      setDefaultPctDrafts({});
+                      if (defaultBasisPool > 0) {
+                        const synced: Record<number, string> = {};
+                        for (const r of equal) {
+                          synced[r.memberId] = String(roundMoney((defaultBasisPool * r.percentage) / 100));
+                        }
+                        setDefaultAmountDrafts(synced);
+                      } else {
+                        setDefaultAmountDrafts({});
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E84388]/40 bg-[#E84388]/15 px-2.5 py-1 text-[11px] font-medium text-[#F472B6] hover:bg-[#E84388]/25"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>Equal</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDefaultDraft((prev) => prev.map((row) => ({ ...row, percentage: 0 })));
+                      setDefaultAmountDrafts({});
+                      setDefaultPctDrafts({});
+                    }}
+                    title="Clear all amounts and percentages"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#A1A1AA]/25 px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/40 hover:text-white"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Clear</span>
+                  </button>
+                </div>
               )}
             </div>
 
-            <div className="mt-4 space-y-3">
+            {/* Optional Reference Pool */}
+            <div className="mt-4 rounded-xl border border-[#A1A1AA]/14 bg-[#141414]/75 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="default-basis-pool"
+                  className="text-[11px] font-medium text-[#D4D4D8]"
+                >
+                  Total Amount Pool (optional)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-xs text-[#F472B6]">{currency}</span>
+                  <input
+                    id="default-basis-pool"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Auto-sum"
+                    value={defaultBasisInput}
+                    onChange={(e) => applyDefaultBasisChange(e.target.value)}
+                    className="relative z-10 w-28 cursor-text rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/90 px-2.5 py-1 text-right font-mono text-xs text-white placeholder:text-[#71717A] focus:border-[#E84388] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <p className="mt-1 text-[10px] text-[#8E8E93]">
+                {defaultBasisPool > 0
+                  ? `Percentages auto-calculate out of ${formatMoney(defaultBasisPool, currency)}.`
+                  : 'Leave blank to auto-calculate % proportionally from the amounts you type below.'}
+              </p>
+            </div>
+
+            {/* Column Headers */}
+            {defaultDraft.length > 0 && (
+              <div className="mt-4 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+                <span>Member</span>
+                <div className="flex items-center gap-3">
+                  <span className="w-[116px] text-right text-[#F472B6]">Amount ({currency})</span>
+                  <span className="w-[78px] text-right">Auto %</span>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-2 space-y-2.5">
               {defaultDraft.length === 0 ? (
                 <p className="rounded-lg border border-[#A1A1AA]/14 bg-[#141414]/75 px-3 py-4 text-center text-xs text-[#A1A1AA]">
                   No team members configured yet.
                 </p>
               ) : (
-                defaultDraft.map((item, idx) => (
-                  <div key={item.memberId} className="flex items-center justify-between gap-3">
-                    <span className="text-sm text-white">
-                      {teamMembers.find((m) => m.id === item.memberId)?.name || item.memberName}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        aria-label={`Default percentage for ${item.memberName}`}
-                        value={item.percentage}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          setDefaultDraft((prev) =>
-                            prev.map((row, i) => (i === idx ? { ...row, percentage: val } : row))
-                          );
-                        }}
-                        className="w-24 rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-3 py-1.5 text-right font-mono text-sm text-white"
-                      />
-                      <span className="text-xs text-[#A1A1AA]">%</span>
+                defaultDraft.map((item, idx) => {
+                  const memberName =
+                    teamMembers.find((m) => m.id === item.memberId)?.name || item.memberName;
+                  const computedAmount =
+                    defaultAmountDrafts[item.memberId] !== undefined
+                      ? defaultAmountDrafts[item.memberId]
+                      : defaultBasisPool > 0
+                      ? String(roundMoney((defaultBasisPool * Number(item.percentage || 0)) / 100))
+                      : '';
+                  const displayPct =
+                    defaultPctDrafts[item.memberId] !== undefined
+                      ? defaultPctDrafts[item.memberId]
+                      : String(item.percentage);
+                  return (
+                    <div
+                      key={item.memberId}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#A1A1AA]/14 bg-[#141414]/75 px-3 py-2"
+                    >
+                      <span className="min-w-0 truncate text-sm font-medium text-white">
+                        {memberName}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <div className="relative flex items-center">
+                          <span className="pointer-events-none absolute left-2.5 z-20 font-mono text-[11px] text-[#F472B6]">
+                            {currency}
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder="0"
+                            aria-label={`Default amount for ${memberName}`}
+                            value={computedAmount}
+                            onChange={(e) => applyDefaultAmountChange(item.memberId, e.target.value)}
+                            className="relative z-10 w-[116px] cursor-text rounded-lg border border-[#E84388]/40 bg-[#1B1B1D]/95 py-1.5 pl-7 pr-2 text-right font-mono text-xs font-semibold text-white placeholder:text-[#71717A] focus:border-[#E84388] focus:outline-none focus:ring-1 focus:ring-[#E84388]/40"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder="0"
+                            aria-label={`Default percentage for ${memberName}`}
+                            value={displayPct}
+                            onChange={(e) => applyDefaultPctChange(item.memberId, idx, e.target.value)}
+                            className="relative z-10 w-[62px] cursor-text rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 px-2 py-1.5 text-right font-mono text-xs text-emerald-400 focus:border-emerald-400 focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[#A1A1AA]">%</span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-[#A1A1AA]/20 pt-3 text-xs">
-              <span className="text-[#A1A1AA]">Allocated / Studio Keep</span>
-              <span
-                className={`font-mono font-semibold tabular-nums ${
-                  defaultValidation.valid ? 'text-emerald-400' : 'text-red-400'
-                }`}
-              >
-                {defaultValidation.totalPercentage}% / {defaultValidation.unallocatedPercentage}%
-              </span>
+            <div className="mt-4 space-y-2 border-t border-[#A1A1AA]/20 pt-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[#A1A1AA]">Allocated / Studio Keep</span>
+                <span
+                  className={`font-mono font-semibold tabular-nums ${
+                    defaultValidation.valid ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  {defaultValidation.totalPercentage}% / {defaultValidation.unallocatedPercentage}%
+                </span>
+              </div>
+              <AdminAnimatedBar
+                percent={Math.min(100, defaultValidation.totalPercentage)}
+                colorClass={
+                  defaultValidation.valid
+                    ? 'bg-gradient-to-r from-[#E84388] via-[#F16A4C] to-emerald-400'
+                    : 'bg-red-500'
+                }
+                heightClass="h-1.5"
+              />
             </div>
+
+            {defaultAmountCalc?.exceedsBasis && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                <span>
+                  Entered {formatMoney(defaultAmountCalc.totalEnteredAmount, currency)} exceeds pool{' '}
+                  {formatMoney(defaultAmountCalc.basisAmount, currency)}.
+                </span>
+                <button
+                  type="button"
+                  onClick={normalizeDefaultAmountsTo100}
+                  className="rounded bg-amber-500 px-2 py-0.5 font-semibold text-black hover:bg-amber-400"
+                >
+                  Auto-Fit 100%
+                </button>
+              </div>
+            )}
 
             {defaultErr && <p className="mt-2 text-xs text-red-400">{defaultErr}</p>}
             {defaultMsg && <p className="mt-2 text-xs text-emerald-400">{defaultMsg}</p>}
@@ -1699,22 +2077,22 @@ export function RevenueDistributionModule({
               disabled={!defaultValidation.valid || defaultDraft.length === 0 || defaultSaving}
               className="rsa-btn-3d-glass mt-4 inline-flex w-full items-center justify-center px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              {defaultSaving ? <Spinner size="xs" label="Saving..." /> : 'Save Default Share %'}
+              {defaultSaving ? <Spinner size="xs" label="Saving..." /> : 'Save Default Share Rules'}
             </button>
           </form>
 
-          {/* Option 2: Project-Specific Distribution Override */}
+          {/* Option 2: Project-Specific Distribution (MAIN FOCUS: Enter Amount -> Auto %) */}
           <form
             onSubmit={saveOrderRules}
-            className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl p-6 lg:col-span-7"
+            className="rounded-xl border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 p-6 backdrop-blur-xl lg:col-span-7"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-white">
-                  Project Profit Calculator & Custom Split
+                  Project Profit Split (Enter Amount → Auto %)
                 </h3>
                 <p className="mt-0.5 text-xs text-[#A1A1AA]">
-                  Select an order to override profit shares for a specific project.
+                  Write how much money ({currency}) each member gets — percentage sets itself automatically.
                 </p>
               </div>
               <select
@@ -1759,10 +2137,14 @@ export function RevenueDistributionModule({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setOrderMode('default')}
+                  onClick={() => {
+                    setOrderMode('default');
+                    setOrderAmountDrafts({});
+                    setOrderPctDrafts({});
+                  }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                     orderMode === 'default'
-                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] text-white'
+                      ? 'rsa-cta-gradient text-white shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)]'
                       : 'border border-[#A1A1AA]/20 text-[#A1A1AA]'
                   }`}
                 >
@@ -1773,102 +2155,233 @@ export function RevenueDistributionModule({
                   onClick={() => setOrderMode('custom')}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                     orderMode === 'custom'
-                      ? 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] text-white'
+                      ? 'rsa-cta-gradient text-white shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)]'
                       : 'border border-[#A1A1AA]/20 text-[#A1A1AA]'
                   }`}
                 >
-                  Custom Project Split
+                  Custom Amount / % Split
                 </button>
               </div>
-              {orderMode === 'custom' && orderDraft.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setOrderDraft((prev) => splitPercentagesEqually(prev))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E84388]/40 bg-[#E84388]/15 px-2.5 py-1 text-[11px] font-medium text-[#F472B6] hover:bg-[#E84388]/25"
-                >
-                  <Sparkles className="h-3 w-3" />
-                  <span>Equal Split</span>
-                </button>
+              {orderDraft.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseShares = orderMode === 'default' ? defaultDistribution : orderDraft;
+                      const equal = splitPercentagesEqually(baseShares);
+                      setOrderMode('custom');
+                      setOrderDraft(equal);
+                      setOrderPctDrafts({});
+                      if (selectedOrderNetProfit > 0) {
+                        const synced: Record<number, string> = {};
+                        for (const r of equal) {
+                          synced[r.memberId] = String(
+                            roundMoney((selectedOrderNetProfit * r.percentage) / 100)
+                          );
+                        }
+                        setOrderAmountDrafts(synced);
+                      } else {
+                        setOrderAmountDrafts({});
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E84388]/40 bg-[#E84388]/15 px-2.5 py-1 text-[11px] font-medium text-[#F472B6] hover:bg-[#E84388]/25"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>Equal Split</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseShares = orderMode === 'default' ? defaultDistribution : orderDraft;
+                      setOrderMode('custom');
+                      setOrderDraft(baseShares.map((r) => ({ ...r, percentage: 0 })));
+                      const cleared: Record<number, string> = {};
+                      for (const r of baseShares) cleared[r.memberId] = '';
+                      setOrderAmountDrafts(cleared);
+                      setOrderPctDrafts({});
+                    }}
+                    title="Clear all amounts and percentages for this order"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#A1A1AA]/25 px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/40 hover:text-white"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Clear</span>
+                  </button>
+                </div>
               )}
             </div>
 
-            {livePreview && (
+            {selectedOrder && (
               <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#A1A1AA]/20 bg-[#141414]/90 p-4 sm:grid-cols-4">
                 <div>
                   <span className="text-[11px] text-[#A1A1AA]">Received Revenue</span>
                   <p className="font-mono text-sm font-semibold text-white tabular-nums">
-                    {formatMoney(livePreview.receivedRevenue, currency)}
+                    <AdminMoneyCountUp
+                      amount={selectedOrder.amountReceived || 0}
+                      currency={currency}
+                      durationMs={520}
+                    />
                   </p>
                 </div>
                 <div>
                   <span className="text-[11px] text-[#A1A1AA]">Project Expenses</span>
                   <p className="font-mono text-sm font-semibold text-amber-400 tabular-nums">
-                    {formatMoney(livePreview.applicableExpenses, currency)}
+                    <AdminMoneyCountUp
+                      amount={selectedOrder.applicableExpenses || 0}
+                      currency={currency}
+                      durationMs={520}
+                    />
                   </p>
                 </div>
                 <div>
                   <span className="text-[11px] text-[#A1A1AA]">Net Profit</span>
                   <p className="font-mono text-sm font-semibold text-emerald-400 tabular-nums">
-                    {formatMoney(livePreview.netProfit, currency)}
+                    <AdminMoneyCountUp
+                      amount={
+                        Number(selectedOrder.amountReceived || 0) -
+                        Number(selectedOrder.applicableExpenses || 0)
+                      }
+                      currency={currency}
+                      durationMs={560}
+                    />
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-[#A1A1AA]">Status</span>
-                  <p className="font-mono text-sm font-semibold text-[#F472B6]">
-                    {livePreview.status}
+                  <span className="text-[11px] text-[#A1A1AA]">Basis Mode</span>
+                  <p className="font-mono text-xs font-semibold text-[#F472B6]">
+                    {selectedOrderNetProfit > 0 ? 'Against Net Profit' : 'Proportional Sum'}
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="mt-4 space-y-2.5">
+            {/* Column Headers */}
+            <div className="mt-4 flex items-center justify-between px-3 text-[10px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+              <span>Team Member</span>
+              <div className="flex items-center gap-4">
+                <span className="w-[136px] text-right text-[#F472B6]">Take Amount ({currency})</span>
+                <span className="w-[82px] text-right">Auto %</span>
+              </div>
+            </div>
+
+            <div className="mt-2 space-y-2.5">
               {(orderMode === 'default' ? defaultDistribution : orderDraft).map((item, idx) => {
                 const memberName =
                   teamMembers.find((m) => m.id === item.memberId)?.name || item.memberName;
                 const earned =
-                  livePreview?.memberAllocations.find((a) => a.memberId === item.memberId)
-                    ?.earnedAmount || 0;
+                  selectedOrderNetProfit > 0
+                    ? roundMoney((selectedOrderNetProfit * Number(item.percentage || 0)) / 100)
+                    : 0;
+                const displayAmount =
+                  orderAmountDrafts[item.memberId] !== undefined
+                    ? orderAmountDrafts[item.memberId]
+                    : selectedOrderNetProfit > 0
+                    ? String(earned)
+                    : '';
+                const displayPct =
+                  orderPctDrafts[item.memberId] !== undefined
+                    ? orderPctDrafts[item.memberId]
+                    : String(item.percentage);
+
                 return (
                   <div
                     key={item.memberId}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[#A1A1AA]/14 bg-[#141414]/75 px-3.5 py-2"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#A1A1AA]/14 bg-[#141414]/75 px-3.5 py-2.5 transition-colors hover:border-[#E84388]/35"
                   >
-                    <span className="text-sm text-white">{memberName}</span>
-                    <div className="flex items-center gap-4">
+                    <div className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-white">
+                        {memberName}
+                      </span>
+                      {selectedOrderNetProfit > 0 && (
+                        <span className="font-mono text-[10px] text-[#8E8E93] tabular-nums">
+                          Gets {formatMoney(earned, currency)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="relative flex items-center">
+                        <span className="pointer-events-none absolute left-2.5 z-20 font-mono text-xs font-semibold text-[#F472B6]">
+                          {currency}
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder="Enter amount"
+                          aria-label={`Project amount for ${memberName}`}
+                          value={displayAmount}
+                          onChange={(e) => applyOrderAmountChange(item.memberId, e.target.value)}
+                          className="relative z-10 w-[136px] cursor-text rounded-lg border border-[#E84388]/45 bg-[#1B1B1D]/95 py-1.5 pl-7 pr-2.5 text-right font-mono text-sm font-semibold text-white placeholder:text-[11px] placeholder:font-normal placeholder:text-[#71717A] focus:border-[#E84388] focus:outline-none focus:ring-1 focus:ring-[#E84388]/40"
+                        />
+                      </div>
                       <div className="flex items-center gap-1">
                         <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.01"
-                          disabled={orderMode === 'default'}
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder="0"
                           aria-label={`Project percentage for ${memberName}`}
-                          value={item.percentage}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setOrderDraft((prev) =>
-                              prev.map((r, i) => (i === idx ? { ...r, percentage: val } : r))
-                            );
-                          }}
-                          className="w-20 rounded border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl px-2 py-1 text-right font-mono text-xs text-white disabled:opacity-60"
+                          value={displayPct}
+                          onChange={(e) => applyOrderPctChange(item.memberId, idx, e.target.value)}
+                          className="relative z-10 w-[66px] cursor-text rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 px-2 py-1.5 text-right font-mono text-xs font-semibold text-emerald-400 focus:border-emerald-400 focus:outline-none"
                         />
                         <span className="text-xs text-[#A1A1AA]">%</span>
                       </div>
-                      <span className="w-28 text-right font-mono text-xs font-semibold text-emerald-400 tabular-nums">
-                        {formatMoney(earned, currency)}
-                      </span>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {livePreview && livePreview.unallocatedProfit > 0 && (
-              <p className="mt-3 text-xs text-amber-300 tabular-nums">
-                Studio Reserve ({livePreview.unallocatedPercentage}%):{' '}
-                {formatMoney(livePreview.unallocatedProfit, currency)}
-              </p>
+            {orderAmountCalc?.exceedsBasis && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                <span>
+                  Entered total ({formatMoney(orderAmountCalc.totalEnteredAmount, currency)}) exceeds Net Profit ({formatMoney(selectedOrderNetProfit, currency)}).
+                </span>
+                <button
+                  type="button"
+                  onClick={normalizeOrderAmountsTo100}
+                  className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-amber-400"
+                >
+                  Convert to 100% Ratio
+                </button>
+              </div>
             )}
+
+            <div className="mt-4 space-y-2 border-t border-[#A1A1AA]/18 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#A1A1AA]">
+                  Total Allocated:{' '}
+                  <strong
+                    className={`font-mono ${
+                      orderValidation.valid ? 'text-emerald-400' : 'text-red-400'
+                    }`}
+                  >
+                    {orderValidation.totalPercentage}%
+                  </strong>
+                  {selectedOrderNetProfit > 0 && (
+                    <span className="ml-1.5 font-mono text-white/80 tabular-nums">
+                      ({formatMoney(roundMoney((selectedOrderNetProfit * orderValidation.totalPercentage) / 100), currency)})
+                    </span>
+                  )}
+                </span>
+                {livePreview && livePreview.unallocatedProfit > 0 && (
+                  <span className="font-mono text-amber-300 tabular-nums">
+                    Studio Reserve ({livePreview.unallocatedPercentage}%):{' '}
+                    {formatMoney(livePreview.unallocatedProfit, currency)}
+                  </span>
+                )}
+              </div>
+              <AdminAnimatedBar
+                percent={Math.min(100, orderValidation.totalPercentage)}
+                colorClass={
+                  orderValidation.valid
+                    ? 'bg-gradient-to-r from-[#E84388] via-[#F16A4C] to-emerald-400'
+                    : 'bg-red-500'
+                }
+                heightClass="h-2"
+              />
+            </div>
+
             {orderErr && <p className="mt-2 text-xs text-red-400">{orderErr}</p>}
             {orderMsg && <p className="mt-2 text-xs text-emerald-400">{orderMsg}</p>}
 

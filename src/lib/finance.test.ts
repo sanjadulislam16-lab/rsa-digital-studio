@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateCompanyFinancials,
+  calculatePercentagesFromAmounts,
   calculateProjectDistribution,
   getExpensesForOrder,
   getPaidIncomeForOrder,
   hasOrderFinancialBasisChanged,
+  parseLocalizedNumber,
+  sanitizeNumericInput,
   validateDistributionPercentages,
 } from './finance';
 
@@ -150,4 +153,86 @@ test('company financials exclude cancelled orders and unpaid transactions from r
 test('flags distribution for review when underlying net profit basis changes', () => {
   assert.equal(hasOrderFinancialBasisChanged(40000, 40000), false);
   assert.equal(hasOrderFinancialBasisChanged(40000, 38500), true);
+});
+
+test('calculatePercentagesFromAmounts converts member amounts against a fixed profit pool', () => {
+  const res = calculatePercentagesFromAmounts(
+    [
+      { memberId: 1, amount: 10000 },
+      { memberId: 2, amount: 15000 },
+      { memberId: 3, amount: 5000 },
+      { memberId: 4, amount: 0 },
+    ],
+    40000
+  );
+
+  assert.equal(res.exceedsBasis, false);
+  assert.equal(res.totalEnteredAmount, 30000);
+  assert.equal(res.totalPercentage, 75);
+  assert.equal(res.unallocatedAmount, 10000);
+  assert.equal(res.unallocatedPercentage, 25);
+  assert.deepEqual(
+    res.shares.map((s) => s.percentage),
+    [25, 37.5, 12.5, 0]
+  );
+});
+
+test('calculatePercentagesFromAmounts normalizes proportionally when no fixed pool is provided', () => {
+  const res = calculatePercentagesFromAmounts(
+    [
+      { memberId: 1, amount: 4000 },
+      { memberId: 2, amount: 3000 },
+      { memberId: 3, amount: 2000 },
+      { memberId: 4, amount: 1000 },
+    ],
+    0
+  );
+
+  assert.equal(res.exceedsBasis, false);
+  assert.equal(res.basisAmount, 10000);
+  assert.equal(res.totalPercentage, 100);
+  assert.deepEqual(
+    res.shares.map((s) => s.percentage),
+    [40, 30, 20, 10]
+  );
+});
+
+test('calculatePercentagesFromAmounts handles repeating thirds cleanly without exceeding 100%', () => {
+  const res = calculatePercentagesFromAmounts(
+    [
+      { memberId: 1, amount: 1000 },
+      { memberId: 2, amount: 1000 },
+      { memberId: 3, amount: 1000 },
+    ],
+    0
+  );
+
+  assert.equal(res.exceedsBasis, false);
+  assert.equal(res.totalPercentage, 100);
+  assert.equal(
+    validateDistributionPercentages(res.shares.map(({ memberId, percentage }) => ({ memberId, percentage }))).valid,
+    true
+  );
+});
+
+test('calculatePercentagesFromAmounts flags amounts exceeding a fixed profit pool', () => {
+  const res = calculatePercentagesFromAmounts(
+    [
+      { memberId: 1, amount: 30000 },
+      { memberId: 2, amount: 20000 },
+    ],
+    40000
+  );
+
+  assert.equal(res.exceedsBasis, true);
+  assert.equal(res.totalPercentage, 125);
+});
+
+test('sanitizeNumericInput and parseLocalizedNumber handle Bengali digits, commas, and decimals', () => {
+  assert.equal(sanitizeNumericInput('৳১২,৫০০.৫০'), '12500.50');
+  assert.equal(sanitizeNumericInput('25.'), '25.');
+  assert.equal(sanitizeNumericInput('12.3.4'), '12.34');
+  assert.equal(parseLocalizedNumber('২৫০০০'), 25000);
+  assert.equal(parseLocalizedNumber(''), 0);
+  assert.equal(parseLocalizedNumber('.'), 0);
 });
