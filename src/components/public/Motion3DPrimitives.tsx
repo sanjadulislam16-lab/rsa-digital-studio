@@ -32,12 +32,14 @@ export function Tilt3DCard({
 }: Tilt3DCardProps) {
   const cardRef = React.useRef<HTMLDivElement | null>(null);
   const resetTimerRef = React.useRef<number | null>(null);
+  const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
+  const touchScrollingRef = React.useRef(false);
   const [isPointerActive, setIsPointerActive] = React.useState(false);
 
   const pointerX = useMotionValue(0.5);
   const pointerY = useMotionValue(0.5);
 
-  const springCfg = { stiffness: 230, damping: 22, mass: 0.65 };
+  const springCfg = { stiffness: 230, damping: 24, mass: 0.65 };
   const smoothX = useSpring(pointerX, springCfg);
   const smoothY = useSpring(pointerY, springCfg);
 
@@ -62,6 +64,13 @@ export function Tilt3DCard({
     }
   }
 
+  function resetTiltImmediately() {
+    clearResetTimer();
+    pointerX.set(0.5);
+    pointerY.set(0.5);
+    setIsPointerActive(false);
+  }
+
   function updateFromClientCoords(clientX: number, clientY: number) {
     const el = cardRef.current;
     if (!el) return;
@@ -79,39 +88,64 @@ export function Tilt3DCard({
       pointerX.set(0.5);
       pointerY.set(0.5);
       setIsPointerActive(false);
-    }, 320);
+    }, 260);
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     clearResetTimer();
-    updateFromClientCoords(e.clientX, e.clientY);
-    setIsPointerActive(true);
+    touchScrollingRef.current = false;
+    if (e.pointerType === 'mouse') {
+      touchStartRef.current = null;
+      updateFromClientCoords(e.clientX, e.clientY);
+      setIsPointerActive(true);
+      return;
+    }
+    // Wait briefly / track delta on touch so vertical page scrolling never shakes cards
+    touchStartRef.current = { x: e.clientX, y: e.clientY };
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.pointerType === 'mouse' || isPointerActive) {
+    if (e.pointerType === 'mouse') {
       clearResetTimer();
       updateFromClientCoords(e.clientX, e.clientY);
       if (!isPointerActive) setIsPointerActive(true);
+      return;
+    }
+
+    if (touchScrollingRef.current || !touchStartRef.current) return;
+    const dx = Math.abs(e.clientX - touchStartRef.current.x);
+    const dy = Math.abs(e.clientY - touchStartRef.current.y);
+    if (dy > 6 || (dy > dx && dy > 4)) {
+      touchScrollingRef.current = true;
+      touchStartRef.current = null;
+      resetTiltImmediately();
     }
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
     if (e.pointerType !== 'mouse') {
-      scheduleTouchReset();
+      const wasScrolling = touchScrollingRef.current;
+      touchStartRef.current = null;
+      touchScrollingRef.current = false;
+      if (!wasScrolling) {
+        updateFromClientCoords(e.clientX, e.clientY);
+        setIsPointerActive(true);
+        scheduleTouchReset();
+      } else {
+        resetTiltImmediately();
+      }
     }
   }
 
   function handlePointerCancel() {
-    scheduleTouchReset();
+    touchStartRef.current = null;
+    touchScrollingRef.current = false;
+    resetTiltImmediately();
   }
 
   function handlePointerLeave(e: React.PointerEvent<HTMLDivElement>) {
     if (e.pointerType === 'mouse') {
-      clearResetTimer();
-      pointerX.set(0.5);
-      pointerY.set(0.5);
-      setIsPointerActive(false);
+      resetTiltImmediately();
     }
   }
 
@@ -136,10 +170,11 @@ export function Tilt3DCard({
           rotateX,
           rotateY,
           transformStyle: 'preserve-3d',
+          backfaceVisibility: 'hidden',
           touchAction: 'pan-y',
         }}
         whileHover={{ y: -6, scale: 1.012 }}
-        whileTap={{ scale: 0.975, y: -3 }}
+        whileTap={{ scale: 0.985 }}
         transition={{ duration: 0.25, ease: PREMIUM_EASE }}
         className={`relative h-full will-change-transform ${className}`}
       >

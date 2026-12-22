@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark scroll-smooth" data-theme="dark">
+<html lang="en" class="light scroll-smooth" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -27,9 +27,41 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('rsa_studio_theme');
-          if (t === 'light') {
-            document.documentElement.setAttribute('data-theme', 'light');
+          var sys =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          var theme = sys;
+          var raw = localStorage.getItem('rsa_studio_theme_pref');
+          if (raw) {
+            try {
+              var parsed = JSON.parse(raw);
+              if (
+                parsed &&
+                (parsed.mode === 'light' || parsed.mode === 'dark') &&
+                (parsed.systemAtSet === 'light' || parsed.systemAtSet === 'dark')
+              ) {
+                if (parsed.systemAtSet === sys) {
+                  theme = parsed.mode;
+                } else {
+                  localStorage.removeItem('rsa_studio_theme_pref');
+                }
+              } else {
+                localStorage.removeItem('rsa_studio_theme_pref');
+              }
+            } catch (e) {
+              localStorage.removeItem('rsa_studio_theme_pref');
+            }
+          }
+          try {
+            localStorage.removeItem('rsa_studio_theme');
+          } catch (e) {}
+          document.documentElement.setAttribute('data-theme', theme);
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+          } else {
             document.documentElement.classList.remove('dark');
             document.documentElement.classList.add('light');
           }
@@ -37,7 +69,7 @@
       })();
     </script>
   </head>
-  <body class="bg-[#141414] text-[#F5F5F5] antialiased selection:bg-[#E84388]/35 selection:text-white">
+  <body class="bg-[#F6F6F8] text-[#111113] antialiased selection:bg-[#E84388]/35 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

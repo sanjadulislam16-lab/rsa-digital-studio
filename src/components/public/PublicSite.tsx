@@ -455,7 +455,7 @@ export function PublicSite({
       <ScrollProgressBar />
 
       {/* Top Navigation & Centered 3-Column Editorial Hero */}
-      <div ref={heroSectionRef} className="relative">
+      <div ref={heroSectionRef} className="relative overflow-x-clip">
         {/* Ultra-subtle corner ambient glows preserving a clean matte obsidian backdrop */}
         <motion.div
           aria-hidden="true"
@@ -614,10 +614,10 @@ export function PublicSite({
               <button
                 type="button"
                 onClick={() => scrollToSection('contact', 'contact')}
-                className="group hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-80 sm:inline-flex"
+                className="rsa-cta-highlight group hidden shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white sm:inline-flex"
               >
                 <span>Book a Meeting</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#F16A4C] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-white transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </button>
               <button
                 type="button"
@@ -664,10 +664,10 @@ export function PublicSite({
                   <button
                     type="button"
                     onClick={() => scrollToSection('contact', 'contact')}
-                    className="rsa-btn-white mt-2 inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold"
+                    className="rsa-cta-highlight mt-2 inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.12em] text-white"
                   >
                     <span>Book a Meeting</span>
-                    <ArrowUpRight className="h-4 w-4" />
+                    <ArrowUpRight className="h-4 w-4 text-white" />
                   </button>
                 </div>
               </motion.nav>
@@ -823,11 +823,11 @@ export function PublicSite({
 
       <main>
         {/* Our Services — Editorial Alternating Split Showcase */}
-        <section id="services" className="relative py-12 lg:py-20">
+        <section id="services" className="relative overflow-hidden py-12 lg:py-20">
           {/* Subtle ambient glow behind the Services showcase */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-48 h-[420px] w-[520px] -translate-x-1/2 rounded-full bg-[#E84388]/10 blur-[140px]"
+            className="pointer-events-none absolute left-1/2 top-48 h-[280px] w-[min(90vw,520px)] -translate-x-1/2 rounded-full bg-[#E84388]/10 blur-[80px] sm:h-[420px] sm:blur-[140px]"
           />
 
           <div className="mx-auto max-w-[1160px] px-6">
@@ -892,7 +892,7 @@ export function PublicSite({
                           whileHover={{ scale: 1.03, y: -1 }}
                           whileTap={{ scale: 0.97 }}
                           onClick={() => setSelectedService(resolvedService)}
-                          className="group inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:border-white/50 hover:bg-white/[0.06]"
+                          className="rsa-action-highlight group inline-flex items-center gap-2.5 px-6 py-2.5 text-[11px] font-bold uppercase tracking-[0.14em]"
                         >
                           <span>Learn More</span>
                           <ArrowUpRight className="h-3.5 w-3.5 text-[#F16A4C] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -917,13 +917,15 @@ export function PublicSite({
                       >
                         <div
                           data-service-visual="true"
+                          style={{ transform: 'translateZ(0)', backfaceVisibility: 'hidden' }}
                           className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-3xl"
                         >
                           <div
-                            className="flex h-full w-full items-center justify-center"
+                            className="flex h-full w-full items-center justify-center overflow-hidden"
                             style={{
                               WebkitMaskImage: card.maskStyle,
                               maskImage: card.maskStyle,
+                              backfaceVisibility: 'hidden',
                             }}
                           >
                             <img
@@ -997,10 +999,10 @@ export function PublicSite({
                 whileHover={{ scale: 1.03, y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setTestimonialModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/20 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:border-white/50 hover:bg-white/[0.06]"
+                className="rsa-action-highlight group inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-5 py-2.5 text-xs font-bold uppercase tracking-[0.12em]"
               >
                 <span>Share Feedback</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#F16A4C]" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-[#F16A4C] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </motion.button>
             </motion.div>
 
@@ -1168,7 +1170,7 @@ export function PublicSite({
                         <button
                           type="button"
                           onClick={() => setSelectedProject(project)}
-                          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-white hover:text-[#F472B6]"
+                          className="rsa-action-highlight inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
                         >
                           <span>Preview</span>
                           <ArrowUpRight className="h-3.5 w-3.5 text-[#F16A4C] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -1383,7 +1385,7 @@ export function PublicSite({
                       <button
                         type="button"
                         onClick={() => setSelectedMember(member)}
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white hover:text-[#F5A623]"
+                        className="rsa-action-highlight mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
                       >
                         <span>View Profile</span>
                         <ArrowUpRight className="h-3.5 w-3.5 text-[#F16A4C]" />

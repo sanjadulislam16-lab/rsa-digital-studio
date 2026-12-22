@@ -2,9 +2,17 @@ import React from 'react';
 import { flushSync } from 'react-dom';
 import { Moon, Sun } from 'lucide-react';
 
-export type ThemeMode = 'dark' | 'light';
+import {
+  LEGACY_THEME_STORAGE_KEY,
+  THEME_PREF_STORAGE_KEY,
+  getSystemThemeFromMatch,
+  resolveTheme,
+  serializeThemePreference,
+  type ThemeMode,
+} from './theme-logic';
 
-const THEME_STORAGE_KEY = 'rsa_studio_theme';
+export type { ThemeMode };
+
 const LIQUID_TRANSITION_MS = 960;
 
 interface SplashOrigin {
@@ -26,19 +34,35 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = React.createContext<ThemeContextValue>({
-  theme: 'dark',
+  theme: 'light',
   setTheme: () => {},
   toggleTheme: () => {},
 });
 
-function readStoredTheme(): ThemeMode {
+function readSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function getCurrentSystemTheme(): ThemeMode {
+  return getSystemThemeFromMatch(readSystemPrefersDark());
+}
+
+function readInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  let storedRaw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === 'light' || raw === 'dark') return raw;
+    storedRaw = window.localStorage.getItem(THEME_PREF_STORAGE_KEY);
+    // Clean up legacy auto-saved key that defaulted to dark
+    window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
-  return 'dark';
+  const { theme, clearStoredOverride } = resolveTheme(storedRaw, readSystemPrefersDark());
+  if (clearStoredOverride) {
+    clearThemeOverride();
+  }
+  return theme;
 }
 
 function applyThemeToDocument(theme: ThemeMode) {
@@ -53,9 +77,20 @@ function applyThemeToDocument(theme: ThemeMode) {
   }
 }
 
-function saveTheme(theme: ThemeMode) {
+function saveThemeOverride(theme: ThemeMode) {
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    window.localStorage.setItem(
+      THEME_PREF_STORAGE_KEY,
+      serializeThemePreference(theme, getCurrentSystemTheme())
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearThemeOverride() {
+  try {
+    window.localStorage.removeItem(THEME_PREF_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
@@ -256,8 +291,8 @@ type DocumentWithVT = Document & {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = React.useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'dark';
-    const initial = readStoredTheme();
+    if (typeof window === 'undefined') return 'light';
+    const initial = readInitialTheme();
     applyThemeToDocument(initial);
     return initial;
   });
@@ -265,12 +300,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [burst, setBurst] = React.useState<SplashRippleState | null>(null);
   const [fallbackWave, setFallbackWave] = React.useState<SplashRippleState | null>(null);
   const isTransitioningRef = React.useRef(false);
+  const themeRef = React.useRef<ThemeMode>(theme);
   const burstTimerRef = React.useRef<number | null>(null);
   const seqRef = React.useRef(0);
 
   React.useEffect(() => {
+    themeRef.current = theme;
     applyThemeToDocument(theme);
-    saveTheme(theme);
   }, [theme]);
 
   React.useEffect(() => {
@@ -298,12 +334,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const runLiquidTransition = React.useCallback(
-    (next: ThemeMode, originInput?: React.MouseEvent<HTMLElement> | SplashOrigin) => {
-      if (next === theme || isTransitioningRef.current) return;
+    (
+      next: ThemeMode,
+      originInput?: React.MouseEvent<HTMLElement> | SplashOrigin,
+      persistOverride = true
+    ) => {
+      if (next === themeRef.current || isTransitioningRef.current) return;
+
+      const persistPreference = () => {
+        if (persistOverride) {
+          saveThemeOverride(next);
+        } else {
+          clearThemeOverride();
+        }
+      };
 
       if (typeof window === 'undefined' || prefersReducedMotion()) {
         applyThemeToDocument(next);
-        saveTheme(next);
+        persistPreference();
+        themeRef.current = next;
         setThemeState(next);
         return;
       }
@@ -329,7 +378,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           vt = doc.startViewTransition(() => {
             flushSync(() => {
               applyThemeToDocument(next);
-              saveTheme(next);
+              persistPreference();
+              themeRef.current = next;
               setThemeState(next);
             });
           });
@@ -338,7 +388,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           root.removeAttribute('data-theme-transition');
           isTransitioningRef.current = false;
           applyThemeToDocument(next);
-          saveTheme(next);
+          persistPreference();
+          themeRef.current = next;
           setThemeState(next);
           triggerBurst(x, y, next, true);
           return;
@@ -374,15 +425,43 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       triggerBurst(x, y, next, true);
       window.setTimeout(() => {
         applyThemeToDocument(next);
-        saveTheme(next);
+        persistPreference();
+        themeRef.current = next;
         setThemeState(next);
       }, 240);
       window.setTimeout(() => {
         isTransitioningRef.current = false;
       }, LIQUID_TRANSITION_MS);
     },
-    [theme, triggerBurst]
+    [triggerBurst]
   );
+
+  // Automatically follow live phone/OS light/dark mode changes
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const handleSystemChange = (event: MediaQueryListEvent) => {
+      const next: ThemeMode = getSystemThemeFromMatch(event.matches);
+      clearThemeOverride();
+      if (next === themeRef.current) return;
+      if (isTransitioningRef.current || prefersReducedMotion()) {
+        applyThemeToDocument(next);
+        themeRef.current = next;
+        setThemeState(next);
+        return;
+      }
+      runLiquidTransition(next, undefined, false);
+    };
+
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handleSystemChange);
+      return () => mql.removeEventListener('change', handleSystemChange);
+    }
+    // Older Safari / mobile WebView fallback
+    mql.addListener(handleSystemChange);
+    return () => mql.removeListener(handleSystemChange);
+  }, [runLiquidTransition]);
 
   const setTheme = React.useCallback(
     (next: ThemeMode, origin?: SplashOrigin) => {
