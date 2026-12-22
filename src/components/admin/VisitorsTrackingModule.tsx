@@ -18,6 +18,7 @@ import type {
   VisitorLogRecord,
 } from '../../types/studio';
 import { Spinner } from '../common/LoadingSpinner';
+import { AdminActionButton } from './AdminMotionPrimitives';
 
 export function VisitorsTrackingModule({
   user,
@@ -308,14 +309,15 @@ export function VisitorsTrackingModule({
           </div>
 
           {canManageAll && tab === 'visitors' && (
-            <button
-              type="button"
+            <AdminActionButton
+              variant="primary"
+              loadingLabel="Opening..."
               onClick={openNewVisitorModal}
-              className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-4 py-2 text-xs font-medium text-white"
+              className="px-4 py-2 text-xs"
             >
               <Plus className="h-4 w-4" />
               <span>Add Visitor Contact</span>
-            </button>
+            </AdminActionButton>
           )}
         </div>
       </div>
@@ -479,14 +481,16 @@ export function VisitorsTrackingModule({
                     </td>
                     {canManageAll && (
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          aria-label={`Delete visit log ${ev.id}`}
+                        <AdminActionButton
+                          variant="danger"
+                          ariaLabel={`Delete visit log ${ev.id}`}
+                          loadingLabel="Deleting..."
                           onClick={() => handleDeleteEmployeeVisit(ev.id)}
-                          className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
+                          className="px-2.5 py-1.5 text-xs"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <span>Delete</span>
+                        </AdminActionButton>
                       </td>
                     )}
                   </tr>
@@ -581,22 +585,26 @@ export function VisitorsTrackingModule({
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          aria-label={`Edit visitor ${v.id}`}
+                        <AdminActionButton
+                          variant="edit"
+                          ariaLabel={`Edit visitor ${v.id}`}
+                          loadingLabel="Wait..."
                           onClick={() => openEditVisitorModal(v)}
-                          className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-[#A1A1AA] hover:text-white"
+                          className="px-2.5 py-1.5 text-xs"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Delete visitor ${v.id}`}
+                          <span>Edit</span>
+                        </AdminActionButton>
+                        <AdminActionButton
+                          variant="danger"
+                          ariaLabel={`Delete visitor ${v.id}`}
+                          loadingLabel="Deleting..."
                           onClick={() => handleDeleteVisitor(v.id)}
-                          className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
+                          className="px-2.5 py-1.5 text-xs"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <span>Delete</span>
+                        </AdminActionButton>
                       </div>
                     </td>
                   </tr>

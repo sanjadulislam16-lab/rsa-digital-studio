@@ -30,6 +30,7 @@ import { Spinner } from '../common/LoadingSpinner';
 import {
   ADMIN_FAST_EASE,
   ADMIN_SPRING,
+  AdminActionButton,
   AdminCountUp,
   AdminMoneyCountUp,
   AdminStaggerGrid,
@@ -379,14 +380,15 @@ export function OrdersModule({
         </div>
 
         {canManageOrders && (
-          <button
-            type="button"
+          <AdminActionButton
+            variant="primary"
+            loadingLabel="Opening..."
             onClick={openNewOrderModal}
-            className="inline-flex items-center gap-2 rounded-full rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-5 py-2.5 text-sm font-semibold text-white"
+            className="rounded-full px-5 py-2.5 text-sm"
           >
             <Plus className="h-4 w-4" />
             <span>Create Order</span>
-          </button>
+          </AdminActionButton>
         )}
       </div>
 
@@ -454,32 +456,37 @@ export function OrdersModule({
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex items-center gap-2">
-                    <button
-                      type="button"
+                    <AdminActionButton
+                      variant="neutral"
+                      loadingLabel="Opening..."
                       onClick={() => setActiveOrderTasks(o)}
-                      className="rounded-md border border-[#A1A1AA]/20 px-2.5 py-1 text-xs text-white hover:border-[#E84388]/55"
+                      className="px-2.5 py-1.5 text-xs"
                     >
                       Tasks ({tasks.filter((t) => t.orderId === o.id).length})
-                    </button>
+                    </AdminActionButton>
                     {canManageOrders && (
-                      <button
-                        type="button"
-                        aria-label={`Edit ${o.orderNumber}`}
+                      <AdminActionButton
+                        variant="edit"
+                        ariaLabel={`Edit ${o.orderNumber}`}
+                        loadingLabel="Wait..."
                         onClick={() => openEditOrderModal(o)}
-                        className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-[#A1A1AA] hover:text-white"
+                        className="px-2.5 py-1.5 text-xs"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
-                      </button>
+                        <span>Edit</span>
+                      </AdminActionButton>
                     )}
                     {canDeleteOrder && (
-                      <button
-                        type="button"
-                        aria-label={`Delete ${o.orderNumber}`}
+                      <AdminActionButton
+                        variant="danger"
+                        ariaLabel={`Delete ${o.orderNumber}`}
+                        loadingLabel="Deleting..."
                         onClick={() => handleDeleteOrder(o.id)}
-                        className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
+                        className="px-2.5 py-1.5 text-xs"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <span>Delete</span>
+                      </AdminActionButton>
                     )}
                   </div>
                 </td>
@@ -1038,14 +1045,15 @@ export function ClientsModule({
             className="w-72 rounded-lg border border-[#A1A1AA]/20 bg-[#1B1B1D]/85 backdrop-blur-xl py-2 pl-9 pr-3 text-sm text-white focus:border-[#E84388] focus:outline-none"
           />
         </div>
-        <button
-          type="button"
+        <AdminActionButton
+          variant="primary"
+          loadingLabel="Opening..."
           onClick={openNewClientModal}
-          className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-4 py-2 text-sm font-medium text-white"
+          className="px-4 py-2 text-sm"
         >
           <Plus className="h-4 w-4" />
           <span>Add Client</span>
-        </button>
+        </AdminActionButton>
       </div>
 
       {clientError && !showAdd && (
@@ -1092,29 +1100,34 @@ export function ClientsModule({
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
+                    <AdminActionButton
+                      variant="neutral"
+                      loadingLabel="Opening..."
                       onClick={() => setSelectedClient(c)}
-                      className="rounded-md border border-[#A1A1AA]/20 px-2.5 py-1 text-xs text-white hover:border-[#E84388]/55"
+                      className="px-2.5 py-1.5 text-xs"
                     >
                       History
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Edit ${c.name}`}
+                    </AdminActionButton>
+                    <AdminActionButton
+                      variant="edit"
+                      ariaLabel={`Edit ${c.name}`}
+                      loadingLabel="Wait..."
                       onClick={() => openEditClientModal(c)}
-                      className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-[#A1A1AA] hover:text-white"
+                      className="px-2.5 py-1.5 text-xs"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${c.name}`}
+                      <span>Edit</span>
+                    </AdminActionButton>
+                    <AdminActionButton
+                      variant="danger"
+                      ariaLabel={`Delete ${c.name}`}
+                      loadingLabel="Deleting..."
                       onClick={() => handleDeleteClient(c.id)}
-                      className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
+                      className="px-2.5 py-1.5 text-xs"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                      <span>Delete</span>
+                    </AdminActionButton>
                   </div>
                 </td>
               </tr>
@@ -1648,21 +1661,25 @@ export function TeamManagementModule({
                     </div>
                     {canEditTeam && (
                       <div className="flex shrink-0 items-center gap-2">
-                        <button
-                          type="button"
+                        <AdminActionButton
+                          variant="edit"
+                          loadingLabel="Wait..."
                           onClick={() => openEdit(m)}
-                          className="rounded-lg border border-[#A1A1AA]/20 px-3 py-1.5 text-xs text-white transition-colors hover:border-[#E84388]/55"
+                          className="px-3 py-1.5 text-xs"
                         >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Delete ${m.name}`}
+                          <Edit3 className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </AdminActionButton>
+                        <AdminActionButton
+                          variant="danger"
+                          ariaLabel={`Delete ${m.name}`}
+                          loadingLabel="Deleting..."
                           onClick={() => handleDeleteMember(m.id)}
-                          className="rounded-lg border border-[#A1A1AA]/20 p-1.5 text-red-400 transition-colors hover:bg-red-500/10"
+                          className="px-2.5 py-1.5 text-xs"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <span>Delete</span>
+                        </AdminActionButton>
                       </div>
                     )}
                   </motion.div>
@@ -1806,14 +1823,15 @@ export function TeamManagementModule({
                           <span>{photoProcessing ? 'Processing...' : profileImage ? 'Change Photo' : 'Upload Photo'}</span>
                         </button>
                         {profileImage && (
-                          <button
-                            type="button"
+                          <AdminActionButton
+                            variant="danger"
+                            loadingLabel="Removing..."
                             onClick={() => setProfileImage('')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#A1A1AA]/20 px-2.5 py-1.5 text-xs text-[#A1A1AA] transition-colors hover:border-red-400/50 hover:text-red-300"
+                            className="px-2.5 py-1.5 text-xs"
                           >
                             <Trash2 className="h-3 w-3" />
                             <span>Remove Photo</span>
-                          </button>
+                          </AdminActionButton>
                         )}
                       </div>
                     </div>

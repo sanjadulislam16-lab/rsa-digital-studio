@@ -25,6 +25,7 @@ import type { CompanyFinancialSummary } from '../../lib/finance';
 import { motion } from 'motion/react';
 import { Tilt3DCard } from '../public/Motion3DPrimitives';
 import {
+  AdminActionButton,
   AdminCountUp,
   AdminMoneyCountUp,
   AdminMotionPanel,
@@ -408,16 +409,15 @@ export function OverviewModule({
               <h3 className="font-display text-base font-bold text-[#FFFFFF]">
                 Upcoming & Requested Meetings
               </h3>
-              <motion.button
-                type="button"
-                whileHover={{ x: 2 }}
-                whileTap={{ scale: 0.96 }}
+              <AdminActionButton
+                variant="edit"
+                loadingLabel="Opening..."
                 onClick={() => onNavigateSection('bookings')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#F472B6] transition-colors hover:text-[#FFFFFF]"
+                className="px-3 py-1.5 text-xs"
               >
                 <span>Open Bookings</span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </motion.button>
+              </AdminActionButton>
             </div>
             <div className="mt-3 divide-y divide-[#A1A1AA]/12">
               {upcomingMeetings.slice(0, 5).map((m, idx) => (

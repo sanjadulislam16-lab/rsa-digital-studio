@@ -26,6 +26,7 @@ import {
 import { formatMoney } from './OverviewModule';
 import { Spinner } from '../common/LoadingSpinner';
 import {
+  AdminActionButton,
   AdminAnimatedBar,
   AdminCountUp,
   AdminMoneyCountUp,
@@ -392,14 +393,16 @@ export function IncomeModule({
                   </select>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    aria-label={`Delete transaction ${tx.transactionCode}`}
+                  <AdminActionButton
+                    variant="danger"
+                    ariaLabel={`Delete transaction ${tx.transactionCode}`}
+                    loadingLabel="Deleting..."
                     onClick={() => handleDelete(tx.id)}
-                    className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
+                    className="px-2.5 py-1.5 text-xs"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <span>Delete</span>
+                  </AdminActionButton>
                 </td>
               </tr>
             ))}
@@ -456,13 +459,14 @@ export function IncomeModule({
                   <div className="mb-1 flex items-center justify-between">
                     <label className="text-xs text-[#A1A1AA]">Amount ({currency}) *</label>
                     {selectedOrderDue > 0 && (
-                      <button
-                        type="button"
+                      <AdminActionButton
+                        variant="edit"
+                        loadingLabel="Filled!"
                         onClick={() => setAmount(String(selectedOrderDue))}
-                        className="text-[11px] text-[#F472B6] hover:underline"
+                        className="px-2 py-1 text-[11px]"
                       >
                         Fill Due
-                      </button>
+                      </AdminActionButton>
                     )}
                   </div>
                   <input
@@ -915,14 +919,16 @@ export function ExpenseModule({
                   {formatMoney(exp.amount, currency)}
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    aria-label={`Delete expense ${exp.expenseCode}`}
+                  <AdminActionButton
+                    variant="danger"
+                    ariaLabel={`Delete expense ${exp.expenseCode}`}
+                    loadingLabel="Deleting..."
                     onClick={() => handleDelete(exp.id)}
-                    className="rounded-md border border-[#A1A1AA]/20 p-1.5 text-red-400 hover:bg-red-500/10"
+                    className="px-2.5 py-1.5 text-xs"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <span>Delete</span>
+                  </AdminActionButton>
                 </td>
               </tr>
             ))}
@@ -1910,19 +1916,20 @@ export function RevenueDistributionModule({
                     <Sparkles className="h-3 w-3" />
                     <span>Equal</span>
                   </button>
-                  <button
-                    type="button"
+                  <AdminActionButton
+                    variant="neutral"
+                    title="Clear all amounts and percentages"
+                    loadingLabel="Clearing..."
                     onClick={() => {
                       setDefaultDraft((prev) => prev.map((row) => ({ ...row, percentage: 0 })));
                       setDefaultAmountDrafts({});
                       setDefaultPctDrafts({});
                     }}
-                    title="Clear all amounts and percentages"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#A1A1AA]/25 px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/40 hover:text-white"
+                    className="px-2.5 py-1 text-[11px]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Clear</span>
-                  </button>
+                  </AdminActionButton>
                 </div>
               )}
             </div>
@@ -2122,14 +2129,15 @@ export function RevenueDistributionModule({
                     Order financials changed since last review. Verify updated net profit basis.
                   </span>
                 </div>
-                <button
-                  type="button"
+                <AdminActionButton
+                  variant="warning"
+                  loadingLabel="Saving..."
                   onClick={() => approveReview(selectedOrder.id)}
-                  className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-3 py-1 font-medium text-black"
+                  className="px-3 py-1.5 text-xs"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>Mark Reviewed</span>
-                </button>
+                </AdminActionButton>
               </div>
             )}
 
@@ -2189,8 +2197,10 @@ export function RevenueDistributionModule({
                     <Sparkles className="h-3 w-3" />
                     <span>Equal Split</span>
                   </button>
-                  <button
-                    type="button"
+                  <AdminActionButton
+                    variant="neutral"
+                    title="Clear all amounts and percentages for this order"
+                    loadingLabel="Clearing..."
                     onClick={() => {
                       const baseShares = orderMode === 'default' ? defaultDistribution : orderDraft;
                       setOrderMode('custom');
@@ -2200,12 +2210,11 @@ export function RevenueDistributionModule({
                       setOrderAmountDrafts(cleared);
                       setOrderPctDrafts({});
                     }}
-                    title="Clear all amounts and percentages for this order"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#A1A1AA]/25 px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/40 hover:text-white"
+                    className="px-2.5 py-1 text-[11px]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Clear</span>
-                  </button>
+                  </AdminActionButton>
                 </div>
               )}
             </div>

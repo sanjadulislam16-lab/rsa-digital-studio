@@ -4,6 +4,7 @@ import {
   Copy,
   Database,
   Download,
+  Edit3,
   ExternalLink,
   Plus,
   Printer,
@@ -36,6 +37,7 @@ import type {
 } from '../../types/studio';
 import { formatMoney } from './OverviewModule';
 import { Spinner } from '../common/LoadingSpinner';
+import { AdminActionButton } from './AdminMotionPrimitives';
 
 // ============================================================================
 // 8. BOOKING & INQUIRY MANAGEMENT
@@ -183,13 +185,14 @@ export function BookingsModule({
                   </td>
                   <td className="px-4 py-3 text-right">
                     {inq.status !== 'Converted to Order' && (
-                      <button
-                        type="button"
+                      <AdminActionButton
+                        variant="primary"
+                        loadingLabel="Opening..."
                         onClick={() => setConverting(inq)}
-                        className="rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-3 py-1.5 text-xs font-medium text-white"
+                        className="px-3 py-1.5 text-xs"
                       >
                         Convert to Order
-                      </button>
+                      </AdminActionButton>
                     )}
                   </td>
                 </tr>
@@ -245,7 +248,7 @@ export function BookingsModule({
                         href={m.meetLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#F472B6] hover:underline"
+                        className="rsa-admin-btn rsa-admin-btn-edit px-2.5 py-1 text-[11px]"
                       >
                         <span>Join Link</span>
                         <ExternalLink className="h-3 w-3" />
@@ -256,13 +259,15 @@ export function BookingsModule({
                   </td>
                   <td className="px-4 py-3 text-xs text-white">{m.status}</td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
+                    <AdminActionButton
+                      variant="edit"
+                      loadingLabel="Opening..."
                       onClick={() => openMeetingEditor(m)}
-                      className="rounded-lg border border-[#A1A1AA]/20 px-3 py-1.5 text-xs text-white hover:border-[#E84388]/55"
+                      className="px-3 py-1.5 text-xs"
                     >
-                      Schedule / Update
-                    </button>
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Schedule / Update</span>
+                    </AdminActionButton>
                   </td>
                 </tr>
               ))}
@@ -543,14 +548,15 @@ export function PortfolioAdminModule({
         <p className="text-sm text-[#A1A1AA]">
           Published projects automatically update the public portfolio showcase.
         </p>
-        <button
-          type="button"
+        <AdminActionButton
+          variant="primary"
+          loadingLabel="Opening..."
           onClick={openNew}
-          className="inline-flex items-center gap-2 rounded-lg rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] px-4 py-2 text-sm font-medium text-white"
+          className="px-4 py-2 text-sm"
         >
           <Plus className="h-4 w-4" />
           <span>Add Project</span>
-        </button>
+        </AdminActionButton>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -577,21 +583,34 @@ export function PortfolioAdminModule({
                 <span>Video Attached</span>
               </p>
             )}
-            <div className="mt-4 flex items-center justify-between border-t border-[#A1A1AA]/14 pt-3 text-xs">
-              <button
-                type="button"
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#A1A1AA]/14 pt-3 text-xs">
+              <AdminActionButton
+                variant={p.isPublished ? 'success' : 'warning'}
+                loadingLabel="Updating..."
                 onClick={() => toggleFlag(p, 'isPublished')}
-                className={p.isPublished ? 'text-emerald-400' : 'text-amber-400'}
+                className="px-2.5 py-1.5 text-[11px]"
               >
                 {p.isPublished ? 'Published' : 'Draft'}
-              </button>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => openEdit(p)} className="text-white hover:text-[#F472B6]">
-                  Edit
-                </button>
-                <button type="button" onClick={() => handleDelete(p.id)} className="text-red-400">
-                  Delete
-                </button>
+              </AdminActionButton>
+              <div className="flex items-center gap-2">
+                <AdminActionButton
+                  variant="edit"
+                  loadingLabel="Wait..."
+                  onClick={() => openEdit(p)}
+                  className="px-2.5 py-1.5 text-xs"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </AdminActionButton>
+                <AdminActionButton
+                  variant="danger"
+                  loadingLabel="Deleting..."
+                  onClick={() => handleDelete(p.id)}
+                  className="px-2.5 py-1.5 text-xs"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
+                </AdminActionButton>
               </div>
             </div>
           </div>
@@ -633,7 +652,7 @@ export function PortfolioAdminModule({
               <div className="space-y-1.5 rounded-xl border border-[#A1A1AA]/20 bg-[#141414]/75 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-[#A1A1AA]">Thumbnail Image</span>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#F472B6] hover:underline">
+                  <label className="rsa-admin-btn rsa-admin-btn-edit px-2.5 py-1 text-[11px]">
                     {uploadingKind === 'image' ? (
                       <Spinner size="xs" label="Uploading..." />
                     ) : (
@@ -656,7 +675,7 @@ export function PortfolioAdminModule({
               <div className="space-y-1.5 rounded-xl border border-[#A1A1AA]/20 bg-[#141414]/75 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-[#A1A1AA]">Project Video (MP4/WebM/MOV or URL)</span>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#F472B6] hover:underline">
+                  <label className="rsa-admin-btn rsa-admin-btn-edit px-2.5 py-1 text-[11px]">
                     {uploadingKind === 'video' ? (
                       <Spinner size="xs" label="Uploading Video..." />
                     ) : (
@@ -863,13 +882,15 @@ export function CmsModule({
                 <p className="mt-0.5 text-[11px] text-[#F16A4C]">{s.tagline}</p>
                 <p className="mt-1 text-[#A1A1AA]">{s.features.join(' · ')}</p>
               </div>
-              <button
-                type="button"
+              <AdminActionButton
+                variant="edit"
+                loadingLabel="Wait..."
                 onClick={() => openServiceEditor(s)}
-                className="shrink-0 rounded-md border border-[#A1A1AA]/20 px-2.5 py-1 text-[11px] text-white hover:border-[#E84388]/55"
+                className="shrink-0 px-2.5 py-1.5 text-[11px]"
               >
-                Edit
-              </button>
+                <Edit3 className="h-3 w-3" />
+                <span>Edit</span>
+              </AdminActionButton>
             </div>
           ))}
         </div>
@@ -925,28 +946,28 @@ export function CmsModule({
                 <p className="mt-1 text-xs text-[#A1A1AA]">“{t.feedback}”</p>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <AdminActionButton
+                  variant={t.isApproved ? 'success' : 'primary'}
+                  loadingLabel="Updating..."
                   onClick={() => toggleTestimonial(t.id, !t.isApproved)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                    t.isApproved
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'rsa-cta-gradient shadow-[0_8px_24px_-6px_rgba(245,166,35,0.40)] text-white'
-                  }`}
+                  className="px-3 py-1.5 text-xs"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>{t.isApproved ? 'Approved (Public)' : 'Approve & Publish'}</span>
-                </button>
-                <button
-                  type="button"
+                </AdminActionButton>
+                <AdminActionButton
+                  variant="danger"
+                  ariaLabel={`Delete testimonial ${t.id}`}
+                  loadingLabel="Deleting..."
                   onClick={async () => {
                     await apiFetch(`/api/admin/testimonials/${t.id}`, { method: 'DELETE' });
                     await onReload();
                   }}
-                  className="rounded-lg border border-[#A1A1AA]/20 p-1.5 text-red-400"
+                  className="px-2.5 py-1.5 text-xs"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                  <span>Delete</span>
+                </AdminActionButton>
               </div>
             </div>
           ))}
@@ -1593,13 +1614,14 @@ export function SettingsModule({
 
           {dbStatus?.postgresSchemaSql && (
             <div>
-              <button
-                type="button"
+              <AdminActionButton
+                variant="neutral"
+                loadingLabel="Loading..."
                 onClick={() => setShowSqlPreview((v) => !v)}
-                className="text-xs text-[#F16A4C] hover:underline"
+                className="px-3 py-1.5 text-xs"
               >
                 {showSqlPreview ? 'Hide Supabase PostgreSQL SQL' : 'View Supabase PostgreSQL SQL Script'}
-              </button>
+              </AdminActionButton>
               {showSqlPreview && (
                 <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-[#A1A1AA]/20 bg-[#141414]/90 p-3 font-mono text-[11px] leading-relaxed text-[#A1A1AA]">
                   {dbStatus.postgresSchemaSql}

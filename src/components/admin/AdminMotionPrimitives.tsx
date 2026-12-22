@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { Spinner } from '../common/LoadingSpinner';
 
 export const ADMIN_FAST_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -197,6 +198,101 @@ export function AdminAnimatedBar({
         className={`h-full rounded-full ${colorClass}`}
       />
     </div>
+  );
+}
+
+export type AdminButtonVariant =
+  | 'edit'
+  | 'danger'
+  | 'success'
+  | 'warning'
+  | 'neutral'
+  | 'primary';
+
+const VARIANT_CLASS: Record<AdminButtonVariant, string> = {
+  edit: 'rsa-admin-btn-edit',
+  danger: 'rsa-admin-btn-danger',
+  success: 'rsa-admin-btn-success',
+  warning: 'rsa-admin-btn-warning',
+  neutral: 'rsa-admin-btn-neutral',
+  primary: 'rsa-admin-btn-primary',
+};
+
+/**
+ * Boxed, highlighted Admin action button that automatically shows instant
+ * click feedback and a spinning "wait" indicator for async (or sync) actions.
+ */
+export function AdminActionButton({
+  children,
+  variant = 'edit',
+  onClick,
+  loadingLabel = 'Please wait...',
+  isLoading: controlledLoading = false,
+  disabled = false,
+  type = 'button',
+  ariaLabel,
+  title,
+  className = 'px-2.5 py-1.5 text-xs',
+}: {
+  children: React.ReactNode;
+  variant?: AdminButtonVariant;
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
+  loadingLabel?: string;
+  isLoading?: boolean;
+  disabled?: boolean;
+  type?: 'button' | 'submit' | 'reset';
+  ariaLabel?: string;
+  title?: string;
+  className?: string;
+}) {
+  const [internalLoading, setInternalLoading] = React.useState(false);
+  const mountedRef = React.useRef(true);
+  const timerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const busy = controlledLoading || internalLoading;
+
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (disabled || busy) return;
+    if (!onClick) return;
+    const result = onClick(e);
+    if (result && typeof (result as Promise<unknown>).then === 'function') {
+      setInternalLoading(true);
+      const minWait = new Promise<void>((res) => {
+        timerRef.current = window.setTimeout(res, 220);
+      });
+      Promise.allSettled([result, minWait]).finally(() => {
+        if (mountedRef.current) setInternalLoading(false);
+      });
+    } else if (type !== 'submit') {
+      // Brief instant visual acknowledgement for fast modal-opening / client-side actions
+      setInternalLoading(true);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        if (mountedRef.current) setInternalLoading(false);
+      }, 240);
+    }
+  };
+
+  return (
+    <button
+      type={type}
+      onClick={onClick ? handleClick : undefined}
+      disabled={disabled || busy}
+      data-loading={busy ? 'true' : undefined}
+      aria-label={ariaLabel}
+      title={title}
+      className={`rsa-admin-btn ${VARIANT_CLASS[variant]} ${className}`}
+    >
+      {busy ? <Spinner size="xs" label={loadingLabel} /> : children}
+    </button>
   );
 }
 

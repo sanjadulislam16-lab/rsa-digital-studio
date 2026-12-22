@@ -347,6 +347,227 @@ html[data-theme="light"] .rsa-gradient-text {
     0 8px 22px -6px rgba(232, 67, 136, 0.5);
 }
 
+/* ============================================================
+   Admin Panel Highlighted Boxed Action Buttons (Dark & Light)
+   ============================================================ */
+.rsa-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 0.55rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.rsa-admin-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.rsa-admin-btn:disabled,
+.rsa-admin-btn[data-loading="true"] {
+  opacity: 0.82;
+  cursor: wait;
+  pointer-events: none;
+}
+
+.rsa-admin-btn-edit {
+  border: 1px solid rgba(232, 67, 136, 0.48);
+  background-color: rgba(232, 67, 136, 0.14);
+  color: #F9A8D4;
+  box-shadow: 0 4px 12px -6px rgba(232, 67, 136, 0.55);
+}
+@media (hover: hover) {
+  .rsa-admin-btn-edit:hover:not(:disabled) {
+    border-color: rgba(232, 67, 136, 0.85);
+    background-color: #E84388;
+    color: #FFFFFF;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -6px rgba(232, 67, 136, 0.62);
+  }
+}
+
+.rsa-admin-btn-danger {
+  border: 1px solid rgba(239, 68, 68, 0.48);
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #FCA5A5;
+  box-shadow: 0 4px 12px -6px rgba(239, 68, 68, 0.5);
+}
+@media (hover: hover) {
+  .rsa-admin-btn-danger:hover:not(:disabled) {
+    border-color: #EF4444;
+    background-color: #DC2626;
+    color: #FFFFFF;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -6px rgba(220, 38, 38, 0.6);
+  }
+}
+
+.rsa-admin-btn-success {
+  border: 1px solid rgba(16, 185, 129, 0.48);
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #6EE7B7;
+  box-shadow: 0 4px 12px -6px rgba(16, 185, 129, 0.45);
+}
+@media (hover: hover) {
+  .rsa-admin-btn-success:hover:not(:disabled) {
+    border-color: #10B981;
+    background-color: #059669;
+    color: #FFFFFF;
+    transform: translateY(-1px);
+  }
+}
+
+.rsa-admin-btn-warning {
+  border: 1px solid rgba(245, 158, 11, 0.52);
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #FCD34D;
+  box-shadow: 0 4px 12px -6px rgba(245, 158, 11, 0.45);
+}
+@media (hover: hover) {
+  .rsa-admin-btn-warning:hover:not(:disabled) {
+    border-color: #F59E0B;
+    background-color: #D97706;
+    color: #FFFFFF;
+    transform: translateY(-1px);
+  }
+}
+
+.rsa-admin-btn-neutral {
+  border: 1px solid rgba(161, 161, 170, 0.36);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #F4F4F5;
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.45);
+}
+@media (hover: hover) {
+  .rsa-admin-btn-neutral:hover:not(:disabled) {
+    border-color: rgba(244, 244, 245, 0.6);
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    transform: translateY(-1px);
+  }
+}
+
+.rsa-admin-btn-primary {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-image: linear-gradient(135deg, #E84388 0%, #F16A4C 54%, #F5A623 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -6px rgba(232, 67, 136, 0.52);
+}
+@media (hover: hover) {
+  .rsa-admin-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px -6px rgba(232, 67, 136, 0.62);
+  }
+}
+
+/* Light mode crisp high-contrast admin button boxes */
+html[data-theme="light"] .rsa-admin-btn-edit {
+  border-color: rgba(232, 67, 136, 0.55) !important;
+  background-color: rgba(232, 67, 136, 0.10) !important;
+  color: #BE185D !important;
+}
+html[data-theme="light"] .rsa-admin-btn-edit * {
+  color: #BE185D !important;
+}
+@media (hover: hover) {
+  html[data-theme="light"] .rsa-admin-btn-edit:hover:not(:disabled) {
+    background-color: #E84388 !important;
+    border-color: #E84388 !important;
+    color: #FFFFFF !important;
+  }
+  html[data-theme="light"] .rsa-admin-btn-edit:hover:not(:disabled) * {
+    color: #FFFFFF !important;
+  }
+}
+
+html[data-theme="light"] .rsa-admin-btn-danger {
+  border-color: rgba(220, 38, 38, 0.48) !important;
+  background-color: rgba(239, 68, 68, 0.09) !important;
+  color: #B91C1C !important;
+}
+html[data-theme="light"] .rsa-admin-btn-danger * {
+  color: #B91C1C !important;
+}
+@media (hover: hover) {
+  html[data-theme="light"] .rsa-admin-btn-danger:hover:not(:disabled) {
+    background-color: #DC2626 !important;
+    border-color: #DC2626 !important;
+    color: #FFFFFF !important;
+  }
+  html[data-theme="light"] .rsa-admin-btn-danger:hover:not(:disabled) * {
+    color: #FFFFFF !important;
+  }
+}
+
+html[data-theme="light"] .rsa-admin-btn-success {
+  border-color: rgba(5, 150, 105, 0.48) !important;
+  background-color: rgba(16, 185, 129, 0.10) !important;
+  color: #047857 !important;
+}
+html[data-theme="light"] .rsa-admin-btn-success * {
+  color: #047857 !important;
+}
+@media (hover: hover) {
+  html[data-theme="light"] .rsa-admin-btn-success:hover:not(:disabled) {
+    background-color: #059669 !important;
+    border-color: #059669 !important;
+    color: #FFFFFF !important;
+  }
+  html[data-theme="light"] .rsa-admin-btn-success:hover:not(:disabled) * {
+    color: #FFFFFF !important;
+  }
+}
+
+html[data-theme="light"] .rsa-admin-btn-warning {
+  border-color: rgba(217, 119, 6, 0.5) !important;
+  background-color: rgba(245, 158, 11, 0.12) !important;
+  color: #B45309 !important;
+}
+html[data-theme="light"] .rsa-admin-btn-warning * {
+  color: #B45309 !important;
+}
+@media (hover: hover) {
+  html[data-theme="light"] .rsa-admin-btn-warning:hover:not(:disabled) {
+    background-color: #D97706 !important;
+    border-color: #D97706 !important;
+    color: #FFFFFF !important;
+  }
+  html[data-theme="light"] .rsa-admin-btn-warning:hover:not(:disabled) * {
+    color: #FFFFFF !important;
+  }
+}
+
+html[data-theme="light"] .rsa-admin-btn-neutral {
+  border-color: rgba(17, 17, 19, 0.22) !important;
+  background-color: #F4F4F5 !important;
+  color: #18181B !important;
+}
+html[data-theme="light"] .rsa-admin-btn-neutral * {
+  color: #18181B !important;
+}
+@media (hover: hover) {
+  html[data-theme="light"] .rsa-admin-btn-neutral:hover:not(:disabled) {
+    background-color: #E4E4E7 !important;
+    border-color: rgba(17, 17, 19, 0.36) !important;
+  }
+}
+
+html[data-theme="light"] .rsa-admin-btn-primary,
+html[data-theme="light"] .rsa-admin-btn-primary * {
+  color: #FFFFFF !important;
+}
+
 @keyframes studio-marquee {
   0% {
     transform: translate3d(0%, 0, 0);
